@@ -1,0 +1,135 @@
+import { cn } from '@/lib/utils'
+
+export type Source = 'ping' | 'nokosly'
+
+export function Panel({
+  title,
+  id,
+  action,
+  className,
+  bodyClassName,
+  children,
+}: {
+  title: string
+  id: string
+  action?: React.ReactNode
+  className?: string
+  bodyClassName?: string
+  children: React.ReactNode
+}) {
+  return (
+    <section aria-labelledby={id} className={cn('@container flex min-h-0 flex-col border border-border', className)}>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-dashed border-border px-3 py-2 sm:px-4">
+        <h2 id={id} className="text-xs font-bold">
+          <span aria-hidden="true" className="text-muted-foreground">
+            {'> '}
+          </span>
+          {title}
+        </h2>
+        {action}
+      </div>
+      <div className={cn('flex min-h-0 flex-1 flex-col gap-3 p-3 sm:p-4', bodyClassName)}>{children}</div>
+    </section>
+  )
+}
+
+export function Swatch({ source, className }: { source: Source; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'inline-block size-2.5 shrink-0',
+        source === 'ping' ? 'bg-foreground' : 'hatch border border-foreground',
+        className,
+      )}
+    />
+  )
+}
+
+export function Row({
+  label,
+  value,
+  source,
+  total,
+}: {
+  label: React.ReactNode
+  value: React.ReactNode
+  source?: Source
+  total?: boolean
+}) {
+  return (
+    <div
+      className={cn(
+        'flex items-baseline gap-2 py-1 text-xs @md:text-sm',
+        total && 'mt-1 border-t border-foreground pt-2 font-bold',
+      )}
+    >
+      {source && <Swatch source={source} className="self-center" />}
+      <span className={cn('min-w-0', !total && 'text-muted-foreground')}>{label}</span>
+      <span aria-hidden="true" className="min-w-4 flex-1 translate-y-[-0.25em] border-b border-dotted border-border" />
+      <span className="shrink-0 tabular-nums">{value}</span>
+    </div>
+  )
+}
+
+export function Stat({
+  label,
+  value,
+  layout = 'stack',
+}: {
+  label: React.ReactNode
+  value: React.ReactNode
+  layout?: 'stack' | 'row'
+}) {
+  return (
+    <div
+      className={cn(
+        'flex min-w-0 border border-dashed border-current/30 px-2.5 py-1.5',
+        layout === 'row' ? 'items-baseline justify-between gap-3' : 'flex-col gap-0.5',
+      )}
+    >
+      <dt className="truncate text-[11px] opacity-70 @md:text-xs">{label}</dt>
+      <dd className={cn('font-bold tabular-nums', layout === 'row' ? 'shrink-0 text-sm' : 'truncate text-xs @md:text-sm')}>
+        {value}
+      </dd>
+    </div>
+  )
+}
+
+export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'highlight' | 'alert' | 'muted' | 'neutral'
+
+const toneClass: Record<Tone, string> = {
+  success: 'bg-success text-background',
+  warning: 'bg-warning text-background',
+  danger: 'bg-danger text-background',
+  info: 'bg-info text-background',
+  highlight: 'bg-highlight text-background',
+  alert: 'border border-danger text-danger',
+  muted: 'border border-dashed border-muted-foreground text-muted-foreground',
+  neutral: 'border border-current',
+}
+
+export const toneDotClass: Record<Tone, string> = {
+  success: 'bg-success',
+  warning: 'bg-warning',
+  danger: 'bg-danger',
+  info: 'bg-info',
+  highlight: 'bg-highlight',
+  alert: 'border border-danger',
+  muted: 'border border-dashed border-muted-foreground',
+  neutral: 'border border-current',
+}
+
+export function Tag({ children, tone = 'neutral', pulse }: { children: React.ReactNode; tone?: Tone; pulse?: boolean }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 whitespace-nowrap px-1.5 py-1 text-[11px] leading-none font-bold transition-colors',
+        toneClass[tone],
+      )}
+    >
+      {pulse && <span aria-hidden="true" className="size-1.5 animate-pulse bg-current motion-reduce:animate-none" />}
+      {children}
+    </span>
+  )
+}
