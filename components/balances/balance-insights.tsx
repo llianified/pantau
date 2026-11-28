@@ -1,0 +1,121 @@
+import { Panel, Swatch } from '@/components/dashboard/panel'
+import { average, type BalanceSummary, formatPercent, share } from '@/lib/balance-summary'
+import { IDLE_AFTER_DAYS, SMALL_BALANCE_BELOW } from '@/lib/balance-types'
+import { formatIDR } from '@/lib/format'
+import type { OrderSource } from '@/lib/order-types'
+import { cn } from '@/lib/utils'
+
+type Finding = { key: string; tone?: 'danger' | 'warning'; text: React.ReactNode }
+
+function B({ children }: { children: React.ReactNode }) {
+  return <span className="font-bold text-foreground">{children}</span>
+}
+
+export function BalanceInsights({
+  summary,
+  perSource,
+}: {
+  summary: BalanceSummary
+  perSource: Partial<Record<OrderSource, BalanceSummary>>
+}) {
+  const small = formatIDR(SMALL_BALANCE_BELOW)
+  const findings: Finding[] = [
+    {
+      key: 'idle',
+      tone: share(summary.idle.total, summary.total) >= 0.2 ? 'danger' : undefined,
+      text: (
+        <>
+          <B>{formatPercent(share(summary.idle.total, summary.total))}</B> saldo ({formatIDR(summary.idle.total)}) milik{' '}
+          {summary.idle.users.toLocaleString('id-ID')} user yang diam lebih dari {IDLE_AFTER_DAYS} hari.
+        </>
+      ),
+    },
+    {
+      key: 'small',
+      tone: 'warning',
+      text: (
+        <>
+          <B>{formatPercent(share(summary.small.users, summary.users))}</B> user bersaldo cuma menyisakan di bawah {small} —
+          totalnya {formatIDR(summary.small.total)}.
+        </>
+      ),
+    },
+    {
+      key: 'small-idle',
+      tone: 'danger',
+      text: (
+        <>
+          Kecil <span className="text-muted-foreground">dan</span> mengendap: <B>{formatIDR(summary.smallIdle.total)}</B> dari{' '}
+          {summary.smallIdle.users.toLocaleString('id-ID')} user. Ini yang paling mungkin tidak pernah dipakai lagi.
+        </>
+      ),
+    },
+    {
+      key: 'avg',
+      text: (
+        <>
+          Rata-rata saldo user aktif <B>{formatIDR(average(summary.active))}</B> vs mengendap{' '}
+          <B>{formatIDR(average(summary.idle))}</B>.
+        </>
+      ),
+    },
+  ]
+
+  if (summary.never.users > 0) {
+    findings.push({
+      key: 'never',
+      text: (
+        <>
+          {summary.never.users.toLocaleString('id-ID')} user punya saldo ({formatIDR(summary.never.total)}) tapi belum pernah
+          order atau topup — biasanya bonus atau referral.
+        </>
+      ),
+    })
+  }
+
+  const sources = Object.entries(perSource) as [OrderSource, BalanceSummary][]
+
+  return (
+    <Panel id="insights-title" title="Temuan" className="min-h-0 flex-1" bodyClassName="gap-2">
+      <ul className="flex flex-col gap-2 text-xs leading-relaxed text-muted-foreground text-pretty @md:text-sm">
+        {findings.map((finding) => (
+          <li key={finding.key} className="flex gap-2">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'mt-[0.45em] size-1.5 shrink-0',
+                finding.tone === 'danger' ? 'bg-danger' : finding.tone === 'warning' ? 'bg-warning' : 'bg-muted-foreground',
+              )}
+            />
+            <span>{finding.text}</span>
+          </li>
+        ))}
+      </ul>
+
+      {sources.length > 1 && (
+        <dl className="mt-1 grid grid-cols-2 gap-2 border-t border-dashed border-border pt-2 text-[11px] tabular-nums">
+          {sources.map(([source, part]) => (
+            <div key={source} className="flex flex-col gap-0.5">
+              <dt className="flex items-center gap-1.5 text-muted-foreground">
+                <Swatch source={source} className="size-2" />
+                {source}
+              </dt>
+              <dd>
+                <span className="font-bold text-danger">{formatPercent(share(part.idle.total, part.total))}</span>{' '}
+                <span className="text-muted-foreground">mengendap</span>
+              </dd>
+              <dd>
+                <span className="font-bold text-warning">{formatPercent(share(part.small.users, part.users))}</span>{' '}
+                <span className="text-muted-foreground">{'user < 5rb'}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <p className="mt-auto pt-1 text-[11px] text-muted-foreground text-pretty">
+        # aktivitas = order atau topup terakhir. data agregat dari DB, tidak ada data per user yang keluar.
+      </p>
+    </Panel>
+  )
+}

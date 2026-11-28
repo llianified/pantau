@@ -1,0 +1,71 @@
+export type OrderSource = 'ping' | 'nokosly'
+
+export type OrderStatus = 'aktif' | 'kode' | 'selesai' | 'batal' | 'gagal'
+
+export const STATUS_FILTERS = ['semua', 'aktif', 'selesai', 'batal', 'gagal', 'masalah'] as const
+export type StatusFilter = (typeof STATUS_FILTERS)[number]
+
+export const SOURCE_FILTERS = ['semua', 'ping', 'nokosly'] as const
+export type SourceFilter = (typeof SOURCE_FILTERS)[number]
+
+export type FeedQuery = { status: StatusFilter; source: SourceFilter }
+
+export const DEFAULT_FEED_QUERY: FeedQuery = { status: 'semua', source: 'semua' }
+
+export const FEED_LIMIT = 60
+
+export type FeedOrder = {
+  id: string
+  source: OrderSource
+  createdAt: string
+  service: string
+  country: string
+  countryIso: string | null
+  provider: string
+  user: string | null
+  phone: string | null
+  price: number
+  margin: number | null
+  status: OrderStatus
+  rawStatus: string
+  issue: string | null
+  href: string | null
+}
+
+export type SourceSummary = {
+  orders: number
+  done: number
+  margin: number
+  active: number
+  issues: number
+}
+
+export type OrderFeed = {
+  generatedAt: string
+  query: FeedQuery
+  orders: FeedOrder[]
+  summary: Record<OrderSource, SourceSummary | null>
+  errors: Partial<Record<OrderSource, string>>
+}
+
+export function parseFeedQuery(params: URLSearchParams): FeedQuery {
+  const status = params.get('status')
+  const source = params.get('source')
+  return {
+    status: (STATUS_FILTERS as readonly string[]).includes(status ?? '') ? (status as StatusFilter) : 'semua',
+    source: (SOURCE_FILTERS as readonly string[]).includes(source ?? '') ? (source as SourceFilter) : 'semua',
+  }
+}
+
+export function feedQueryString(query: FeedQuery) {
+  return new URLSearchParams({ status: query.status, source: query.source }).toString()
+}
+
+export function isDefaultQuery(query: FeedQuery) {
+  return query.status === DEFAULT_FEED_QUERY.status && query.source === DEFAULT_FEED_QUERY.source
+}
+
+export function startOfTodayInJakarta(now = new Date()) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(now)
+  return new Date(`${day}T00:00:00+07:00`)
+}

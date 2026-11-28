@@ -1,0 +1,112 @@
+'use client'
+
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
+import { useEffect, useState } from 'react'
+import { formatIDR, formatUSD } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+const percent = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 })
+const count = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 })
+
+const FORMATS = {
+  idr: (v: number) => formatIDR(v),
+  'idr-signed': (v: number) => formatIDR(v, { sign: true }),
+  usd: (v: number) => formatUSD(v),
+  percent: (v: number) => `${percent.format(v)}%`,
+  count: (v: number) => count.format(Math.round(v)),
+} satisfies Record<string, (v: number) => string>
+
+export type NumberFormat = keyof typeof FORMATS
+
+// Smallest change worth announcing. Smaller moves still roll quietly and accumulate until they cross it.
+const MIN_CHANGE: Record<NumberFormat, number> = {
+  idr: 500,
+  'idr-signed': 500,
+  usd: 0.05,
+  percent: 0.1,
+  count: 1,
+}
+
+const EPSILON = 1e-9
+
+const deltaPositionClass = {
+  right: 'left-full ml-2',
+  left: 'right-full mr-2',
+}
+
+export function AnimatedNumber({
+  value,
+  format = 'idr',
+  minChange,
+  delta,
+  deltaTone = true,
+  deltaClassName,
+  className,
+}: {
+  value: number
+  format?: NumberFormat
+  minChange?: number
+  delta?: 'right' | 'left'
+  deltaTone?: boolean
+  deltaClassName?: string
+  className?: string
+}) {
+  const reduceMotion = useReducedMotion()
+  const motionValue = useMotionValue(value)
+  const text = useTransform(motionValue, FORMATS[format])
+  const threshold = minChange ?? MIN_CHANGE[format]
+
+  const [baseline, setBaseline] = useState(value)
+  const [change, setChange] = useState<{ id: number; diff: number } | null>(null)
+
+  if (Math.abs(value - baseline) >= threshold - EPSILON) {
+    setBaseline(value)
+    setChange({ id: (change?.id ?? 0) + 1, diff: value - baseline })
+  }
+
+  useEffect(() => {
+    if (reduceMotion) {
+      motionValue.jump(value)
+      return
+    }
+    const controls = animate(motionValue, value, { duration: 0.9, ease: [0.16, 1, 0.3, 1] })
+    return () => controls.stop()
+  }, [value, reduceMotion, motionValue])
+
+  const up = (change?.diff ?? 0) > 0
+  const formatDelta = format === 'idr-signed' ? FORMATS.idr : FORMATS[format]
+
+  return (
+    <span className={cn('relative', className)}>
+      <motion.span>{text}</motion.span>
+      {change && (
+        <motion.span
+          key={`flash-${change.id}`}
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-x-1 inset-y-0 bg-current"
+          initial={{ opacity: 0.22 }}
+          animate={{ opacity: 0 }}
+          transition={{ duration: 1.1, ease: 'easeOut' }}
+        />
+      )}
+      {delta && change && (
+        <motion.span
+          key={`delta-${change.id}`}
+          aria-hidden="true"
+          className={cn(
+            'pointer-events-none absolute inset-y-0 flex items-center whitespace-nowrap text-[11px] leading-none font-bold tracking-normal',
+            deltaPositionClass[delta],
+            deltaTone && (up ? 'text-success' : 'text-danger'),
+            deltaClassName,
+          )}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: [0, 1, 1, 0], y: [4, 0, 0, -4] }}
+          transition={{ duration: 2.4, times: [0, 0.12, 0.75, 1] }}
+        >
+          {up ? '▲ ' : '▼ '}
+          {formatDelta(Math.abs(change.diff))}
+        </motion.span>
+      )}
+    </span>
+  )
+}
