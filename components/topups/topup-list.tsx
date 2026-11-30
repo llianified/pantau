@@ -57,7 +57,7 @@ function TopupRow({ topup }: { topup: FeedTopup }) {
             <span className="sr-only">saldo masuk </span>
             {formatIDR(topup.credited)}
           </span>
-          <Bonus topup={topup} />
+          {!!topup.bonus && <Bonus topup={topup} />}
         </span>
       </div>
 

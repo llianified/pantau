@@ -133,7 +133,7 @@ function OrderRow({
         </span>
         <span className="flex shrink-0 gap-2 tabular-nums">
           <span>{formatIDR(order.price)}</span>
-          {!partner && <Margin order={order} />}
+          {!partner && order.margin !== null && <Margin order={order} />}
         </span>
       </div>
 

@@ -53,7 +53,7 @@ export function BalanceMatrix({ summary }: { summary: BalanceSummary }) {
                 <tr key={row.id} className="border-t border-dashed border-border">
                   <th
                     scope="row"
-                    className={cn('max-w-16 truncate py-1 pr-1 text-left font-normal', idle ? 'text-danger' : 'text-muted-foreground')}
+                    className={cn('max-w-16 py-1 pr-1 text-left leading-tight font-normal text-balance', idle ? 'text-danger' : 'text-muted-foreground')}
                   >
                     {row.label}
                   </th>
