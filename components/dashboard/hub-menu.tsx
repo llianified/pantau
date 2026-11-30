@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useTransition } from 'react'
 import { logout } from '@/app/login/actions'
 import { HUB_PAGES, HUB_TABS, type HubPage, type HubTabId } from '@/components/dashboard/hub-pages'
+import { useHubPages } from '@/components/viewer-context'
 import { cn } from '@/lib/utils'
 
 const itemClass =
@@ -34,6 +35,7 @@ export function HubMenu({
   className?: string
 }) {
   const [signingOut, startSignOut] = useTransition()
+  const pages = useHubPages()
   const current = HUB_PAGES.find((p) => p.id === page) ?? HUB_PAGES[0]
   const hubHref = preview ? '/dev' : '/'
 
@@ -57,7 +59,7 @@ export function HubMenu({
           <Menu.Popup className="min-w-52 origin-[var(--transform-origin)] border border-border bg-background p-1 font-mono text-xs shadow-xl shadow-black/40 transition-[opacity,transform] duration-150 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0">
             <Menu.Group>
               <Menu.GroupLabel className="px-2 pt-1 pb-1.5 text-[10px] text-muted-foreground/70"># halaman</Menu.GroupLabel>
-              {HUB_PAGES.map((p) => {
+              {pages.map((p) => {
                 const active = p.id === page
                 return (
                   <Menu.LinkItem
