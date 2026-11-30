@@ -1,4 +1,4 @@
-export type HubPage = 'dashboard' | 'order' | 'topup' | 'saldo' | 'gaji'
+export type HubPage = 'dashboard' | 'order' | 'topup' | 'saldo' | 'gaji' | 'bagi'
 
 export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: string; path: string }[] = [
   { id: 'dashboard', label: 'hub', href: '/', devHref: '/dev', path: '~/hub' },
@@ -6,6 +6,7 @@ export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: str
   { id: 'topup', label: 'topup', href: '/topups', devHref: '/dev/topups', path: '~/topup' },
   { id: 'saldo', label: 'saldo', href: '/saldo', devHref: '/dev/saldo', path: '~/saldo' },
   { id: 'gaji', label: 'gaji', href: '/gaji', devHref: '/dev/gaji', path: '~/gaji' },
+  { id: 'bagi', label: 'bagi', href: '/bagi-hasil', devHref: '/dev/bagi-hasil', path: '~/bagi-hasil' },
 ]
 
 export const HUB_TABS = [
