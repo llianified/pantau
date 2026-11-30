@@ -44,7 +44,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         <Stat layout="row" label="Sudah ditransfer" value={<AnimatedNumber value={totals.paid} delta="left" deltaTone={false} />} />
         <Stat
           layout="row"
-          label={totals.unpaid < 0 ? 'Lebih ditransfer' : 'Belum ditransfer'}
+          label={totals.unpaid < 0 ? 'Lebih ditransfer ke teman' : 'Belum ditransfer ke teman'}
           value={<AnimatedNumber value={Math.abs(totals.unpaid)} delta="left" deltaTone={false} />}
         />
         <Stat
