@@ -13,15 +13,14 @@ function projectForPartner(project: ProjectStats): ProjectStats {
 }
 
 /**
- * A partner's hub is the per-project 7-day totals, the daily chart and the provider balances. Today's totals and the
- * stored user balances never leave the server for them.
+ * A partner's hub is today's overall totals, the per-project 7-day totals, the daily chart and the provider balances.
+ * Per-project numbers for today and the stored user balances never leave the server for them.
  */
 export function statsForViewer(stats: Stats, role: Role | null): Stats {
   if (role === 'owner') return stats
   return {
     ...stats,
     projects: { ping: projectForPartner(stats.projects.ping), nokosly: projectForPartner(stats.projects.nokosly) },
-    total: { today: EMPTY_PERIOD, yesterday: EMPTY_PERIOD, week: EMPTY_PERIOD, avgNetPerDay: stats.total.avgNetPerDay },
     liabilities: { ping: { total: 0, users: 0 }, nokosly: { total: 0, users: 0 }, total: 0 },
   }
 }
