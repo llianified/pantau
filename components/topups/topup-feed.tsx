@@ -62,7 +62,6 @@ export function TopupFeedView({
         preview={preview}
         page="topup"
         title="Topup Live"
-        command="./topups --tail"
       />
 
       {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (

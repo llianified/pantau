@@ -62,7 +62,6 @@ export function OrderFeedView({
         preview={preview}
         page="order"
         title="Order Live"
-        command="./orders --tail"
       />
 
       {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (
