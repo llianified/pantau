@@ -10,8 +10,12 @@ export function ViewerProvider({ role, children }: { role: Role | null; children
   return <ViewerContext.Provider value={role}>{children}</ViewerContext.Provider>
 }
 
-/** Hub pages the signed-in viewer may open; partners never see owner-only pages such as gaji. */
+export function useIsPartner() {
+  return useContext(ViewerContext) === 'partner'
+}
+
+/** Hub pages the signed-in viewer may open; a partner only gets hub, order and bagi hasil. */
 export function useHubPages() {
-  const partner = useContext(ViewerContext) === 'partner'
-  return partner ? HUB_PAGES.filter((page) => !page.ownerOnly) : HUB_PAGES
+  const partner = useIsPartner()
+  return partner ? HUB_PAGES.filter((page) => page.partner) : HUB_PAGES
 }

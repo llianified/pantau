@@ -1,12 +1,13 @@
 export type HubPage = 'dashboard' | 'order' | 'topup' | 'saldo' | 'gaji' | 'bagi'
 
-export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: string; path: string; ownerOnly?: boolean }[] = [
-  { id: 'dashboard', label: 'hub', href: '/', devHref: '/dev', path: '~/hub' },
-  { id: 'order', label: 'order', href: '/orders', devHref: '/dev/orders', path: '~/order' },
+/** `partner` marks the pages a friend's account may open; everything else stays owner-only. */
+export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: string; path: string; partner?: boolean }[] = [
+  { id: 'dashboard', label: 'hub', href: '/', devHref: '/dev', path: '~/hub', partner: true },
+  { id: 'order', label: 'order', href: '/orders', devHref: '/dev/orders', path: '~/order', partner: true },
   { id: 'topup', label: 'topup', href: '/topups', devHref: '/dev/topups', path: '~/topup' },
   { id: 'saldo', label: 'saldo', href: '/saldo', devHref: '/dev/saldo', path: '~/saldo' },
-  { id: 'gaji', label: 'gaji', href: '/gaji', devHref: '/dev/gaji', path: '~/gaji', ownerOnly: true },
-  { id: 'bagi', label: 'bagi', href: '/bagi-hasil', devHref: '/dev/bagi-hasil', path: '~/bagi-hasil' },
+  { id: 'gaji', label: 'gaji', href: '/gaji', devHref: '/dev/gaji', path: '~/gaji' },
+  { id: 'bagi', label: 'bagi', href: '/bagi-hasil', devHref: '/dev/bagi-hasil', path: '~/bagi-hasil', partner: true },
 ]
 
 export const HUB_TABS = [
@@ -18,7 +19,15 @@ export const HUB_TABS = [
 
 export type HubTabId = (typeof HUB_TABS)[number]['id']
 
-export function parseHubTab(value: string | string[] | undefined): HubTabId {
+/** A friend's hub is the daily chart and the provider balances only; daily and per-project totals stay with the owner. */
+const PARTNER_TAB_IDS: readonly HubTabId[] = ['grafik', 'saldo']
+
+export function hubTabsFor(partner: boolean) {
+  return partner ? HUB_TABS.filter((tab) => PARTNER_TAB_IDS.includes(tab.id)) : HUB_TABS
+}
+
+export function parseHubTab(value: string | string[] | undefined, partner = false): HubTabId {
   const raw = Array.isArray(value) ? value[0] : value
-  return HUB_TABS.find((t) => t.id === raw)?.id ?? 'hari-ini'
+  const tabs = hubTabsFor(partner)
+  return tabs.find((t) => t.id === raw)?.id ?? tabs[0].id
 }

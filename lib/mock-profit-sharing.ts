@@ -1,21 +1,25 @@
 import { config } from '@/lib/config'
 import { addDays } from '@/lib/format'
 import { sharingNotes } from '@/lib/profit-sharing-notes'
-import type { ProfitSharing } from '@/lib/profit-sharing-types'
+import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sharing-types'
 
-const MANAGER_CAPITAL_USD = 45
-const POOL_NOW_USD = 29.75
-const CAPITAL_USED_USD = 34.53
+const ORDER_FX = 16_420
 
-const WEEKLY_PROFIT = [
-  { ping: 412_300, nokosly: 251_800 },
-  { ping: 588_900, nokosly: 318_400 },
-  { ping: -96_400, nokosly: 142_100 },
-  { ping: 731_250, nokosly: 402_600 },
-  { ping: 655_800, nokosly: 453_832 },
+/** Oldest first; the last entry is the running week. `usedUsd` is the deposit-account provider cost that week. */
+const WEEKS = [
+  { usedUsd: 1.6, ping: 412_300, nokosly: 251_800 },
+  { usedUsd: 1.4, ping: 588_900, nokosly: 318_400 },
+  { usedUsd: 1.2, ping: -96_400, nokosly: 142_100 },
+  { usedUsd: 1.3, ping: 731_250, nokosly: 402_600 },
+  { usedUsd: 0.9, ping: 655_800, nokosly: 453_832 },
+  { usedUsd: 0.55, ping: 284_600, nokosly: 23_339 },
 ]
-const RUNNING_PROFIT = { ping: 284_600, nokosly: 23_339 }
-const FRIENDS = [{ id: 'partner-1', name: 'Teman', capitalUsd: 5, sharePercent: 10, paid: 150_000 }]
+const FRIENDS = [
+  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 25, paid: 50_000 },
+  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 25, paid: 0 },
+]
+/** Share of each week's margin earned on the friends' capital, for the owner-only profit lines. */
+const CAPITAL_MARGIN_PER_USD = 9_800
 
 function mondayOf(now: Date) {
   const local = new Date(now.getTime() + 7 * 3_600_000)
@@ -25,35 +29,67 @@ function mondayOf(now: Date) {
 
 export function createMockProfitSharing(now = new Date()): ProfitSharing {
   const currentWeek = mondayOf(now)
-  const firstWeek = addDays(currentWeek, -7 * WEEKLY_PROFIT.length)
-  let cumulative = 0
-  const weeks = WEEKLY_PROFIT.map((source, index) => {
-    const profit = source.ping + source.nokosly
-    cumulative += profit
-    return { week: addDays(firstWeek, index * 7), current: false, ...source, profit, cumulative }
-  })
-  const running = RUNNING_PROFIT.ping + RUNNING_PROFIT.nokosly
-  cumulative += running
-  weeks.push({ week: currentWeek, current: true, ...RUNNING_PROFIT, profit: running, cumulative })
+  const firstWeek = addDays(currentWeek, -7 * (WEEKS.length - 1))
+  const fxRate = config.fallbackFxRate
+  const left = FRIENDS.map((friend) => friend.depositUsd)
+  const used = FRIENDS.map(() => 0)
+  const running = FRIENDS.map(() => 0)
 
-  const pool = {
-    startUsd: MANAGER_CAPITAL_USD + FRIENDS.reduce((total, friend) => total + friend.capitalUsd, 0),
-    nowUsd: POOL_NOW_USD,
-    checkedAt: new Date(now.getTime() - 12 * 60_000).toISOString(),
-    providers: ['VAK-SMS'],
-  }
-
-  const partners = FRIENDS.map((friend) => {
-    const share = Math.floor((Math.max(cumulative, 0) * friend.sharePercent) / 100)
+  const weeks: SharingWeek[] = WEEKS.map((source, index) => {
+    let cost = source.usedUsd
+    let usedUsd = 0
+    let commission = 0
+    FRIENDS.forEach((friend, friendIndex) => {
+      if (friend.weekOffset > index || cost <= 0) return
+      const take = Math.min(left[friendIndex], cost)
+      left[friendIndex] -= take
+      used[friendIndex] += take
+      cost -= take
+      usedUsd += take
+      commission += take * ORDER_FX * (friend.returnPercent / 100)
+      if (index === WEEKS.length - 1) running[friendIndex] += take
+    })
+    const principal = Math.round(usedUsd * ORDER_FX)
+    const total = source.ping + source.nokosly
     return {
-      ...friend,
-      share,
-      unpaid: share - friend.paid,
-      thisWeek: Math.floor((Math.max(running, 0) * friend.sharePercent) / 100),
+      week: addDays(firstWeek, index * 7),
+      current: index === WEEKS.length - 1,
+      usedUsd,
+      principal,
+      commission: Math.round(commission),
+      owed: principal + Math.round(commission),
+      profit: { total, capital: Math.round(usedUsd * CAPITAL_MARGIN_PER_USD), ping: source.ping, nokosly: source.nokosly },
     }
   })
+
+  const partners: SharingPartner[] = FRIENDS.map((friend, index) => {
+    const rate = friend.returnPercent / 100
+    const principal = Math.round(used[index] * ORDER_FX)
+    const commission = Math.round(used[index] * ORDER_FX * rate)
+    const owed = principal + commission
+    return {
+      id: friend.id,
+      name: friend.name,
+      depositUsd: friend.depositUsd,
+      depositDate: addDays(firstWeek, friend.weekOffset * 7),
+      returnPercent: friend.returnPercent,
+      usedUsd: used[index],
+      remainingUsd: left[index],
+      principal,
+      commission,
+      owed,
+      paid: friend.paid,
+      unpaid: owed - friend.paid,
+      thisWeek: Math.round(running[index] * ORDER_FX * (1 + rate)),
+      fullOwed: owed + Math.round(left[index] * fxRate * (1 + rate)),
+    }
+  })
+
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
-  const sumOf = (key: 'ping' | 'nokosly') => WEEKLY_PROFIT.reduce((total, week) => total + week[key], RUNNING_PROFIT[key])
+  const depositUsd = sum(FRIENDS.map((friend) => friend.depositUsd))
+  const usedUsd = sum(used)
+  const commission = sum(partners.map((partner) => partner.commission))
+  const capitalProfit = sum(weeks.map((week) => week.profit?.capital ?? 0))
 
   return {
     generatedAt: now.toISOString(),
@@ -61,18 +97,27 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
     startDate: firstWeek,
     notes: sharingNotes('VAK-SMS'),
     sharedProviders: ['VAK-SMS'],
-    completedWeeks: WEEKLY_PROFIT.length,
-    capital: { depositUsd: pool.startUsd, usedUsd: CAPITAL_USED_USD, exhausted: false, profitPerUsd: cumulative / CAPITAL_USED_USD },
-    profit: { total: cumulative, shared: cumulative, ping: sumOf('ping'), nokosly: sumOf('nokosly'), thisWeek: running },
+    completedWeeks: WEEKS.length - 1,
+    capital: { depositUsd, usedUsd, remainingUsd: depositUsd - usedUsd, exhausted: false, exhaustedAt: null },
     totals: {
-      sharePercent: sum(partners.map((partner) => partner.sharePercent)),
-      share: sum(partners.map((partner) => partner.share)),
+      depositUsd,
+      principal: sum(partners.map((partner) => partner.principal)),
+      commission,
+      owed: sum(partners.map((partner) => partner.owed)),
       paid: sum(partners.map((partner) => partner.paid)),
-      unpaid: sum(partners.map((partner) => partner.unpaid)),
+      unpaid: sum(partners.map((partner) => Math.max(partner.unpaid, 0))),
       thisWeek: sum(partners.map((partner) => partner.thisWeek)),
+      fullOwed: sum(partners.map((partner) => partner.fullOwed)),
     },
-    pool,
-    fxRate: config.fallbackFxRate,
+    profit: {
+      total: sum(WEEKS.map((week) => week.ping + week.nokosly)),
+      ping: sum(WEEKS.map((week) => week.ping)),
+      nokosly: sum(WEEKS.map((week) => week.nokosly)),
+      capital: capitalProfit,
+      managerNet: capitalProfit - commission,
+      thisWeek: weeks.at(-1)?.profit?.total ?? 0,
+    },
+    fxRate,
     partners,
     weeks,
   }

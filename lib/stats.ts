@@ -1,7 +1,25 @@
 import { buildStats, chartDays, jakartaClock } from '@/lib/build-stats'
 import { config } from '@/lib/config'
 import { type DayRow, loadRawData, type NokoslyRaw, type PingRaw } from '@/lib/sources'
-import type { DailyPoint, ProviderBalance, Stats } from '@/lib/types'
+import type { Role } from '@/lib/session'
+import type { DailyPoint, Period, ProjectStats, ProviderBalance, Stats } from '@/lib/types'
+
+const EMPTY_PERIOD: Period = { margin: 0, bonus: 0, net: 0, orders: 0 }
+const EMPTY_PROJECT: ProjectStats = { today: EMPTY_PERIOD, yesterday: EMPTY_PERIOD, week: EMPTY_PERIOD, wallets: { total: 0, users: 0 } }
+
+/**
+ * A partner's hub is only the daily chart and the provider balances. Per-project totals and the stored user balances
+ * never leave the server for them.
+ */
+export function statsForViewer(stats: Stats, role: Role | null): Stats {
+  if (role === 'owner') return stats
+  return {
+    ...stats,
+    projects: { ping: EMPTY_PROJECT, nokosly: EMPTY_PROJECT },
+    total: { today: EMPTY_PERIOD, yesterday: EMPTY_PERIOD, week: EMPTY_PERIOD, avgNetPerDay: stats.total.avgNetPerDay },
+    liabilities: { ping: { total: 0, users: 0 }, nokosly: { total: 0, users: 0 }, total: 0 },
+  }
+}
 
 export function providerKey(id: string) {
   return id.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/sms$/, '')

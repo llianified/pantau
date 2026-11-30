@@ -1,4 +1,5 @@
 import { Swatch, Tag } from '@/components/dashboard/panel'
+import { useIsPartner } from '@/components/viewer-context'
 import { formatIDR, formatTime } from '@/lib/format'
 import type { FeedOrder } from '@/lib/order-types'
 import { ISSUE_TONE, ORDER_STATUS_TONE } from '@/lib/status-tones'
@@ -7,7 +8,12 @@ import { cn } from '@/lib/utils'
 const GRID =
   'lg:grid lg:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_6rem_6.5rem_7rem] lg:items-center lg:gap-3 xl:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1fr)_6rem_6.5rem_13.5rem]'
 
+/** Same grid without the margin column, for partners who never receive margins. */
+const PARTNER_GRID =
+  'lg:grid lg:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_6rem_7rem] lg:items-center lg:gap-3 xl:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1fr)_6rem_13.5rem]'
+
 const COLUMNS = ['waktu', 'layanan · negara', 'provider', 'user', 'nomor', 'harga', 'margin', 'status']
+const PARTNER_COLUMNS = COLUMNS.filter((column) => column !== 'margin')
 
 function Margin({ order }: { order: FeedOrder }) {
   if (order.margin === null) return <span className="text-muted-foreground">—</span>
@@ -32,7 +38,7 @@ function StatusCell({ order }: { order: FeedOrder }) {
   )
 }
 
-function OrderRow({ order }: { order: FeedOrder }) {
+function OrderRow({ order, partner }: { order: FeedOrder; partner: boolean }) {
   const content = (
     <>
       {/* mobile: two stacked lines */}
@@ -52,7 +58,7 @@ function OrderRow({ order }: { order: FeedOrder }) {
         </span>
         <span className="flex shrink-0 gap-2 tabular-nums">
           <span>{formatIDR(order.price)}</span>
-          <Margin order={order} />
+          {!partner && <Margin order={order} />}
         </span>
       </div>
 
@@ -71,9 +77,11 @@ function OrderRow({ order }: { order: FeedOrder }) {
       <span className="hidden truncate normal-case text-muted-foreground lg:block">{order.user ?? '—'}</span>
       <span className="hidden truncate tabular-nums lg:block">{order.phone ?? '—'}</span>
       <span className="hidden text-right tabular-nums lg:block">{formatIDR(order.price)}</span>
-      <span className="hidden text-right tabular-nums lg:block">
-        <Margin order={order} />
-      </span>
+      {!partner && (
+        <span className="hidden text-right tabular-nums lg:block">
+          <Margin order={order} />
+        </span>
+      )}
       <span className="hidden lg:block">
         <StatusCell order={order} />
       </span>
@@ -82,7 +90,7 @@ function OrderRow({ order }: { order: FeedOrder }) {
 
   const rowClass = cn(
     'flex flex-col gap-1 border-b border-dashed border-border px-3 py-2 text-xs last:border-b-0 sm:px-4',
-    GRID,
+    partner ? PARTNER_GRID : GRID,
     order.issue && 'bg-danger/5',
   )
 
@@ -109,6 +117,8 @@ function OrderRow({ order }: { order: FeedOrder }) {
 }
 
 export function OrderList({ orders, loading, filtered }: { orders: FeedOrder[]; loading: boolean; filtered: boolean }) {
+  const partner = useIsPartner()
+  const columns = partner ? PARTNER_COLUMNS : COLUMNS
   return (
     <section
       aria-labelledby="feed-title"
@@ -131,10 +141,10 @@ export function OrderList({ orders, loading, filtered }: { orders: FeedOrder[]; 
         aria-hidden="true"
         className={cn(
           'hidden shrink-0 border-b border-border px-3 py-1.5 text-[11px] text-muted-foreground sm:px-4',
-          GRID,
+          partner ? PARTNER_GRID : GRID,
         )}
       >
-        {COLUMNS.map((column, index) => (
+        {columns.map((column, index) => (
           <span key={column} className={cn(index >= 5 && 'text-right')}>
             {column}
           </span>
@@ -144,7 +154,7 @@ export function OrderList({ orders, loading, filtered }: { orders: FeedOrder[]; 
       {orders.length > 0 ? (
         <ul className={cn('relative min-h-0 flex-1 overflow-y-auto overscroll-contain', loading && 'opacity-50')}>
           {orders.map((order) => (
-            <OrderRow key={`${order.source}:${order.id}`} order={order} />
+            <OrderRow key={`${order.source}:${order.id}`} order={order} partner={partner} />
           ))}
         </ul>
       ) : (

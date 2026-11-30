@@ -1,15 +1,15 @@
 import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
 import { parseFeedQuery } from '@/lib/order-types'
-import { getOrderFeed } from '@/lib/orders'
-import { SESSION_COOKIE, verifyViewerToken } from '@/lib/session'
+import { getOrderFeed, orderFeedForViewer } from '@/lib/orders'
+import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 import { missingDatabaseEnv } from '@/lib/sources'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest) {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value
-  if (!(await verifyViewerToken(token))) {
+  const role = await readSessionRole((await cookies()).get(SESSION_COOKIE)?.value)
+  if (!role) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const feed = await getOrderFeed(parseFeedQuery(request.nextUrl.searchParams))
+    const feed = orderFeedForViewer(await getOrderFeed(parseFeedQuery(request.nextUrl.searchParams)), role)
     return NextResponse.json(feed, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('[orders] failed:', error)
