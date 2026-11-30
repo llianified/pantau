@@ -11,7 +11,7 @@ export type SharingPartner = {
   returnPercent: number
   usedUsd: number
   remainingUsd: number
-  /** Capital already spent, back in rupiah at the cost of the orders that used it. */
+  /** Capital already spent, back in rupiah at the rate of the orders that used it (before any pricing buffer). */
   principal: number
   commission: number
   /** principal + commission */
@@ -66,6 +66,8 @@ export type ProfitSharing = {
   sharedProviders: string[]
   completedWeeks: number
   capital: SharingCapital
+  /** Deposit-account orders since the start; `uncosted` ones have no provider cost or rate yet and spend no capital. */
+  orders: { counted: number; uncosted: number }
   /** Sums over friends. */
   totals: {
     depositUsd: number
@@ -78,7 +80,7 @@ export type ProfitSharing = {
     fullOwed: number
   }
   profit: SharingProfit | null
-  /** Rupiah per USD from the dashboards (Nokosly's rate, else the configured fallback); converts Nokosly costs and unspent capital. */
+  /** Rupiah per USD from the dashboards (Nokosly's rate, else the configured fallback); only prices unspent capital. */
   fxRate: number
   partners: SharingPartner[]
   weeks: SharingWeek[]
