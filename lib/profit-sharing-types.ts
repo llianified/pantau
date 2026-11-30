@@ -34,8 +34,10 @@ export type ProfitSharing = {
   /**
    * Combined deposits (manager + friends) spent down by the deposit accounts' order costs since the start.
    * Once exhausted, later profit stays with the manager until a new deposit. Null when Ping has no deposit amounts.
+   * `profitPerUsd` is the shared margin per dollar of deposit spent so far (null before the first costed order),
+   * used to estimate what the friends still earn before the deposits run out.
    */
-  capital: { depositUsd: number; usedUsd: number; exhausted: boolean } | null
+  capital: { depositUsd: number; usedUsd: number; exhausted: boolean; profitPerUsd: number | null } | null
   /** Sums over friends only. */
   totals: {
     sharePercent: number

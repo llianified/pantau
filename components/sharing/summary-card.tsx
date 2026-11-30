@@ -3,7 +3,7 @@ import { AnimatedNumber } from '@/components/motion/animated-number'
 import { PoolMeter } from '@/components/sharing/pool-meter'
 import { formatDateTime, formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
-import { poolRatio, poolState } from '@/lib/sharing-pool'
+import { capitalSplit, poolRatio, poolState } from '@/lib/sharing-pool'
 
 const pct = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
 
@@ -24,6 +24,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
   const poolLevel = ratio === null ? null : poolState(ratio)
   const funded = sharing.partners.filter((partner) => partner.capitalUsd !== null)
   const friendsCapital = funded.length > 0 ? funded.reduce((total, partner) => total + (partner.capitalUsd ?? 0), 0) : null
+  const split = capital && friendsCapital !== null ? capitalSplit(capital, friendsCapital, totals.sharePercent / 100) : null
 
   return (
     <section
@@ -127,9 +128,28 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             startUsd={capital.depositUsd}
             ratio={(capital.depositUsd - capital.usedUsd) / capital.depositUsd}
           />
+          {split && (
+            <dl className="flex flex-col gap-1.5">
+              <Stat
+                layout="row"
+                label="Uang teman terpakai"
+                value={`${formatUSD(split.friends.usedUsd)} / ${formatUSD(split.friends.depositUsd)}`}
+              />
+              <Stat
+                layout="row"
+                label="Uang pengelola terpakai"
+                value={`${formatUSD(split.manager.usedUsd)} / ${formatUSD(split.manager.depositUsd)}`}
+              />
+              {split.upcomingShare > 0 && (
+                <Stat layout="row" label="Perkiraan bagian teman lagi" value={`± ${formatIDR(split.upcomingShare)}`} />
+              )}
+            </dl>
+          )}
           <p className="text-[11px] opacity-70 text-pretty @md:text-xs">
             {'# '}
-            {`Biaya order ${source} sejak ${since} memakai modal gabungan ini (${formatUSD(capital.usedUsd)} terpakai). Hanya profit dari order yang dibayar modal ini yang dibagi; top up ulang dari hasil penjualan milik pengelola.`}
+            {capital.exhausted
+              ? `Modal ${formatUSD(capital.depositUsd)} sudah terpakai semua untuk order ${source} sejak ${since}. Top up setelahnya milik pengelola, jadi bagian teman tidak bertambah sampai ada deposit baru di admin Ping.`
+              : `Tiap order ${source} dibayar dari modal campuran: ${pct.format(totals.sharePercent)}% uang teman, ${pct.format(100 - totals.sharePercent)}% uang pengelola. Jadi bagian teman ikut naik sampai seluruh ${formatUSD(capital.depositUsd)} terpakai (sisa ${formatUSD(capital.depositUsd - capital.usedUsd)}), lalu berhenti. Top up ke ${source} tidak menambah modal; modal hanya dari deposit yang dicatat di admin Ping.`}
           </p>
         </div>
       )}

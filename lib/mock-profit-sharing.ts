@@ -5,6 +5,7 @@ import type { ProfitSharing } from '@/lib/profit-sharing-types'
 
 const MANAGER_CAPITAL_USD = 45
 const POOL_NOW_USD = 29.75
+const CAPITAL_USED_USD = 34.53
 
 const WEEKLY_PROFIT = [
   { ping: 412_300, nokosly: 251_800 },
@@ -61,7 +62,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
     notes: sharingNotes('VAK-SMS'),
     sharedProviders: ['VAK-SMS'],
     completedWeeks: WEEKLY_PROFIT.length,
-    capital: null,
+    capital: { depositUsd: pool.startUsd, usedUsd: CAPITAL_USED_USD, exhausted: false, profitPerUsd: cumulative / CAPITAL_USED_USD },
     profit: { total: cumulative, shared: cumulative, ping: sumOf('ping'), nokosly: sumOf('nokosly'), thisWeek: running },
     totals: {
       sharePercent: sum(partners.map((partner) => partner.sharePercent)),
