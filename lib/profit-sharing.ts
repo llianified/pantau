@@ -127,9 +127,9 @@ function unwrapPing(body: unknown): PingAnswer {
   return answer as PingAnswer
 }
 
-async function loadNokoslyWeeks(fromWeek: string): Promise<{ margins: ProviderWeekRow[]; promotions: WeekRow[] }> {
+async function loadNokoslyWeeks(fromDate: string): Promise<{ margins: ProviderWeekRow[]; promotions: WeekRow[] }> {
   if (!process.env.NOKOSLY_DATABASE_URL) throw new ProfitSharingSetupError('Isi NOKOSLY_DATABASE_URL di Vars')
-  const from = new Date(`${fromWeek}T00:00:00+07:00`)
+  const from = new Date(`${fromDate}T00:00:00+07:00`)
   return (await loadNokoslyWeeklyProfit(nokoslyDb(), from).catch((error: Error & { code?: string }) => {
     if (error.code === '42501') {
       throw new ProfitSharingSetupError(
@@ -141,9 +141,9 @@ async function loadNokoslyWeeks(fromWeek: string): Promise<{ margins: ProviderWe
 }
 
 /** Ping reports one net profit per week for every provider together, so its order margins tell which part came through the deposit accounts. */
-async function loadPingMargins(fromWeek: string): Promise<ProviderWeekRow[]> {
+async function loadPingMargins(fromDate: string): Promise<ProviderWeekRow[]> {
   if (!process.env.PING_DATABASE_URL) throw new ProfitSharingSetupError('Isi PING_DATABASE_URL di Vars')
-  const from = new Date(`${fromWeek}T00:00:00+07:00`)
+  const from = new Date(`${fromDate}T00:00:00+07:00`)
   return (await loadPingWeeklyMarginByProvider(pingDb(), from).catch((error: Error & { code?: string }) => {
     if (error.code === '42501') {
       throw new ProfitSharingSetupError(`Role PING_DATABASE_URL belum boleh membaca tabel orders: ${error.message}`)
@@ -154,8 +154,8 @@ async function loadPingMargins(fromWeek: string): Promise<ProviderWeekRow[]> {
 
 type OrderCost = { at: Date; costUsd: number; margin: number }
 
-async function loadHeldOrderCosts(fromWeek: string, fxRate: number): Promise<OrderCost[]> {
-  const from = new Date(`${fromWeek}T00:00:00+07:00`)
+async function loadHeldOrderCosts(fromDate: string, fxRate: number): Promise<OrderCost[]> {
+  const from = new Date(`${fromDate}T00:00:00+07:00`)
   const [pingRows, nokoslyRows] = (await Promise.all([
     loadPingOrderCosts(pingDb(), from),
     loadNokoslyOrderCosts(nokoslyDb(), from),
@@ -181,6 +181,7 @@ async function loadHeldOrderCosts(fromWeek: string, fxRate: number): Promise<Ord
  */
 function spendDown(orders: OrderCost[], capacityUsd: number, runningFrom: Date) {
   let usedUsd = 0
+  let paidUsd = 0
   let covered = 0
   let coveredRunning = 0
   for (const order of orders) {
@@ -188,9 +189,15 @@ function spendDown(orders: OrderCost[], capacityUsd: number, runningFrom: Date) 
     const fraction = order.costUsd > 0 ? Math.min(room, order.costUsd) / order.costUsd : room > 0 ? 1 : 0
     covered += order.margin * fraction
     if (order.at >= runningFrom) coveredRunning += order.margin * fraction
+    paidUsd += Math.max(order.costUsd, 0) * fraction
     usedUsd += Math.max(order.costUsd, 0)
   }
-  return { usedUsd, covered: Math.round(covered), coveredRunning: Math.round(coveredRunning) }
+  return {
+    usedUsd,
+    covered: Math.round(covered),
+    coveredRunning: Math.round(coveredRunning),
+    profitPerUsd: paidUsd > 0 ? covered / paidUsd : null,
+  }
 }
 
 /**
@@ -258,9 +265,10 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
 
   const startWeek = mondayOf(ping.start_date)
   const currentWeek = mondayOf(wibToday(now))
+  // Like ping, orders count from 00:00 WIB of the start date, not from the Monday of its week.
   const [nokoslyRows, pingRows, { working, fxRate }] = await Promise.all([
-    loadNokoslyWeeks(startWeek),
-    loadPingMargins(startWeek),
+    loadNokoslyWeeks(ping.start_date),
+    loadPingMargins(ping.start_date),
     loadProviderPool(),
   ])
 
@@ -298,7 +306,7 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
   let sharedProfit = cumulative
   let sharedRunning = running
   if (startUsd > 0) {
-    const orders = await loadHeldOrderCosts(startWeek, fxRate)
+    const orders = await loadHeldOrderCosts(ping.start_date, fxRate)
     const spent = spendDown(orders, startUsd, new Date(`${currentWeek}T00:00:00+07:00`))
     sharedProfit = spent.covered
     sharedRunning = spent.coveredRunning
@@ -306,6 +314,7 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
       depositUsd: startUsd,
       usedUsd: Math.min(spent.usedUsd, startUsd),
       exhausted: spent.usedUsd >= startUsd,
+      profitPerUsd: spent.profitPerUsd,
     }
   }
 

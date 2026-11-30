@@ -14,6 +14,24 @@ export function poolState(ratio: number): PoolState {
   return 'habis'
 }
 
+/**
+ * Every order is paid from the mixed deposits in proportion to them, so everyone's money is used at the same rate and runs out
+ * together with the pool: a top-up the manager makes later does not take over the friends' part. `upcomingShare` estimates what
+ * the friends still earn before the pool is empty, at the margin per dollar so far.
+ */
+export function capitalSplit(capital: NonNullable<ProfitSharing['capital']>, friendsUsd: number, friendsShare: number) {
+  const usedRatio = capital.depositUsd > 0 ? Math.min(capital.usedUsd / capital.depositUsd, 1) : 1
+  const managerUsd = Math.max(capital.depositUsd - friendsUsd, 0)
+  const remainingUsd = Math.max(capital.depositUsd - capital.usedUsd, 0)
+  const upcoming = capital.exhausted || !capital.profitPerUsd ? 0 : remainingUsd * capital.profitPerUsd * friendsShare
+  return {
+    remainingUsd,
+    friends: { depositUsd: friendsUsd, usedUsd: friendsUsd * usedRatio },
+    manager: { depositUsd: managerUsd, usedUsd: managerUsd * usedRatio },
+    upcomingShare: Math.max(Math.round(upcoming), 0),
+  }
+}
+
 export const POOL_STATUS = {
   aman: { tone: 'success', label: 'aman' },
   menipis: { tone: 'warning', label: 'perlu top up' },
