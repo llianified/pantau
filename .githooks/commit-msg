@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+BRANCH="$(git branch --show-current)"
+if [ "$BRANCH" = "main" ]; then
+  echo "Blocked: do not create commits directly on main. Create a task branch first."
+  exit 1
+fi
+ROOT="$(git rev-parse --show-toplevel)"
+node "$ROOT/scripts/check-commit-message.mjs" "$1"
