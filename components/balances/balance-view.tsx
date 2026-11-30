@@ -79,7 +79,6 @@ export function BalanceView({
           preview={preview}
           page="saldo"
           title="Analitik Saldo"
-          command="./saldo --by-aktivitas"
         />
 
         {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (

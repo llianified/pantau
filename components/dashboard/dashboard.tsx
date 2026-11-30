@@ -3,7 +3,6 @@
 import { MotionConfig } from 'motion/react'
 import { useState } from 'react'
 import useSWR from 'swr'
-import { AlertStrip } from '@/components/dashboard/alert-strip'
 import { BalancesCard } from '@/components/dashboard/balances-card'
 import { DailyChart } from '@/components/dashboard/daily-chart'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
@@ -77,7 +76,6 @@ export function Dashboard({
 
         {data ? (
           <>
-            {data.alerts && <AlertStrip alerts={data.alerts} providers={data.providerHealth} preview={preview} />}
             <div className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3">
               <TabPane id="hari-ini" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-1">
                 <TodayCard stats={data} partner={partner} />

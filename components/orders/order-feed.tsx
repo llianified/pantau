@@ -1,5 +1,6 @@
 'use client'
 
+import { MotionConfig } from 'motion/react'
 import { useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
@@ -53,42 +54,50 @@ export function OrderFeedView({
   const stale = data !== undefined && (data.query.status !== query.status || data.query.source !== query.source)
 
   return (
-    <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
-      <DashboardHeader
-        generatedAt={data?.generatedAt}
-        refreshing={isValidating}
-        hasError={Boolean(error) || sourceErrors.length > 0}
-        refreshSeconds={REFRESH_MS / 1000}
-        preview={preview}
-        page="order"
-        title="Order Live"
-        command="./orders --tail"
-      />
+    <MotionConfig reducedMotion="user">
+      <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
+        <DashboardHeader
+          generatedAt={data?.generatedAt}
+          refreshing={isValidating}
+          hasError={Boolean(error) || sourceErrors.length > 0}
+          refreshSeconds={REFRESH_MS / 1000}
+          preview={preview}
+          page="order"
+          title="Order Live"
+        />
 
-      {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (
-        <p key={message} role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">
-          <span className="shrink-0 bg-danger px-1.5 py-0.5 font-bold text-background">err</span>
-          <span className="line-clamp-2 text-pretty">
-            {message}
-            {error && data && ' — menampilkan data terakhir yang berhasil.'}
-          </span>
-        </p>
-      ))}
-
-      {data ? (
-        <>
-          <OrderSummary summary={data.summary} />
-          <OrderFilters query={query} onChange={setQuery} summary={data.summary} />
-          <OrderList orders={data.orders} loading={stale} filtered={!isDefaultQuery(query)} />
-        </>
-      ) : (
-        !errorMessage && (
-          <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            <span aria-hidden="true">{'> '}</span>memuat order
-            <span aria-hidden="true" className="terminal-cursor ml-1" />
+        {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (
+          <p key={message} role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">
+            <span className="shrink-0 bg-danger px-1.5 py-0.5 font-bold text-background">err</span>
+            <span className="line-clamp-2 text-pretty">
+              {message}
+              {error && data && ' — menampilkan data terakhir yang berhasil.'}
+            </span>
           </p>
-        )
-      )}
-    </main>
+        ))}
+
+        {data ? (
+          <>
+            <OrderSummary summary={data.summary} />
+            <OrderFilters query={query} onChange={setQuery} summary={data.summary} />
+            {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
+            <OrderList
+              key={feedQueryString(data.query)}
+              orders={data.orders}
+              now={data.generatedAt}
+              loading={stale}
+              filtered={!isDefaultQuery(query)}
+            />
+          </>
+        ) : (
+          !errorMessage && (
+            <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+              <span aria-hidden="true">{'> '}</span>memuat order
+              <span aria-hidden="true" className="terminal-cursor ml-1" />
+            </p>
+          )
+        )}
+      </main>
+    </MotionConfig>
   )
 }

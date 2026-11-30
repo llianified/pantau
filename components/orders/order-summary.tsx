@@ -1,6 +1,7 @@
 'use client'
 
 import { Swatch } from '@/components/dashboard/panel'
+import { RollingNumber } from '@/components/motion/rolling-number'
 import { useIsPartner } from '@/components/viewer-context'
 import { formatIDR } from '@/lib/format'
 import type { OrderFeed, OrderSource, SourceSummary } from '@/lib/order-types'
@@ -8,12 +9,19 @@ import { cn } from '@/lib/utils'
 
 type Metric = keyof SourceSummary
 
-const METRICS: { key: Metric; label: string; money?: boolean; alert?: boolean; className?: string }[] = [
-  { key: 'margin', label: 'margin hari ini', money: true, className: 'col-span-4 lg:col-span-1' },
-  { key: 'orders', label: 'order' },
-  { key: 'done', label: 'selesai' },
+const METRICS: {
+  key: Metric
+  label: string
+  money?: boolean
+  alert?: boolean
+  goodWhen?: 'up' | 'down'
+  className?: string
+}[] = [
+  { key: 'margin', label: 'margin hari ini', money: true, goodWhen: 'up', className: 'col-span-4 lg:col-span-1' },
+  { key: 'orders', label: 'order', goodWhen: 'up' },
+  { key: 'done', label: 'selesai', goodWhen: 'up' },
   { key: 'active', label: 'aktif' },
-  { key: 'issues', label: 'masalah', alert: true },
+  { key: 'issues', label: 'masalah', alert: true, goodWhen: 'down' },
 ]
 
 const PARTNER_METRICS = METRICS.filter((metric) => metric.key !== 'margin')
@@ -61,7 +69,7 @@ export function OrderSummary({ summary }: { summary: OrderFeed['summary'] }) {
                   metric.money ? 'text-lg sm:text-xl' : 'text-base sm:text-lg',
                 )}
               >
-                {format(total, metric.money)}
+                <RollingNumber value={total} format={metric.money ? 'idr' : 'count'} goodWhen={metric.goodWhen} />
               </dd>
               <dd className="hidden flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums sm:flex">
                 {SOURCES.map((source) => (

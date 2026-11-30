@@ -1,5 +1,6 @@
 import { Stat, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
+import { RollingNumber } from '@/components/motion/rolling-number'
 import { formatIDR } from '@/lib/format'
 import type { Stats } from '@/lib/types'
 
@@ -38,7 +39,7 @@ export function TodayCard({ stats, partner = false }: { stats: Stats; partner?: 
 
       <div className="flex flex-1 flex-col justify-center gap-1.5">
         <p className="text-4xl font-bold tracking-tight tabular-nums @md:text-5xl">
-          <AnimatedNumber value={today.net} delta="right" deltaTone={false} />
+          <RollingNumber value={today.net} goodWhen="up" delta />
         </p>
         <p className="text-xs opacity-70 text-pretty @md:text-sm">
           {'# bersih setelah bonus · '}
