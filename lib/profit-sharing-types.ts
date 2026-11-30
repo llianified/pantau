@@ -2,10 +2,8 @@
 export type SharingPartner = {
   id: string
   name: string
-  /** Provider balance the share is based on, in USD; null when Ping predates deposit-based shares. */
+  /** Deposit the share is based on, in USD. Fixed once recorded; it does not follow the provider balance. Null when Ping predates deposit-based shares. */
   capitalUsd: number | null
-  /** Estimated part of the deposit still sitting in provider balance; null when the deposit or the pool is unknown. */
-  capitalLeftUsd: number | null
   sharePercent: number
   share: number
   paid: number
@@ -38,10 +36,13 @@ export type ProfitSharing = {
     thisWeek: number
   }
   /**
-   * Provider pool the deposits went into (SHARING_PROVIDERS): every allocation's capital at the start versus that balance now.
-   * Null when a deposit amount predates Ping's capital field or the pool has no fresh reading.
+   * Working balance: the provider accounts the deposits went into (SHARING_PROVIDERS) now, against every allocation's deposit combined.
+   * It shows whether orders can keep running, not what anyone owns.
+   * Null when a deposit amount predates Ping's capital field or the balance has no fresh reading.
    */
-  capital: { startUsd: number; nowUsd: number; checkedAt: string; providers: string[] } | null
+  pool: { startUsd: number; nowUsd: number; checkedAt: string; providers: string[] } | null
+  /** Rupiah per USD from the dashboards (Nokosly's rate, else the configured fallback); only used to estimate a deposit in rupiah. */
+  fxRate: number
   partners: SharingPartner[]
   weeks: SharingWeek[]
 }
