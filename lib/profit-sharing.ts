@@ -18,6 +18,9 @@ export class ProfitSharingSetupError extends Error {
 type Allocation = {
   id: string
   name: string
+  /** Missing on older Ping deploys, where every allocation was treated as a partner. */
+  role?: 'manager' | 'partner'
+  capitalCents?: number
   shareBps: number
   shareIdr: string
   paidIdr: string
@@ -158,20 +161,25 @@ export async function getProfitSharing(now = new Date()): Promise<ProfitSharing>
   const runningShared = splitByBps(running, shares)
 
   const partners = policy.allocations.map((partner, index) => {
-    const paid = Number(partner.paidIdr)
+    const manager = partner.role === 'manager'
+    const paid = manager ? 0 : Number(partner.paidIdr)
     return {
       id: partner.id,
       name: partner.name,
+      manager,
+      capitalUsd: typeof partner.capitalCents === 'number' ? partner.capitalCents / 100 : null,
       sharePercent: partner.shareBps / 100,
       share: shared[index],
       paid,
-      unpaid: shared[index] - paid,
+      unpaid: manager ? 0 : shared[index] - paid,
       thisWeek: runningShared[index],
     }
   })
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
   const sharedTotal = sum(shared)
-  const paidTotal = sum(partners.map((partner) => partner.paid))
+  const owed = partners.filter((partner) => !partner.manager)
+  const paidTotal = sum(owed.map((partner) => partner.paid))
+  const owedTotal = sum(owed.map((partner) => partner.share))
 
   return {
     generatedAt: now.toISOString(),
@@ -183,7 +191,7 @@ export async function getProfitSharing(now = new Date()): Promise<ProfitSharing>
       profit: cumulative,
       shared: sharedTotal,
       paid: paidTotal,
-      unpaid: sharedTotal - paidTotal,
+      unpaid: owedTotal - paidTotal,
       thisWeek: sum(runningShared),
       ping: Math.round(pingTotal),
       nokosly: Math.round(nokoslyTotal),

@@ -11,8 +11,8 @@ const WEEKLY_PROFIT = [
 ]
 const RUNNING_PROFIT = { ping: 284_600, nokosly: 23_339 }
 const SPLIT = [
-  { id: 'owner', name: 'Saya', sharePercent: 60, paid: 900_000 },
-  { id: 'partner-1', name: 'Teman', sharePercent: 40, paid: 500_000 },
+  { id: 'owner', name: 'Pengelola', manager: true, capitalUsd: 45, sharePercent: 90, paid: 0 },
+  { id: 'partner-1', name: 'Teman', manager: false, capitalUsd: 5, sharePercent: 10, paid: 150_000 },
 ]
 
 function mondayOf(now: Date) {
@@ -40,12 +40,13 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
     return {
       ...partner,
       share,
-      unpaid: share - partner.paid,
+      unpaid: partner.manager ? 0 : share - partner.paid,
       thisWeek: Math.floor((running * partner.sharePercent) / 100),
     }
   })
   const paid = SPLIT.reduce((sum, partner) => sum + partner.paid, 0)
   const sharedTotal = partners.reduce((sum, partner) => sum + partner.share, 0)
+  const owedTotal = partners.filter((partner) => !partner.manager).reduce((sum, partner) => sum + partner.share, 0)
   const sumOf = (key: 'ping' | 'nokosly') => WEEKLY_PROFIT.reduce((sum, week) => sum + week[key], RUNNING_PROFIT[key])
 
   return {
@@ -58,7 +59,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       profit: cumulative,
       shared: sharedTotal,
       paid,
-      unpaid: sharedTotal - paid,
+      unpaid: owedTotal - paid,
       thisWeek: running,
       ping: sumOf('ping'),
       nokosly: sumOf('nokosly'),

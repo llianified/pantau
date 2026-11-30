@@ -1,6 +1,10 @@
 export type SharingPartner = {
   id: string
   name: string
+  /** The manager holds the money, so `paid` and `unpaid` stay 0 and never count toward transfers. */
+  manager: boolean
+  /** Provider balance the share is based on, in USD; null when Ping predates deposit-based shares. */
+  capitalUsd: number | null
   sharePercent: number
   share: number
   paid: number
