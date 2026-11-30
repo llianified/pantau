@@ -61,7 +61,8 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
     notes: sharingNotes('VAK-SMS'),
     sharedProviders: ['VAK-SMS'],
     completedWeeks: WEEKLY_PROFIT.length,
-    profit: { total: cumulative, ping: sumOf('ping'), nokosly: sumOf('nokosly'), thisWeek: running },
+    capital: null,
+    profit: { total: cumulative, shared: cumulative, ping: sumOf('ping'), nokosly: sumOf('nokosly'), thisWeek: running },
     totals: {
       sharePercent: sum(partners.map((partner) => partner.sharePercent)),
       share: sum(partners.map((partner) => partner.share)),

@@ -3,7 +3,12 @@ import { nokoslyDb, pingDb } from '@/lib/db'
 import { addDays } from '@/lib/format'
 import { sharingNotes } from '@/lib/profit-sharing-notes'
 import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sharing-types'
-import { loadNokoslyWeeklyProfit, loadPingWeeklyMarginByProvider } from '@/lib/queries.mjs'
+import {
+  loadNokoslyOrderCosts,
+  loadNokoslyWeeklyProfit,
+  loadPingOrderCosts,
+  loadPingWeeklyMarginByProvider,
+} from '@/lib/queries.mjs'
 import { getStats, providerKey, providerLabel } from '@/lib/stats'
 
 export const PROFIT_SHARING_ENV_KEYS = ['PING_ADMIN_URL', 'PING_PROFIT_SHARING_TOKEN', 'PING_DATABASE_URL', 'NOKOSLY_DATABASE_URL'] as const
@@ -147,6 +152,47 @@ async function loadPingMargins(fromWeek: string): Promise<ProviderWeekRow[]> {
   })) as ProviderWeekRow[]
 }
 
+type OrderCost = { at: Date; costUsd: number; margin: number }
+
+async function loadHeldOrderCosts(fromWeek: string, fxRate: number): Promise<OrderCost[]> {
+  const from = new Date(`${fromWeek}T00:00:00+07:00`)
+  const [pingRows, nokoslyRows] = (await Promise.all([
+    loadPingOrderCosts(pingDb(), from),
+    loadNokoslyOrderCosts(nokoslyDb(), from),
+  ]).catch((error: Error) => {
+    throw new Error(`Gagal baca biaya order: ${error.message}`)
+  })) as [
+    { at: string | Date; provider: string; cost_usd: number; margin: number }[],
+    { at: string | Date; provider: string; cost_idr: number; margin: number }[],
+  ]
+  const held = (provider: string) => heldProviders.has(providerKey(provider))
+  return [
+    ...pingRows.filter((row) => held(row.provider)).map((row) => ({ at: new Date(row.at), costUsd: row.cost_usd, margin: row.margin })),
+    ...nokoslyRows
+      .filter((row) => held(row.provider))
+      .map((row) => ({ at: new Date(row.at), costUsd: row.cost_idr / fxRate, margin: row.margin })),
+  ].sort((a, b) => a.at.getTime() - b.at.getTime())
+}
+
+/**
+ * The deposits (manager + friends) are spent order by order; only the margin of orders paid from them is shared.
+ * Once their combined cost passes the deposits, later profit ran on refills from the manager's sales and stays with the manager,
+ * so a friend earns from their own money once instead of from every refill after it. A new deposit raises the capacity again.
+ */
+function spendDown(orders: OrderCost[], capacityUsd: number, runningFrom: Date) {
+  let usedUsd = 0
+  let covered = 0
+  let coveredRunning = 0
+  for (const order of orders) {
+    const room = Math.max(capacityUsd - usedUsd, 0)
+    const fraction = order.costUsd > 0 ? Math.min(room, order.costUsd) / order.costUsd : room > 0 ? 1 : 0
+    covered += order.margin * fraction
+    if (order.at >= runningFrom) coveredRunning += order.margin * fraction
+    usedUsd += Math.max(order.costUsd, 0)
+  }
+  return { usedUsd, covered: Math.round(covered), coveredRunning: Math.round(coveredRunning) }
+}
+
 /**
  * Only the accounts the deposits went into; a balance on any other provider is the manager's alone and would mask a drained pool.
  * Optional: without a fresh reading only the working-balance meter disappears, the split still works.
@@ -200,7 +246,8 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
       notes: NOTES,
       sharedProviders: heldLabels,
       completedWeeks: 0,
-      profit: { total: 0, ping: 0, nokosly: 0, thisWeek: 0 },
+      capital: null,
+      profit: { total: 0, shared: 0, ping: 0, nokosly: 0, thisWeek: 0 },
       totals: { sharePercent: 0, share: 0, paid: 0, unpaid: 0, thisWeek: 0 },
       pool: null,
       fxRate: config.fallbackFxRate,
@@ -242,14 +289,30 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
     })
 
   const running = weeks.find((week) => week.current)?.profit ?? 0
-  // Split over every allocation, manager included, so the rounding remainder lands where ping puts it.
-  const shares = policy.allocations.map((partner) => partner.shareBps)
-  const shared = splitByBps(cumulative, shares)
-  const runningShared = splitByBps(running, shares)
-
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
   const deposits = policy.allocations.map((partner) => partner.capitalCents)
   const startUsd = deposits.every((cents): cents is number => typeof cents === 'number') ? sum(deposits) / 100 : 0
+
+  // Without deposit amounts (older Ping) there is nothing to spend down, so the whole profit stays shared as before.
+  let capital: ProfitSharing['capital'] = null
+  let sharedProfit = cumulative
+  let sharedRunning = running
+  if (startUsd > 0) {
+    const orders = await loadHeldOrderCosts(startWeek, fxRate)
+    const spent = spendDown(orders, startUsd, new Date(`${currentWeek}T00:00:00+07:00`))
+    sharedProfit = spent.covered
+    sharedRunning = spent.coveredRunning
+    capital = {
+      depositUsd: startUsd,
+      usedUsd: Math.min(spent.usedUsd, startUsd),
+      exhausted: spent.usedUsd >= startUsd,
+    }
+  }
+
+  // Split over every allocation, manager included, so the rounding remainder lands where ping puts it.
+  const shares = policy.allocations.map((partner) => partner.shareBps)
+  const shared = splitByBps(sharedProfit, shares)
+  const runningShared = splitByBps(sharedRunning, shares)
   const pool =
     working && startUsd > 0 ? { startUsd, nowUsd: working.usd, checkedAt: working.checkedAt, providers: working.providers } : null
 
@@ -280,8 +343,10 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
     notes: NOTES,
     sharedProviders: heldLabels,
     completedWeeks: weeks.filter((week) => !week.current).length,
+    capital,
     profit: {
       total: cumulative,
+      shared: sharedProfit,
       ping: Math.round(pingTotal),
       nokosly: Math.round(nokoslyTotal),
       thisWeek: running,
