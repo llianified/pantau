@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { SharingView } from '@/components/sharing/sharing-view'
-import { getProfitSharing } from '@/lib/profit-sharing'
+import { getProfitSharing, ProfitSharingSetupError } from '@/lib/profit-sharing'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
 import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 
@@ -18,12 +18,17 @@ export default async function BagiHasilPage() {
 
   let initial: ProfitSharing | null = null
   let initialError: string | null = null
+  let setupError = false
   try {
     initial = await getProfitSharing()
   } catch (error) {
-    console.error('[bagi-hasil page] initial load failed:', error)
+    setupError = error instanceof ProfitSharingSetupError
+    if (setupError) console.warn('[bagi-hasil page] setup incomplete:', (error as Error).message)
+    else console.error('[bagi-hasil page] initial load failed:', error)
     initialError = error instanceof Error ? error.message : 'Gagal memuat data'
   }
 
-  return <SharingView initial={initial} initialError={initialError} partner={role === 'partner'} />
+  return (
+    <SharingView initial={initial} initialError={initialError} setupError={setupError} partner={role === 'partner'} />
+  )
 }

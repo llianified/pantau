@@ -26,21 +26,30 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         <p className="text-xs opacity-70 text-pretty @md:text-sm">
           {'# '}
           {loss
-            ? `Profit kumulatif masih ${formatIDR(totals.profit)}. Dibagi setelah tertutup untung minggu berikutnya.`
-            : `Profit bersih sejak minggu ${formatDay(sharing.startDate, { day: 'numeric', month: 'short' })}, minggu penuh saja.`}
+            ? `Profit kumulatif masih ${formatIDR(totals.profit)}. Dibagi setelah tertutup untung berikutnya.`
+            : `Profit bersih Ping + Nokosly sejak minggu ${formatDay(sharing.startDate, { day: 'numeric', month: 'short' })}, realtime.`}
         </p>
       </div>
 
       <dl className="flex flex-col gap-1.5">
+        <Stat layout="row" label="Profit dari Ping" value={<AnimatedNumber value={totals.ping} delta="left" deltaTone={false} />} />
+        <Stat
+          layout="row"
+          label="Profit dari Nokosly"
+          value={<AnimatedNumber value={totals.nokosly} delta="left" deltaTone={false} />}
+        />
+      </dl>
+
+      <dl className="flex flex-col gap-1.5 border-t border-dashed border-background/30 pt-3">
         <Stat layout="row" label="Sudah ditransfer" value={<AnimatedNumber value={totals.paid} delta="left" deltaTone={false} />} />
         <Stat
           layout="row"
-          label="Belum ditransfer"
-          value={<AnimatedNumber value={Math.max(totals.unpaid, 0)} delta="left" deltaTone={false} />}
+          label={totals.unpaid < 0 ? 'Lebih ditransfer' : 'Belum ditransfer'}
+          value={<AnimatedNumber value={Math.abs(totals.unpaid)} delta="left" deltaTone={false} />}
         />
         <Stat
           layout="row"
-          label="Minggu ini (estimasi)"
+          label="Bagian minggu ini"
           value={<AnimatedNumber value={totals.thisWeek} delta="left" deltaTone={false} />}
         />
       </dl>
