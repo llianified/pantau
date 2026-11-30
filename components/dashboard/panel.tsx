@@ -120,12 +120,23 @@ export const toneDotClass: Record<Tone, string> = {
   neutral: 'border border-current',
 }
 
-export function Tag({ children, tone = 'neutral', pulse }: { children: React.ReactNode; tone?: Tone; pulse?: boolean }) {
+export function Tag({
+  children,
+  tone = 'neutral',
+  pulse,
+  className,
+}: {
+  children: React.ReactNode
+  tone?: Tone
+  pulse?: boolean
+  className?: string
+}) {
   return (
     <span
       className={cn(
         'inline-flex items-center gap-1.5 whitespace-nowrap px-1.5 py-1 text-[11px] leading-none font-bold transition-colors',
         toneClass[tone],
+        className,
       )}
     >
       {pulse && <span aria-hidden="true" className="size-1.5 animate-pulse bg-current motion-reduce:animate-none" />}

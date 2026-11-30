@@ -45,18 +45,19 @@ export function HubMenu({
       <Menu.Trigger
         aria-label={`Menu hub, halaman saat ini ${current.label}`}
         className={cn(
-          'flex h-7 items-center gap-1 px-1.5 font-bold transition-colors hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background focus-visible:outline-none data-[popup-open]:bg-foreground data-[popup-open]:text-background',
+          'flex h-7 min-w-0 items-center px-1.5 font-bold transition-colors hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background focus-visible:outline-none data-[popup-open]:bg-foreground data-[popup-open]:text-background',
           className,
         )}
       >
-        [{current.label}
-        <span aria-hidden="true" className="text-[10px]">
+        <span aria-hidden="true">[</span>
+        <span className="truncate">{current.label}</span>
+        <span aria-hidden="true" className="ml-1 text-[10px]">
           ▾
         </span>
-        ]
+        <span aria-hidden="true">]</span>
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner side="bottom" align="end" sideOffset={8} className="z-50">
+        <Menu.Positioner side="bottom" align="start" sideOffset={8} className="z-50">
           <Menu.Popup className="min-w-52 origin-[var(--transform-origin)] border border-border bg-background p-1 font-mono text-xs shadow-xl shadow-black/40 transition-[opacity,transform] duration-150 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0">
             <Menu.Group>
               <Menu.GroupLabel className="px-2 pt-1 pb-1.5 text-[10px] text-muted-foreground/70"># halaman</Menu.GroupLabel>
