@@ -45,7 +45,7 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                   </span>
                 </td>
                 <td className="py-1.5 pl-3 text-right align-top tabular-nums text-muted-foreground">
-                  {week.current ? '—' : formatIDR(week.cumulative)}
+                  {formatIDR(week.cumulative)}
                 </td>
               </tr>
             ))}

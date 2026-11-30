@@ -31,6 +31,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
     return { week: addDays(firstWeek, index * 7), current: false, ...source, profit, cumulative }
   })
   const running = RUNNING_PROFIT.ping + RUNNING_PROFIT.nokosly
+  cumulative += running
   weeks.push({ week: currentWeek, current: true, ...RUNNING_PROFIT, profit: running, cumulative })
 
   const shared = Math.max(cumulative, 0)
@@ -45,7 +46,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
   })
   const paid = SPLIT.reduce((sum, partner) => sum + partner.paid, 0)
   const sharedTotal = partners.reduce((sum, partner) => sum + partner.share, 0)
-  const sumOf = (key: 'ping' | 'nokosly') => WEEKLY_PROFIT.reduce((sum, week) => sum + week[key], 0)
+  const sumOf = (key: 'ping' | 'nokosly') => WEEKLY_PROFIT.reduce((sum, week) => sum + week[key], RUNNING_PROFIT[key])
 
   return {
     generatedAt: now.toISOString(),

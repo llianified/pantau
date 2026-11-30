@@ -26,8 +26,8 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         <p className="text-xs opacity-70 text-pretty @md:text-sm">
           {'# '}
           {loss
-            ? `Profit kumulatif masih ${formatIDR(totals.profit)}. Dibagi setelah tertutup untung minggu berikutnya.`
-            : `Profit bersih Ping + Nokosly sejak minggu ${formatDay(sharing.startDate, { day: 'numeric', month: 'short' })}, minggu penuh saja.`}
+            ? `Profit kumulatif masih ${formatIDR(totals.profit)}. Dibagi setelah tertutup untung berikutnya.`
+            : `Profit bersih Ping + Nokosly sejak minggu ${formatDay(sharing.startDate, { day: 'numeric', month: 'short' })}, realtime.`}
         </p>
       </div>
 
@@ -49,7 +49,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         />
         <Stat
           layout="row"
-          label="Minggu ini (estimasi)"
+          label="Bagian minggu ini"
           value={<AnimatedNumber value={totals.thisWeek} delta="left" deltaTone={false} />}
         />
       </dl>

@@ -136,11 +136,10 @@ export async function getProfitSharing(now = new Date()): Promise<ProfitSharing>
     .map(([week, profit]) => {
       const current = week === currentWeek
       const total = Math.round(profit.ping + profit.nokosly)
-      if (!current) {
-        cumulative += total
-        pingTotal += profit.ping
-        nokoslyTotal += profit.nokosly
-      }
+      // Same rule as ping: the running week counts, so shares grow with every completed order.
+      cumulative += total
+      pingTotal += profit.ping
+      nokoslyTotal += profit.nokosly
       return { week, current, ping: Math.round(profit.ping), nokosly: Math.round(profit.nokosly), profit: total, cumulative }
     })
 
