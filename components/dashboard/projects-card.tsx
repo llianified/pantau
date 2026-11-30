@@ -79,7 +79,7 @@ export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner
 
       <div className="mt-auto flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between text-[11px] text-muted-foreground tabular-nums">
-          <span>{partner ? 'porsi bersih hari ini' : 'porsi bersih 7 hari'}</span>
+          <span>{partner ? 'komposisi bersih hari ini' : 'komposisi bersih 7 hari'}</span>
           <span>
             {Math.round(pingShare * 100)}% / {100 - Math.round(pingShare * 100)}%
           </span>

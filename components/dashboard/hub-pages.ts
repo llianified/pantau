@@ -1,4 +1,4 @@
-export type HubPage = 'dashboard' | 'order' | 'topup' | 'saldo' | 'gaji' | 'bagi'
+export type HubPage = 'dashboard' | 'order' | 'topup' | 'saldo' | 'gaji' | 'investasi'
 
 /** `partner` marks the pages a friend's account may open; everything else stays owner-only. */
 export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: string; path: string; partner?: boolean }[] = [
@@ -7,7 +7,7 @@ export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: str
   { id: 'topup', label: 'topup', href: '/topups', devHref: '/dev/topups', path: '~/topup' },
   { id: 'saldo', label: 'saldo', href: '/saldo', devHref: '/dev/saldo', path: '~/saldo' },
   { id: 'gaji', label: 'gaji', href: '/gaji', devHref: '/dev/gaji', path: '~/gaji' },
-  { id: 'bagi', label: 'bagi', href: '/bagi-hasil', devHref: '/dev/bagi-hasil', path: '~/bagi-hasil', partner: true },
+  { id: 'investasi', label: 'investasi', href: '/investasi', devHref: '/dev/investasi', path: '~/investasi', partner: true },
 ]
 
 export const HUB_TABS = [

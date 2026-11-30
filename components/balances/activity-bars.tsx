@@ -78,7 +78,7 @@ export function ActivityBars({ summary }: { summary: BalanceSummary }) {
             <th scope="col">User</th>
             <th scope="col">Total saldo</th>
             <th scope="col">Rata-rata</th>
-            <th scope="col">Porsi</th>
+            <th scope="col">Komposisi</th>
           </tr>
         </thead>
         <tbody>

@@ -89,7 +89,7 @@ export function BalancesCard({
                     />
                   </span>
                   <span className="w-8 text-right text-[11px] text-muted-foreground tabular-nums">
-                    <span className="sr-only">porsi dari total saldo provider: </span>
+                    <span className="sr-only">komposisi dari total saldo provider: </span>
                     {Math.round(share * 100)}%
                   </span>
                 </div>

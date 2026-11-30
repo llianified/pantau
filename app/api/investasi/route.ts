@@ -15,10 +15,10 @@ export async function GET() {
     return NextResponse.json(sharingForViewer(await getProfitSharing(), role), { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     if (error instanceof ProfitSharingSetupError) {
-      console.warn('[bagi-hasil] setup incomplete:', error.message)
+      console.warn('[investasi] setup incomplete:', error.message)
       return NextResponse.json({ error: error.message, setup: true }, { status: 503 })
     }
-    console.error('[bagi-hasil] failed:', error)
+    console.error('[investasi] failed:', error)
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Gagal memuat data' }, { status: 502 })
   }
 }
