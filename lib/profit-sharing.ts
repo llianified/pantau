@@ -25,7 +25,7 @@ type Allocation = {
   runningEstimateIdr: string
 }
 
-/** Shape of ping's GET /api/partner/profit-sharing (version 1). Amounts arrive as rupiah strings. */
+/** Shape of `data` in ping's GET /api/partner/profit-sharing (version 1). Amounts arrive as rupiah strings. */
 type PingAnswer = {
   version: 1
   generated_at: string
@@ -86,7 +86,16 @@ async function fetchPing(): Promise<PingAnswer> {
     )
   }
   if (!response.ok) throw new Error(`Ping menjawab ${response.status}`)
-  return (await response.json()) as PingAnswer
+  return unwrapPing(await response.json())
+}
+
+/** Ping's apiHandler wraps every answer as { ok: true, data }; reading the envelope itself made `enabled` look false. */
+function unwrapPing(body: unknown): PingAnswer {
+  const answer = body && typeof body === 'object' && 'data' in body ? (body as { data: unknown }).data : body
+  if (!answer || typeof answer !== 'object' || (answer as { version?: unknown }).version !== 1) {
+    throw new Error('Format jawaban Ping tidak dikenali (butuh version 1).')
+  }
+  return answer as PingAnswer
 }
 
 async function loadNokoslyWeeks(fromWeek: string): Promise<WeekRow[]> {
