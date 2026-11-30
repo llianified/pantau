@@ -68,18 +68,6 @@ function marginsByWeek(rows: ProviderWeekRow[]) {
   return byWeek
 }
 
-/**
- * The part of one app's weekly net profit earned through the deposit accounts: their own order margin, minus a cut of the
- * app-wide deductions (promos, refunds, estimated costs) equal to their part of that week's profitable margin.
- * With no profitable margin anywhere the manager absorbs the deductions, while a loss on the deposit accounts' own orders stays theirs.
- */
-function heldProfit(margin: HeldMargin, net: number) {
-  const deductions = margin.held + margin.other - net
-  const profitable = Math.max(margin.held, 0) + Math.max(margin.other, 0)
-  const weight = profitable > 0 ? Math.max(margin.held, 0) / profitable : 0
-  return margin.held - deductions * weight
-}
-
 /** Monday (YYYY-MM-DD) of the WIB week containing the given WIB day, matching Postgres date_trunc('week'). */
 function mondayOf(isoDay: string) {
   const weekday = new Date(`${isoDay}T00:00:00Z`).getUTCDay()
@@ -229,13 +217,10 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
     loadProviderPool(),
   ])
 
-  const pingNet = new Map(policy.weeks.map((week) => [week.week, Number(week.profitIdr)]))
   const pingMargins = marginsByWeek(pingRows)
   const nokoslyMargins = marginsByWeek(nokoslyRows.margins)
-  const nokoslyPromotions = new Map<string, number>()
-  for (const row of nokoslyRows.promotions) nokoslyPromotions.set(row.week, (nokoslyPromotions.get(row.week) ?? 0) + row.value)
 
-  const allWeeks = new Set([...pingNet.keys(), ...pingMargins.keys(), ...nokoslyMargins.keys(), ...nokoslyPromotions.keys()])
+  const allWeeks = new Set([...policy.weeks.map((week) => week.week), ...pingMargins.keys(), ...nokoslyMargins.keys()])
 
   let cumulative = 0
   let pingTotal = 0
@@ -245,11 +230,9 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
     .sort((a, b) => a.localeCompare(b))
     .map((week) => {
       const current = week === currentWeek
-      const pingMargin = pingMargins.get(week) ?? NO_MARGIN
-      const nokoslyMargin = nokoslyMargins.get(week) ?? NO_MARGIN
-      const pingProfit = Math.round(heldProfit(pingMargin, pingNet.get(week) ?? 0))
-      const nokoslyNet = nokoslyMargin.held + nokoslyMargin.other - (nokoslyPromotions.get(week) ?? 0)
-      const nokoslyProfit = Math.round(heldProfit(nokoslyMargin, nokoslyNet))
+      // Only the deposit accounts' own order margin; app-wide promos and refunds stay with the manager.
+      const pingProfit = Math.round((pingMargins.get(week) ?? NO_MARGIN).held)
+      const nokoslyProfit = Math.round((nokoslyMargins.get(week) ?? NO_MARGIN).held)
       const total = pingProfit + nokoslyProfit
       // Same rule as ping: the running week counts, so shares grow with every completed order.
       cumulative += total
