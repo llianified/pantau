@@ -1,8 +1,11 @@
+import { config } from '@/lib/config'
 import { nokoslyDb } from '@/lib/db'
 import { addDays } from '@/lib/format'
 import { COMBINED_NOTES } from '@/lib/profit-sharing-notes'
-import type { ProfitSharing, SharingWeek } from '@/lib/profit-sharing-types'
+import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sharing-types'
 import { loadNokoslyWeeklyProfit } from '@/lib/queries.mjs'
+import { capitalRatio } from '@/lib/sharing-capital'
+import { getStats, providerKey } from '@/lib/stats'
 
 export const PROFIT_SHARING_ENV_KEYS = ['PING_ADMIN_URL', 'PING_PROFIT_SHARING_TOKEN', 'NOKOSLY_DATABASE_URL'] as const
 
@@ -115,6 +118,26 @@ async function loadNokoslyWeeks(fromWeek: string): Promise<WeekRow[]> {
   return [...margins, ...promotions.map((row) => ({ week: row.week, value: -row.value }))]
 }
 
+/**
+ * Only the accounts the deposits went into; a balance on any other provider is the manager's alone and would mask a drained pool.
+ * Optional: without a fresh reading only the capital meter disappears, the split still works.
+ */
+async function loadProviderPool(): Promise<{ usd: number; checkedAt: string; providers: string[] } | null> {
+  try {
+    const wanted = new Set(config.sharingProviders.map(providerKey))
+    const held = (await getStats()).providers.filter((provider) => wanted.has(provider.id))
+    if (held.length === 0) return null
+    return {
+      usd: held.reduce((total, provider) => total + provider.usd, 0),
+      checkedAt: held.map((provider) => provider.observedAt).sort()[0],
+      providers: held.map((provider) => provider.name),
+    }
+  } catch (error) {
+    console.warn('[bagi-hasil] provider balance unavailable:', (error as Error).message)
+    return null
+  }
+}
+
 /** Weekly numbers do not need second-level freshness; one shared result keeps polling tabs from re-aggregating Ping and Nokosly. */
 const CACHE_MS = 30_000
 let cached: { at: number; value: Promise<ProfitSharing> } | null = null
@@ -140,7 +163,9 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
       startDate: ping.start_date,
       notes: COMBINED_NOTES,
       completedWeeks: 0,
-      totals: { profit: 0, shared: 0, paid: 0, unpaid: 0, thisWeek: 0, ping: 0, nokosly: 0 },
+      profit: { total: 0, ping: 0, nokosly: 0, thisWeek: 0 },
+      totals: { sharePercent: 0, share: 0, paid: 0, unpaid: 0, thisWeek: 0 },
+      capital: null,
       partners: [],
       weeks: [],
     }
@@ -148,7 +173,7 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
 
   const startWeek = mondayOf(ping.start_date)
   const currentWeek = mondayOf(wibToday(now))
-  const nokoslyWeeks = await loadNokoslyWeeks(startWeek)
+  const [nokoslyWeeks, pool] = await Promise.all([loadNokoslyWeeks(startWeek), loadProviderPool()])
 
   const byWeek = new Map<string, { ping: number; nokosly: number }>()
   const bucket = (week: string) => {
@@ -176,32 +201,37 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
     })
 
   const running = weeks.find((week) => week.current)?.profit ?? 0
+  // Split over every allocation, manager included, so the rounding remainder lands where ping puts it.
   const shares = policy.allocations.map((partner) => partner.shareBps)
   const shared = splitByBps(cumulative, shares)
   const runningShared = splitByBps(running, shares)
 
-  const partners = policy.allocations.map((partner, index) => {
-    const manager = partner.role === 'manager'
-    const paid = manager ? 0 : Number(partner.paidIdr)
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+  const deposits = policy.allocations.map((partner) => partner.capitalCents)
+  const startUsd = deposits.every((cents): cents is number => typeof cents === 'number') ? sum(deposits) / 100 : 0
+  const capital = pool && startUsd > 0 ? { startUsd, nowUsd: pool.usd, checkedAt: pool.checkedAt, providers: pool.providers } : null
+  const ratio = capital ? capitalRatio(capital) : null
+
+  // The manager keeps their part in the business cash and the gaji page already covers it, so only friends leave here.
+  const partners: SharingPartner[] = policy.allocations.flatMap((partner, index) => {
+    if (partner.role === 'manager') return []
+    const paid = Number(partner.paidIdr)
+    const capitalUsd = typeof partner.capitalCents === 'number' ? partner.capitalCents / 100 : null
     return {
       id: partner.id,
       name: partner.name,
-      manager,
-      capitalUsd: typeof partner.capitalCents === 'number' ? partner.capitalCents / 100 : null,
+      capitalUsd,
+      capitalLeftUsd: capitalUsd !== null && ratio !== null ? capitalUsd * ratio : null,
       sharePercent: partner.shareBps / 100,
       share: shared[index],
       paid,
-      unpaid: manager ? 0 : shared[index] - paid,
+      unpaid: shared[index] - paid,
       thisWeek: runningShared[index],
     }
   })
-  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
-  const sharedTotal = sum(shared)
-  const owed = partners.filter((partner) => !partner.manager)
-  const paidTotal = sum(owed.map((partner) => partner.paid))
   // One partner's overpayment must not hide another's shortfall, so only fall back to the overpaid sum when nobody is owed.
-  const stillOwed = sum(owed.map((partner) => Math.max(partner.unpaid, 0)))
-  const unpaidTotal = stillOwed > 0 ? stillOwed : sum(owed.map((partner) => Math.min(partner.unpaid, 0)))
+  const stillOwed = sum(partners.map((partner) => Math.max(partner.unpaid, 0)))
+  const unpaidTotal = stillOwed > 0 ? stillOwed : sum(partners.map((partner) => Math.min(partner.unpaid, 0)))
 
   return {
     generatedAt: now.toISOString(),
@@ -209,15 +239,20 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
     startDate: ping.start_date,
     notes: COMBINED_NOTES,
     completedWeeks: weeks.filter((week) => !week.current).length,
-    totals: {
-      profit: cumulative,
-      shared: sharedTotal,
-      paid: paidTotal,
-      unpaid: unpaidTotal,
-      thisWeek: sum(runningShared),
+    profit: {
+      total: cumulative,
       ping: Math.round(pingTotal),
       nokosly: Math.round(nokoslyTotal),
+      thisWeek: running,
     },
+    totals: {
+      sharePercent: sum(partners.map((partner) => partner.sharePercent)),
+      share: sum(partners.map((partner) => partner.share)),
+      paid: sum(partners.map((partner) => partner.paid)),
+      unpaid: unpaidTotal,
+      thisWeek: sum(partners.map((partner) => partner.thisWeek)),
+    },
+    capital,
     partners,
     weeks,
   }

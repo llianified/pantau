@@ -12,6 +12,8 @@ export const config = {
   baselineCash: numberFromEnv(process.env.BASELINE_CASH, 11_199_569),
   salaryShare: Math.min(Math.max(salaryPercent, 0), 100) / 100,
   excludedProviders: ['smscode'],
+  /** Provider accounts holding the profit-sharing deposits; other providers carry only the manager's money. */
+  sharingProviders: (process.env.SHARING_PROVIDERS || 'vak-sms').split(',').map((id) => id.trim()).filter(Boolean),
   staleProviderHours: 72,
   fallbackFxRate: 18_400,
   timeZone: 'Asia/Jakarta',
