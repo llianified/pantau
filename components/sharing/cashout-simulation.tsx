@@ -17,14 +17,14 @@ function CapitalHint({ capitalUsd, usdValue, gap, fxRate, provider }: {
   provider: string
 }) {
   if (capitalUsd === null || usdValue === null) {
-    return <># Isi rupiah yang benar-benar dia transfer.</>
+    return <># Isi dengan rupiah saat setor modal.</>
   }
   return (
     <>
-      {`# ${formatUSD(capitalUsd)} × kurs ${formatIDR(fxRate)} = ${formatIDR(usdValue)}. Ganti dengan rupiah yang benar-benar dia transfer.`}
+      {`# ${formatUSD(capitalUsd)} × kurs ${formatIDR(fxRate)} ≈ ${formatIDR(usdValue)}. Isi dengan rupiah saat setor modal.`}
       {gap > 0 &&
-        ` Lebih ${formatIDR(gap)} dari nilai ${formatUSD(capitalUsd)}: sisa USDT yang tidak masuk ${provider} + biaya kirim, tetap uang dia.`}
-      {gap < 0 && ` Kurang ${formatIDR(-gap)} dari nilai ${formatUSD(capitalUsd)} di kurs sekarang.`}
+        ` Selisih ${formatIDR(gap)} adalah sisa USDT yang tidak masuk ${provider} + biaya kirim, jadi ikut kembali.`}
+      {gap < 0 && ` Selisih ${formatIDR(-gap)} di bawah nilai ${formatUSD(capitalUsd)} pada kurs sekarang.`}
     </>
   )
 }
@@ -56,7 +56,7 @@ export function CashoutSimulation({ partner, fxRate, provider }: { partner: Shar
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2 border-b border-foreground pb-1.5 text-sm focus-within:border-b-2 focus-within:pb-[5px]">
             <label htmlFor={`${id}-capital`} className="shrink-0 text-xs text-muted-foreground @md:text-sm">
-              modal dia tf:
+              modal awal:
             </label>
             <span aria-hidden="true" className="text-muted-foreground">
               Rp
@@ -94,33 +94,20 @@ export function CashoutSimulation({ partner, fxRate, provider }: { partner: Shar
         )}
 
         <div aria-live="polite">
-          <Row label="modal (saldo dia)" value={formatIDR(capital)} />
+          <Row label="modal kembali" value={formatIDR(capital)} />
           <Row
             label={profit < 0 ? '− lebih ditransfer' : '+ profit belum ditransfer'}
             value={formatIDR(Math.abs(profit))}
           />
-          <Row total label="= total ditransfer ke dia" value={formatIDR(total)} />
+          <Row total label="= total diterima" value={formatIDR(total)} />
         </div>
 
-        <div className="flex flex-col gap-1.5 text-[11px] text-muted-foreground @md:text-xs">
-          <p className="font-bold text-foreground">setelah ditarik:</p>
-          <ul className="flex flex-col gap-1">
-            <li className="text-pretty">{`# Porsi ${pct.format(partner.sharePercent)}% → 0%; dia berhenti dapat bagian minggu berikutnya.`}</li>
-            {partner.capitalUsd !== null && (
-              <li className="text-pretty">
-                {`# ${formatUSD(partner.capitalUsd)} di ${provider} tetap jadi saldo kerja dan pindah jadi modal pengelola, jadi transfernya pakai uang pengelola (BCA/kas).`}
-              </li>
-            )}
-            <li className="text-pretty">
-              {profit > 0
-                ? `# Catat di admin Ping: Sudah dibayar +${formatIDR(profit)} (profitnya saja, modal jangan ikut), lalu keluarkan dia dari pembagian.`
-                : '# Keluarkan dia dari pembagian di admin Ping. Modal tidak dicatat sebagai Sudah dibayar.'}
-            </li>
-            <li className="text-pretty">
-              # Simulasi saja, tidak mengubah data apa pun.
-            </li>
-          </ul>
-        </div>
+        <ul className="flex flex-col gap-1 text-[11px] text-muted-foreground @md:text-xs">
+          <li className="text-pretty">
+            {`# Setelah ditarik, porsi ${pct.format(partner.sharePercent)}% selesai dan profit berikutnya tidak dibagi lagi.`}
+          </li>
+          <li className="text-pretty"># Simulasi saja, tidak mengubah data apa pun.</li>
+        </ul>
       </div>
     </details>
   )
