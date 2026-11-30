@@ -19,8 +19,8 @@ export const HUB_TABS = [
 
 export type HubTabId = (typeof HUB_TABS)[number]['id']
 
-/** A friend's hub is the daily chart and the provider balances only; daily and per-project totals stay with the owner. */
-const PARTNER_TAB_IDS: readonly HubTabId[] = ['grafik', 'saldo']
+/** A friend sees every hub tab, but only per-day margin: the 7-day totals and stored user balances stay with the owner. */
+const PARTNER_TAB_IDS: readonly HubTabId[] = ['hari-ini', 'proyek', 'grafik', 'saldo']
 
 export function hubTabsFor(partner: boolean) {
   return partner ? HUB_TABS.filter((tab) => PARTNER_TAB_IDS.includes(tab.id)) : HUB_TABS

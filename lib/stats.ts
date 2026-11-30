@@ -7,16 +7,21 @@ import type { DailyPoint, Period, ProjectStats, ProviderBalance, Stats } from '@
 const EMPTY_PERIOD: Period = { margin: 0, bonus: 0, net: 0, orders: 0 }
 const EMPTY_PROJECT: ProjectStats = { today: EMPTY_PERIOD, yesterday: EMPTY_PERIOD, week: EMPTY_PERIOD, wallets: { total: 0, users: 0 } }
 
+/** What a partner may see of one project: today's numbers only, never the 7-day totals or the stored user balances. */
+function projectForPartner(project: ProjectStats): ProjectStats {
+  return { ...EMPTY_PROJECT, today: project.today }
+}
+
 /**
- * A partner's hub is only the daily chart and the provider balances. Per-project totals and the stored user balances
- * never leave the server for them.
+ * A partner sees margin one day at a time: today, yesterday and the daily chart. The 7-day totals and average, and
+ * the stored user balances, never leave the server for them.
  */
 export function statsForViewer(stats: Stats, role: Role | null): Stats {
   if (role === 'owner') return stats
   return {
     ...stats,
-    projects: { ping: EMPTY_PROJECT, nokosly: EMPTY_PROJECT },
-    total: { today: EMPTY_PERIOD, yesterday: EMPTY_PERIOD, week: EMPTY_PERIOD, avgNetPerDay: stats.total.avgNetPerDay },
+    projects: { ping: projectForPartner(stats.projects.ping), nokosly: projectForPartner(stats.projects.nokosly) },
+    total: { ...stats.total, week: EMPTY_PERIOD, avgNetPerDay: 0 },
     liabilities: { ping: { total: 0, users: 0 }, nokosly: { total: 0, users: 0 }, total: 0 },
   }
 }
