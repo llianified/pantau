@@ -99,6 +99,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
     sharedProviders: ['VAK-SMS'],
     completedWeeks: WEEKS.length - 1,
     capital: { depositUsd, usedUsd, remainingUsd: depositUsd - usedUsd, exhausted: false, exhaustedAt: null },
+    orders: { counted: 412, uncosted: 2 },
     totals: {
       depositUsd,
       principal: sum(partners.map((partner) => partner.principal)),
