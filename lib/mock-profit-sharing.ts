@@ -1,6 +1,6 @@
 import { config } from '@/lib/config'
 import { addDays } from '@/lib/format'
-import { COMBINED_NOTES } from '@/lib/profit-sharing-notes'
+import { sharingNotes } from '@/lib/profit-sharing-notes'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
 
 const MANAGER_CAPITAL_USD = 45
@@ -58,7 +58,8 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
     generatedAt: now.toISOString(),
     enabled: true,
     startDate: firstWeek,
-    notes: COMBINED_NOTES,
+    notes: sharingNotes('VAK-SMS'),
+    sharedProviders: ['VAK-SMS'],
     completedWeeks: WEEKLY_PROFIT.length,
     profit: { total: cumulative, ping: sumOf('ping'), nokosly: sumOf('nokosly'), thisWeek: running },
     totals: {

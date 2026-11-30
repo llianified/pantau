@@ -12,7 +12,9 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
         <p className="text-xs text-muted-foreground"># belum ada minggu sejak tanggal mulai.</p>
       ) : (
         <table className="w-full text-xs @md:text-sm">
-          <caption className="sr-only">Profit bersih gabungan Ping dan Nokosly per minggu dan kumulatifnya</caption>
+          <caption className="sr-only">
+            {`Profit bersih order ${sharing.sharedProviders.join(' + ')} di Ping dan Nokosly per minggu dan kumulatifnya`}
+          </caption>
           <thead>
             <tr className="border-b border-border text-left text-muted-foreground">
               <th scope="col" className="py-1.5 font-normal">minggu</th>

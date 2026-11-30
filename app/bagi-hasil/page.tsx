@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Bagi Hasil — Pantau Hub',
-  description: 'Bagian teman dari profit bersih gabungan Ping + Nokosly, dan yang belum ditransfer.',
+  description: 'Bagian teman dari profit bersih order lewat akun provider tempat deposit (Ping + Nokosly), dan yang belum ditransfer.',
   robots: { index: false, follow: false },
 }
 
