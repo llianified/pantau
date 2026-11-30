@@ -4,6 +4,8 @@ export type SharingPartner = {
   name: string
   /** Provider balance the share is based on, in USD; null when Ping predates deposit-based shares. */
   capitalUsd: number | null
+  /** Estimated part of the deposit still sitting in provider balance; null when the deposit or the pool is unknown. */
+  capitalLeftUsd: number | null
   sharePercent: number
   share: number
   paid: number
@@ -35,6 +37,11 @@ export type ProfitSharing = {
     unpaid: number
     thisWeek: number
   }
+  /**
+   * Provider pool the deposits went into (SHARING_PROVIDERS): every allocation's capital at the start versus that balance now.
+   * Null when a deposit amount predates Ping's capital field or the pool has no fresh reading.
+   */
+  capital: { startUsd: number; nowUsd: number; checkedAt: string; providers: string[] } | null
   partners: SharingPartner[]
   weeks: SharingWeek[]
 }
