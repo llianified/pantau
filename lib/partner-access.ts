@@ -1,7 +1,17 @@
-export const PARTNER_HOME = '/bagi-hasil'
-const PARTNER_API = '/api/bagi-hasil'
+export const PARTNER_HOME = '/'
 
-/** The only page and API a partner session may open. */
+/** Pages and APIs a partner session may open; each limits its data to PARTNER_SINCE. Gaji and saldo stay owner-only. */
+const PARTNER_PATHS = new Set([
+  '/',
+  '/orders',
+  '/topups',
+  '/bagi-hasil',
+  '/api/stats',
+  '/api/orders',
+  '/api/topups',
+  '/api/bagi-hasil',
+])
+
 export function isPartnerPath(pathname: string) {
-  return pathname === PARTNER_HOME || pathname === PARTNER_API
+  return PARTNER_PATHS.has(pathname)
 }

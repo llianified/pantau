@@ -28,23 +28,29 @@ function addPeriods(a: Period, b: Period): Period {
   return { margin: a.margin + b.margin, bonus: a.bonus + b.bonus, net: a.net + b.net, orders: a.orders + b.orders }
 }
 
+const EMPTY_DAY = { ping: 0, nokosly: 0, pingOrders: 0, nokoslyOrders: 0, pingBonus: 0, nokoslyBonus: 0 }
+
 export function buildStats({
   now,
-  daily,
+  daily: allDays,
   wallets,
   providers,
   fxRate,
+  since = null,
 }: {
   now: Date
   daily: DailyPoint[]
   wallets: Record<OrderSource, { total: number; users: number }>
   providers: ProviderBalance[]
   fxRate: number
+  since?: string | null
 }): Stats {
   const { today, dayProgress } = jakartaClock(now)
+  const daily = since ? allDays.map((d) => (d.day >= since ? d : { day: d.day, ...EMPTY_DAY })) : allDays
   const todayPoints = daily.filter((d) => d.day === today)
   const yesterdayPoints = daily.filter((d) => d.day === addDays(today, -1))
   const weekPoints = daily.filter((d) => d.day < today && d.day >= addDays(today, -WEEK_DAYS))
+  const weekDays = since ? weekPoints.filter((d) => d.day >= since).length : WEEK_DAYS
 
   const project = (source: OrderSource): ProjectStats => ({
     today: period(todayPoints, source),
@@ -59,6 +65,7 @@ export function buildStats({
   return {
     generatedAt: now.toISOString(),
     today,
+    since,
     dayProgress,
     fxRate,
     projects,
@@ -66,7 +73,8 @@ export function buildStats({
       today: addPeriods(projects.ping.today, projects.nokosly.today),
       yesterday: addPeriods(projects.ping.yesterday, projects.nokosly.yesterday),
       week,
-      avgNetPerDay: week.net / WEEK_DAYS,
+      weekDays,
+      avgNetPerDay: weekDays > 0 ? week.net / weekDays : 0,
     },
     liabilities: {
       ping: wallets.ping,

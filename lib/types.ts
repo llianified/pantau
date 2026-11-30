@@ -26,17 +26,27 @@ export type Period = {
   orders: number
 }
 
+export type Wallets = { total: number; users: number }
+
 export type ProjectStats = {
   today: Period
   yesterday: Period
   /** The last 7 complete days, today excluded. */
   week: Period
-  wallets: { total: number; users: number }
+  wallets: Wallets
+}
+
+type Liabilities = {
+  ping: Wallets
+  nokosly: Wallets
+  total: number
 }
 
 export type Stats = {
   generatedAt: string
   today: string
+  /** First day counted (YYYY-MM-DD); earlier days read as zero. Null when every day counts. */
+  since: string | null
   /** Fraction of the current Jakarta day that has elapsed, 0–1. */
   dayProgress: number
   fxRate: number
@@ -45,14 +55,18 @@ export type Stats = {
     today: Period
     yesterday: Period
     week: Period
+    /** Complete days the week covers: 7, or fewer when `since` falls inside it. */
+    weekDays: number
     avgNetPerDay: number
   }
-  liabilities: {
-    ping: { total: number; users: number }
-    nokosly: { total: number; users: number }
-    total: number
-  }
+  liabilities: Liabilities
   providers: ProviderBalance[]
   providersIdr: number
   daily: DailyPoint[]
+}
+
+/** The hub as a session sees it; a partner's copy leaves out user balances, which are the owner's books. */
+export type HubStats = Omit<Stats, 'projects' | 'liabilities'> & {
+  projects: Record<OrderSource, Omit<ProjectStats, 'wallets'> & { wallets: Wallets | null }>
+  liabilities: Liabilities | null
 }

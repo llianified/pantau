@@ -4,6 +4,7 @@ function numberFromEnv(value: string | undefined, fallback: number) {
 }
 
 const salaryPercent = numberFromEnv(process.env.SALARY_PERCENT, 30)
+const partnerSince = process.env.PARTNER_SINCE ?? ''
 
 export const config = {
   // Snapshot taken 28 Nov 2026 09.14 WIB: cash Rp11.199.569 + providers Rp547.358 − user balances Rp20.291.429.
@@ -14,6 +15,8 @@ export const config = {
   excludedProviders: ['smscode'],
   /** Provider accounts holding the profit-sharing deposits; other providers carry only the manager's money. */
   sharingProviders: (process.env.SHARING_PROVIDERS || 'vak-sms').split(',').map((id) => id.trim()).filter(Boolean),
+  /** First WIB day (YYYY-MM-DD) a partner session can see on the hub, order, and topup pages. */
+  partnerSince: /^\d{4}-\d{2}-\d{2}$/.test(partnerSince) ? partnerSince : '2026-11-30',
   staleProviderHours: 72,
   fallbackFxRate: 18_400,
   timeZone: 'Asia/Jakarta',
