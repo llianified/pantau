@@ -8,7 +8,7 @@ import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Bagi Hasil — Pantau Hub',
+  title: 'Investasi — Pantau Hub',
   description: 'Investasi teman: modal yang terpakai order lewat akun provider tempat deposit (Ping + Nokosly), komisinya, dan yang belum ditransfer.',
   robots: { index: false, follow: false },
 }
@@ -22,8 +22,8 @@ export default async function BagiHasilPage() {
     initial = sharingForViewer(await getProfitSharing(), role)
   } catch (error) {
     setupError = error instanceof ProfitSharingSetupError
-    if (setupError) console.warn('[bagi-hasil page] setup incomplete:', (error as Error).message)
-    else console.error('[bagi-hasil page] initial load failed:', error)
+    if (setupError) console.warn('[investasi page] setup incomplete:', (error as Error).message)
+    else console.error('[investasi page] initial load failed:', error)
     initialError = error instanceof Error ? error.message : 'Gagal memuat data'
   }
 

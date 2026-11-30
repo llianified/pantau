@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { Panel, Row } from '@/components/dashboard/panel'
+import { ProviderHealthLine } from '@/components/dashboard/provider-health'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { formatDateTime, formatIDR } from '@/lib/format'
 import type { Stats } from '@/lib/types'
@@ -13,7 +14,7 @@ export function BalancesCard({
   saldoHref: string
   showUserBalances?: boolean
 }) {
-  const { liabilities, providers, providersIdr, fxRate } = stats
+  const { liabilities, providers, providersIdr, providerHealth, fxRate } = stats
   const users = liabilities.ping.users + liabilities.nokosly.users
 
   return (
@@ -64,6 +65,7 @@ export function BalancesCard({
         <ul className="flex flex-col">
           {providers.map((p) => {
             const share = providersIdr > 0 ? Math.max(0, p.idr) / providersIdr : 0
+            const health = providerHealth.find((h) => h.id === p.id)
             return (
               <li
                 key={p.id}
@@ -87,10 +89,11 @@ export function BalancesCard({
                     />
                   </span>
                   <span className="w-8 text-right text-[11px] text-muted-foreground tabular-nums">
-                    <span className="sr-only">porsi dari total saldo provider: </span>
+                    <span className="sr-only">komposisi dari total saldo provider: </span>
                     {Math.round(share * 100)}%
                   </span>
                 </div>
+                {health && <ProviderHealthLine health={health} />}
               </li>
             )
           })}

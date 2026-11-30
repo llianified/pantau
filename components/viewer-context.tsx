@@ -14,7 +14,7 @@ export function useIsPartner() {
   return useContext(ViewerContext) === 'partner'
 }
 
-/** Hub pages the signed-in viewer may open; a partner only gets hub, order and bagi hasil. */
+/** Hub pages the signed-in viewer may open; a partner only gets hub, order and investasi. */
 export function useHubPages() {
   const partner = useIsPartner()
   return partner ? HUB_PAGES.filter((page) => page.partner) : HUB_PAGES

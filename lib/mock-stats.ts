@@ -1,4 +1,4 @@
-import { buildStats, chartDays, jakartaClock } from '@/lib/build-stats'
+import { buildStats, chartDays, jakartaClock, type ProviderUsage } from '@/lib/build-stats'
 import { config } from '@/lib/config'
 import type { DailyPoint, ProviderBalance, Stats } from '@/lib/types'
 
@@ -6,6 +6,14 @@ const MOCK_PROVIDERS = [
   { id: '5sim', name: '5SIM', usd: 14.2 },
   { id: 'sms-hub', name: 'SMS-Hub', usd: 9.85 },
   { id: 'hero-sms', name: 'Hero-SMS', usd: 5.7 },
+]
+
+// USD spent over 7 days and today's ended orders at a full day; SMS-Hub runs low and Grizzly (no balance reading) fails a lot.
+const MOCK_USAGE = [
+  { id: '5sim', name: '5SIM', spentUsd: 42, done: 64, failed: 9 },
+  { id: 'sms-hub', name: 'SMS-Hub', spentUsd: 49.5, done: 58, failed: 14 },
+  { id: 'hero-sms', name: 'Hero-SMS', spentUsd: 6.3, done: 11, failed: 2 },
+  { id: 'grizzly', name: 'Grizzly', spentUsd: 3.1, done: 12, failed: 15 },
 ]
 
 const MOCK_WALLETS = {
@@ -46,5 +54,14 @@ export function createMockStats(now = new Date()): Stats {
     observedAt: new Date(now.getTime() - (index + 1) * 4 * 60 * 1000).toISOString(),
   }))
 
-  return buildStats({ now, daily, wallets: MOCK_WALLETS, providers, fxRate })
+  const usage: ProviderUsage[] = MOCK_USAGE.map((u) => ({
+    ...u,
+    done: Math.round(u.done * dayProgress),
+    failed: Math.round(u.failed * dayProgress),
+  }))
+
+  return {
+    ...buildStats({ now, daily, wallets: MOCK_WALLETS, providers, usage, fxRate }),
+    alerts: { orderIssues: 2, topupIssues: 0 },
+  }
 }

@@ -7,7 +7,7 @@ import { createMockProfitSharing } from '@/lib/mock-profit-sharing'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Dev preview — Bagi Hasil',
+  title: 'Dev preview — Investasi',
   robots: { index: false, follow: false },
 }
 
@@ -18,7 +18,7 @@ export default function DevBagiHasilPage() {
     <SharingView
       initial={createMockProfitSharing()}
       initialError={null}
-      endpoint={`${DEV_PREVIEW_API_PREFIX}bagi-hasil`}
+      endpoint={`${DEV_PREVIEW_API_PREFIX}investasi`}
       preview
     />
   )

@@ -1,8 +1,9 @@
-import { buildStats, chartDays, jakartaClock } from '@/lib/build-stats'
+import { buildStats, chartDays, jakartaClock, type ProviderUsage } from '@/lib/build-stats'
 import { config } from '@/lib/config'
-import { type DayRow, loadRawData, type NokoslyRaw, type PingRaw } from '@/lib/sources'
+import { startOfTodayInJakarta } from '@/lib/order-types'
+import { type DayRow, loadRawData, type NokoslyRaw, type PingRaw, type ProviderUsageRow } from '@/lib/sources'
 import type { Role } from '@/lib/session'
-import type { DailyPoint, Period, ProjectStats, ProviderBalance, Stats } from '@/lib/types'
+import type { DailyPoint, Period, ProjectStats, ProviderBalance, ProviderHealth, Stats } from '@/lib/types'
 
 const EMPTY_PERIOD: Period = { margin: 0, bonus: 0, net: 0, orders: 0 }
 const EMPTY_PROJECT: ProjectStats = { today: EMPTY_PERIOD, yesterday: EMPTY_PERIOD, week: EMPTY_PERIOD, wallets: { total: 0, users: 0 } }
@@ -12,9 +13,16 @@ function projectForPartner(project: ProjectStats): ProjectStats {
   return { ...EMPTY_PROJECT, today: project.today }
 }
 
+/** A partner gets how each provider performs today and whether its balance runs low, never how much it spends. */
+function healthForPartner(health: ProviderHealth[]): ProviderHealth[] {
+  return health
+    .map(({ id, name, done, failed, lowRunway, lowSuccess }) => ({ id, name, done, failed, lowRunway, lowSuccess }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
 /**
- * A partner sees margin one day at a time: today, yesterday and the daily chart. The 7-day totals and average, and
- * the stored user balances, never leave the server for them.
+ * A partner sees margin one day at a time: today, yesterday and the daily chart. The 7-day totals and average, the
+ * stored user balances, provider spend and topup issues never leave the server for them.
  */
 export function statsForViewer(stats: Stats, role: Role | null): Stats {
   if (role === 'owner') return stats
@@ -23,6 +31,8 @@ export function statsForViewer(stats: Stats, role: Role | null): Stats {
     projects: { ping: projectForPartner(stats.projects.ping), nokosly: projectForPartner(stats.projects.nokosly) },
     total: { ...stats.total, week: EMPTY_PERIOD, avgNetPerDay: 0 },
     liabilities: { ping: { total: 0, users: 0 }, nokosly: { total: 0, users: 0 }, total: 0 },
+    providerHealth: healthForPartner(stats.providerHealth),
+    alerts: stats.alerts && { orderIssues: stats.alerts.orderIssues },
   }
 }
 
@@ -63,13 +73,25 @@ function mergeProviders(ping: PingRaw['providers'], nokosly: NokoslyRaw['provide
   return [...latest.values()].sort((a, b) => b.usd - a.usd)
 }
 
+function toUsage(rows: ProviderUsageRow[], names: Map<string, string>): ProviderUsage[] {
+  return rows
+    .map((row) => ({
+      id: providerKey(row.provider),
+      name: names.get(row.provider) ?? providerLabel(row.provider),
+      spentUsd: row.spent_usd,
+      done: row.done,
+      failed: row.failed,
+    }))
+    .filter((usage) => !config.excludedProviders.includes(usage.id))
+}
+
 function indexByDay(rows: DayRow[]) {
   return new Map(rows.map((r) => [r.day, r]))
 }
 
 export async function getStats(): Promise<Stats> {
   const now = new Date()
-  const { ping, nokosly } = await loadRawData()
+  const { ping, nokosly } = await loadRawData(startOfTodayInJakarta(now))
   const fxRate = nokosly.fxRate ?? config.fallbackFxRate
 
   const pingMargin = indexByDay(ping.dailyMargin)
@@ -92,6 +114,10 @@ export async function getStats(): Promise<Stats> {
     daily,
     wallets: { ping: ping.wallets, nokosly: nokosly.wallets },
     providers: mergeProviders(ping.providers, nokosly.providers, fxRate),
+    usage: [
+      ...toUsage(ping.usage, new Map()),
+      ...toUsage(nokosly.usage, new Map(nokosly.providers.map((p) => [p.id, p.name]))),
+    ],
     fxRate,
   })
 }

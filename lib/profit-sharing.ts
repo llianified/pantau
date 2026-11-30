@@ -128,7 +128,7 @@ async function loadFxRate() {
   try {
     return (await getStats()).fxRate
   } catch (error) {
-    console.warn('[bagi-hasil] fx rate unavailable:', (error as Error).message)
+    console.warn('[investasi] fx rate unavailable:', (error as Error).message)
     return config.fallbackFxRate
   }
 }

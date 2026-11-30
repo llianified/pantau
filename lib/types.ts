@@ -8,6 +8,31 @@ export type ProviderBalance = {
   observedAt: string
 }
 
+/** Usage of one provider account, Ping and Nokosly together. */
+export type ProviderHealth = {
+  id: string
+  name: string
+  /** Average USD per day that completed orders cost this provider over the last 7 days; left out for partners. */
+  burnUsdPerDay?: number
+  /**
+   * Days the latest balance lasts at that pace; null without a fresh balance reading or without any spend. Left out for
+   * partners: with the balance they see, it would give the spend back. They only get `lowRunway`.
+   */
+  runwayDays?: number | null
+  /** Orders created today that have ended: got a code, or were cancelled, expired or failed. */
+  done: number
+  failed: number
+  lowRunway: boolean
+  lowSuccess: boolean
+}
+
+/** Counts behind the "masalah" filters of the order and topup pages; null when the count could not be read. */
+export type HubAlerts = {
+  orderIssues: number | null
+  /** Left out for partners, who cannot open the topup page. */
+  topupIssues?: number | null
+}
+
 export type DailyPoint = {
   day: string
   ping: number
@@ -54,5 +79,8 @@ export type Stats = {
   }
   providers: ProviderBalance[]
   providersIdr: number
+  providerHealth: ProviderHealth[]
+  /** Only filled for the hub; null elsewhere. */
+  alerts: HubAlerts | null
   daily: DailyPoint[]
 }
