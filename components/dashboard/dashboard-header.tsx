@@ -67,7 +67,10 @@ export function DashboardHeader({
   command = './pantau --ping --nokosly',
   activeTab,
   onSelectTab,
+  nav = true,
 }: {
+  /** Partners see one page, so their header has no hub navigation. */
+  nav?: boolean
   generatedAt?: string
   refreshing: boolean
   hasError: boolean
@@ -88,15 +91,19 @@ export function DashboardHeader({
         path={preview ? path.replace('~/', '~/dev/') : path}
         action={
           <div className="flex shrink-0 items-center gap-1">
-            <HubMenu
-              page={page}
-              preview={preview}
-              activeTab={activeTab}
-              onSelectTab={onSelectTab}
-              className="sm:hidden"
-            />
-            <HubNav page={page} preview={preview} />
-            <div className="hidden items-center gap-1 sm:flex">
+            {nav && (
+              <>
+                <HubMenu
+                  page={page}
+                  preview={preview}
+                  activeTab={activeTab}
+                  onSelectTab={onSelectTab}
+                  className="sm:hidden"
+                />
+                <HubNav page={page} preview={preview} />
+              </>
+            )}
+            <div className={cn('items-center gap-1', nav ? 'hidden sm:flex' : 'flex')}>
               <span aria-hidden="true" className="text-border">
                 |
               </span>
