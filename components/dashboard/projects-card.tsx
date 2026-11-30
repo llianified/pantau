@@ -24,10 +24,20 @@ const METRICS: Metric[] = [
   { label: 'user bersaldo', value: (p) => p.wallets.users, format: 'count' },
 ]
 
-export function ProjectsCard({ stats }: { stats: Stats }) {
+/** A partner sees margin one day at a time, so their table is today's numbers only; the server blanks the rest. */
+const PARTNER_METRICS: Metric[] = [
+  { label: 'bersih hari ini', value: (p) => p.today.net },
+  { label: 'order hari ini', value: (p) => p.today.orders, format: 'count' },
+  { label: 'margin / order', value: (p) => (p.today.orders > 0 ? p.today.margin / p.today.orders : 0) },
+  { label: 'bonus hari ini', value: (p) => -p.today.bonus },
+]
+
+export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner?: boolean }) {
   const { projects } = stats
-  const weekTotal = Math.max(0, projects.ping.week.net) + Math.max(0, projects.nokosly.week.net)
-  const pingShare = weekTotal > 0 ? Math.max(0, projects.ping.week.net) / weekTotal : 0.5
+  const metrics = partner ? PARTNER_METRICS : METRICS
+  const shareOf = (source: OrderSource) => Math.max(0, partner ? projects[source].today.net : projects[source].week.net)
+  const shareTotal = shareOf('ping') + shareOf('nokosly')
+  const pingShare = shareTotal > 0 ? shareOf('ping') / shareTotal : 0.5
 
   return (
     <Panel id="projects-title" title="Per proyek" className="flex-1" bodyClassName="gap-3">
@@ -49,7 +59,7 @@ export function ProjectsCard({ stats }: { stats: Stats }) {
           </tr>
         </thead>
         <tbody className="tabular-nums">
-          {METRICS.map((metric) => (
+          {metrics.map((metric) => (
             <tr
               key={metric.label}
               className={cn('border-t border-dashed border-border', metric.group === 'start' && 'border-foreground/60')}
@@ -69,7 +79,7 @@ export function ProjectsCard({ stats }: { stats: Stats }) {
 
       <div className="mt-auto flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between text-[11px] text-muted-foreground tabular-nums">
-          <span>porsi bersih 7 hari</span>
+          <span>{partner ? 'porsi bersih hari ini' : 'porsi bersih 7 hari'}</span>
           <span>
             {Math.round(pingShare * 100)}% / {100 - Math.round(pingShare * 100)}%
           </span>

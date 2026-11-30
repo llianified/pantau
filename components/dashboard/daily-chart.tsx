@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 // Critically damped so the tallest bar settles on the top gridline instead of overshooting it.
 const BAR_SPRING = { type: 'spring', stiffness: 140, damping: 24 } as const
 
-export function DailyChart({ stats }: { stats: Stats }) {
+export function DailyChart({ stats, partner = false }: { stats: Stats; partner?: boolean }) {
   const { daily, total, today } = stats
   const reduceMotion = useReducedMotion()
   const max = Math.max(1, ...daily.map((d) => Math.max(0, d.ping) + Math.max(0, d.nokosly)))
@@ -33,13 +33,15 @@ export function DailyChart({ stats }: { stats: Stats }) {
         </div>
       }
     >
-      <p className="text-xs text-muted-foreground tabular-nums">
-        # rata-rata bersih 7 hari:{' '}
-        <span className="font-bold text-foreground">
-          <AnimatedNumber value={total.avgNetPerDay} />
-          /hari
-        </span>
-      </p>
+      {!partner && (
+        <p className="text-xs text-muted-foreground tabular-nums">
+          # rata-rata bersih 7 hari:{' '}
+          <span className="font-bold text-foreground">
+            <AnimatedNumber value={total.avgNetPerDay} />
+            /hari
+          </span>
+        </p>
+      )}
 
       <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col gap-1">
         <div className="flex items-baseline justify-between text-[11px] text-muted-foreground tabular-nums">
