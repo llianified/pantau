@@ -16,6 +16,7 @@ function transferState(unpaid: number) {
 export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
   const { totals, profit, pool } = sharing
   const since = formatDay(sharing.startDate, { day: 'numeric', month: 'short' })
+  const source = sharing.sharedProviders.join(' + ')
   const loss = profit.total < 0
   const state = transferState(totals.unpaid)
 
@@ -65,7 +66,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
       <dl className="flex flex-col gap-1.5">
         <Stat
           layout="row"
-          label={`Profit gabungan sejak ${since}`}
+          label={`Profit ${source} sejak ${since}`}
           value={<AnimatedNumber value={profit.total} delta="left" deltaTone={false} />}
         />
         <Stat layout="row" label="× Porsi teman" value={`${pct.format(totals.sharePercent)}%`} />
@@ -86,8 +87,8 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         <p className="text-[11px] opacity-70 text-pretty @md:text-xs">
           {'# '}
           {loss
-            ? `Profit gabungan masih ${formatIDR(profit.total)}; rugi tidak dibagi, jadi bagian teman menunggu tertutup untung berikutnya.`
-            : 'Asal profit gabungan, realtime.'}
+            ? `Profit ${source} masih ${formatIDR(profit.total)}; rugi tidak dibagi, jadi bagian teman menunggu tertutup untung berikutnya.`
+            : `Asal profit ${source}, realtime. Order lewat provider lain tidak dibagi.`}
         </p>
         <dl className="flex flex-col gap-1.5">
           <Stat layout="row" label="Dari Ping" value={<AnimatedNumber value={profit.ping} delta="left" deltaTone={false} />} />
