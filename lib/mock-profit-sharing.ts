@@ -1,8 +1,15 @@
 import { addDays } from '@/lib/format'
+import { COMBINED_NOTES } from '@/lib/profit-sharing-notes'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
 
-const WEEKLY_PROFIT = [412_300, 588_900, -96_400, 731_250, 655_800]
-const RUNNING_PROFIT = 284_600
+const WEEKLY_PROFIT = [
+  { ping: 412_300, nokosly: 251_800 },
+  { ping: 588_900, nokosly: 318_400 },
+  { ping: -96_400, nokosly: 142_100 },
+  { ping: 731_250, nokosly: 402_600 },
+  { ping: 655_800, nokosly: 453_832 },
+]
+const RUNNING_PROFIT = { ping: 284_600, nokosly: 23_339 }
 const SPLIT = [
   { id: 'owner', name: 'Saya', sharePercent: 60, paid: 900_000 },
   { id: 'partner-1', name: 'Teman', sharePercent: 40, paid: 500_000 },
@@ -18,11 +25,13 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
   const currentWeek = mondayOf(now)
   const firstWeek = addDays(currentWeek, -7 * WEEKLY_PROFIT.length)
   let cumulative = 0
-  const weeks = WEEKLY_PROFIT.map((profit, index) => {
+  const weeks = WEEKLY_PROFIT.map((source, index) => {
+    const profit = source.ping + source.nokosly
     cumulative += profit
-    return { week: addDays(firstWeek, index * 7), current: false, profit, cumulative }
+    return { week: addDays(firstWeek, index * 7), current: false, ...source, profit, cumulative }
   })
-  weeks.push({ week: currentWeek, current: true, profit: RUNNING_PROFIT, cumulative })
+  const running = RUNNING_PROFIT.ping + RUNNING_PROFIT.nokosly
+  weeks.push({ week: currentWeek, current: true, ...RUNNING_PROFIT, profit: running, cumulative })
 
   const shared = Math.max(cumulative, 0)
   const partners = SPLIT.map((partner) => {
@@ -31,23 +40,28 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       ...partner,
       share,
       unpaid: share - partner.paid,
-      thisWeek: Math.floor((RUNNING_PROFIT * partner.sharePercent) / 100),
+      thisWeek: Math.floor((running * partner.sharePercent) / 100),
     }
   })
   const paid = SPLIT.reduce((sum, partner) => sum + partner.paid, 0)
   const sharedTotal = partners.reduce((sum, partner) => sum + partner.share, 0)
+  const sumOf = (key: 'ping' | 'nokosly') => WEEKLY_PROFIT.reduce((sum, week) => sum + week[key], 0)
 
   return {
     generatedAt: now.toISOString(),
     enabled: true,
     startDate: firstWeek,
-    notes: [
-      'Yang dibagi adalah profit bersih per minggu penuh WIB, mulai minggu yang memuat tanggal mulai.',
-      'Rugi satu minggu mengurangi untung minggu lain sebelum dibagi. Minggu berjalan hanya estimasi.',
-      'Hanya pencatatan: transfer tetap manual, lalu dicatat di kolom Sudah dibayar.',
-    ],
+    notes: COMBINED_NOTES,
     completedWeeks: WEEKLY_PROFIT.length,
-    totals: { profit: cumulative, shared: sharedTotal, paid, unpaid: sharedTotal - paid, thisWeek: RUNNING_PROFIT },
+    totals: {
+      profit: cumulative,
+      shared: sharedTotal,
+      paid,
+      unpaid: sharedTotal - paid,
+      thisWeek: running,
+      ping: sumOf('ping'),
+      nokosly: sumOf('nokosly'),
+    },
     partners,
     weeks,
   }

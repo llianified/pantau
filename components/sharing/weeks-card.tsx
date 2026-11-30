@@ -12,7 +12,7 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
         <p className="text-xs text-muted-foreground"># belum ada minggu sejak tanggal mulai.</p>
       ) : (
         <table className="w-full text-xs @md:text-sm">
-          <caption className="sr-only">Profit bersih per minggu dan kumulatifnya</caption>
+          <caption className="sr-only">Profit bersih gabungan Ping dan Nokosly per minggu dan kumulatifnya</caption>
           <thead>
             <tr className="border-b border-border text-left text-muted-foreground">
               <th scope="col" className="py-1.5 font-normal">minggu</th>
@@ -29,10 +29,22 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                     {week.current && <Tag tone="info">berjalan</Tag>}
                   </span>
                 </th>
-                <td className={cn('py-1.5 text-right font-bold tabular-nums', week.profit < 0 && 'text-danger')}>
-                  {formatIDR(week.profit)}
+                <td className="py-1.5 text-right tabular-nums">
+                  <span className={cn('block font-bold', week.profit < 0 && 'text-danger')}>{formatIDR(week.profit)}</span>
+                  <span className="flex flex-col whitespace-nowrap text-[10px] text-muted-foreground @md:flex-row @md:justify-end @md:gap-2 @md:text-[11px]">
+                    <span>
+                      <span className="sr-only">Ping </span>
+                      <span aria-hidden="true">ping </span>
+                      {formatIDR(week.ping)}
+                    </span>
+                    <span>
+                      <span className="sr-only">Nokosly </span>
+                      <span aria-hidden="true">noko </span>
+                      {formatIDR(week.nokosly)}
+                    </span>
+                  </span>
                 </td>
-                <td className="py-1.5 text-right tabular-nums text-muted-foreground">
+                <td className="py-1.5 pl-3 text-right align-top tabular-nums text-muted-foreground">
                   {week.current ? '—' : formatIDR(week.cumulative)}
                 </td>
               </tr>

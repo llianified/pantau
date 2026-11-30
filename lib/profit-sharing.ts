@@ -1,9 +1,18 @@
-import type { ProfitSharing } from '@/lib/profit-sharing-types'
+import { nokoslyDb } from '@/lib/db'
+import { addDays } from '@/lib/format'
+import { COMBINED_NOTES } from '@/lib/profit-sharing-notes'
+import type { ProfitSharing, SharingWeek } from '@/lib/profit-sharing-types'
+import { loadNokoslyWeeklyProfit } from '@/lib/queries.mjs'
 
-export const PROFIT_SHARING_ENV_KEYS = ['PING_ADMIN_URL', 'PING_PROFIT_SHARING_TOKEN'] as const
+export const PROFIT_SHARING_ENV_KEYS = ['PING_ADMIN_URL', 'PING_PROFIT_SHARING_TOKEN', 'NOKOSLY_DATABASE_URL'] as const
 
 export function missingProfitSharingEnv(): string[] {
   return PROFIT_SHARING_ENV_KEYS.filter((key) => !process.env[key])
+}
+
+/** Setup problems (missing vars, wrong or absent token) that retrying cannot fix until someone changes the config. */
+export class ProfitSharingSetupError extends Error {
+  readonly setup = true
 }
 
 type Allocation = {
@@ -31,12 +40,32 @@ type PingAnswer = {
   } | null
 }
 
-/** Setup problems (missing vars, wrong or absent token) that retrying cannot fix until someone changes the config. */
-export class ProfitSharingSetupError extends Error {
-  readonly setup = true
+type WeekRow = { week: string; value: number }
+
+const BPS = 10_000
+
+/** Monday (YYYY-MM-DD) of the WIB week containing the given WIB day, matching Postgres date_trunc('week'). */
+function mondayOf(isoDay: string) {
+  const weekday = new Date(`${isoDay}T00:00:00Z`).getUTCDay()
+  return addDays(isoDay, -((weekday + 6) % 7))
 }
 
-export async function getProfitSharing(): Promise<ProfitSharing> {
+function wibToday(now: Date) {
+  return new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10)
+}
+
+/** Same rule as ping: losses are never split, and the rounding remainder goes to the largest share. */
+function splitByBps(amount: number, shares: number[]) {
+  const positive = Math.max(Math.trunc(amount), 0)
+  const parts = shares.map((share) => Math.floor((positive * share) / BPS))
+  if (parts.length > 0) {
+    const largest = shares.reduce((best, share, index) => (share > shares[best] ? index : best), 0)
+    parts[largest] += positive - parts.reduce((sum, part) => sum + part, 0)
+  }
+  return parts
+}
+
+async function fetchPing(): Promise<PingAnswer> {
   const base = process.env.PING_ADMIN_URL
   const token = process.env.PING_PROFIT_SHARING_TOKEN
   if (!base || !token) throw new ProfitSharingSetupError(`Isi ${missingProfitSharingEnv().join(' + ')} di Vars`)
@@ -57,36 +86,101 @@ export async function getProfitSharing(): Promise<ProfitSharing> {
     )
   }
   if (!response.ok) throw new Error(`Ping menjawab ${response.status}`)
+  return (await response.json()) as PingAnswer
+}
 
-  const body = (await response.json()) as PingAnswer
-  const result = body.result
-  return {
-    generatedAt: body.generated_at,
-    enabled: body.enabled,
-    startDate: body.start_date,
-    notes: body.notes,
-    completedWeeks: result?.completedWeeks ?? 0,
-    totals: {
-      profit: Number(result?.totals.profitIdr ?? 0),
-      shared: Number(result?.totals.sharedIdr ?? 0),
-      paid: Number(result?.totals.paidIdr ?? 0),
-      unpaid: Number(result?.totals.unpaidIdr ?? 0),
-      thisWeek: Number(result?.totals.runningEstimateIdr ?? 0),
-    },
-    partners: (result?.allocations ?? []).map((partner) => ({
+async function loadNokoslyWeeks(fromWeek: string): Promise<WeekRow[]> {
+  if (!process.env.NOKOSLY_DATABASE_URL) throw new ProfitSharingSetupError('Isi NOKOSLY_DATABASE_URL di Vars')
+  const from = new Date(`${fromWeek}T00:00:00+07:00`)
+  const { margins, adjustments } = (await loadNokoslyWeeklyProfit(nokoslyDb(), from).catch((error: Error) => {
+    throw new Error(`Gagal baca DB Nokosly: ${error.message}`)
+  })) as { margins: WeekRow[]; adjustments: WeekRow[] }
+  return [...margins, ...adjustments.map((row) => ({ week: row.week, value: -row.value }))]
+}
+
+export async function getProfitSharing(now = new Date()): Promise<ProfitSharing> {
+  const ping = await fetchPing()
+  const policy = ping.result
+  if (!ping.enabled || !policy) {
+    return {
+      generatedAt: ping.generated_at,
+      enabled: false,
+      startDate: ping.start_date,
+      notes: COMBINED_NOTES,
+      completedWeeks: 0,
+      totals: { profit: 0, shared: 0, paid: 0, unpaid: 0, thisWeek: 0, ping: 0, nokosly: 0 },
+      partners: [],
+      weeks: [],
+    }
+  }
+
+  const startWeek = mondayOf(ping.start_date)
+  const currentWeek = mondayOf(wibToday(now))
+  const nokoslyWeeks = await loadNokoslyWeeks(startWeek)
+
+  const byWeek = new Map<string, { ping: number; nokosly: number }>()
+  const bucket = (week: string) => {
+    const existing = byWeek.get(week) ?? { ping: 0, nokosly: 0 }
+    byWeek.set(week, existing)
+    return existing
+  }
+  for (const week of policy.weeks) bucket(week.week).ping += Number(week.profitIdr)
+  for (const row of nokoslyWeeks) bucket(row.week).nokosly += row.value
+
+  let cumulative = 0
+  let pingTotal = 0
+  let nokoslyTotal = 0
+  const weeks: SharingWeek[] = [...byWeek.entries()]
+    .filter(([week]) => week >= startWeek && week <= currentWeek)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([week, profit]) => {
+      const current = week === currentWeek
+      const total = Math.round(profit.ping + profit.nokosly)
+      if (!current) {
+        cumulative += total
+        pingTotal += profit.ping
+        nokoslyTotal += profit.nokosly
+      }
+      return { week, current, ping: Math.round(profit.ping), nokosly: Math.round(profit.nokosly), profit: total, cumulative }
+    })
+
+  const running = weeks.find((week) => week.current)?.profit ?? 0
+  const shares = policy.allocations.map((partner) => partner.shareBps)
+  const shared = splitByBps(cumulative, shares)
+  const runningShared = splitByBps(running, shares)
+
+  const partners = policy.allocations.map((partner, index) => {
+    const paid = Number(partner.paidIdr)
+    return {
       id: partner.id,
       name: partner.name,
       sharePercent: partner.shareBps / 100,
-      share: Number(partner.shareIdr),
-      paid: Number(partner.paidIdr),
-      unpaid: Number(partner.unpaidIdr),
-      thisWeek: Number(partner.runningEstimateIdr),
-    })),
-    weeks: (result?.weeks ?? []).map((week) => ({
-      week: week.week,
-      current: week.current,
-      profit: Number(week.profitIdr),
-      cumulative: Number(week.cumulativeIdr),
-    })),
+      share: shared[index],
+      paid,
+      unpaid: shared[index] - paid,
+      thisWeek: runningShared[index],
+    }
+  })
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+  const sharedTotal = sum(shared)
+  const paidTotal = sum(partners.map((partner) => partner.paid))
+
+  return {
+    generatedAt: now.toISOString(),
+    enabled: true,
+    startDate: ping.start_date,
+    notes: COMBINED_NOTES,
+    completedWeeks: weeks.filter((week) => !week.current).length,
+    totals: {
+      profit: cumulative,
+      shared: sharedTotal,
+      paid: paidTotal,
+      unpaid: sharedTotal - paidTotal,
+      thisWeek: sum(runningShared),
+      ping: Math.round(pingTotal),
+      nokosly: Math.round(nokoslyTotal),
+    },
+    partners,
+    weeks,
   }
 }
