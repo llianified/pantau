@@ -2,9 +2,9 @@ import { cookies } from 'next/headers'
 import { Dashboard } from '@/components/dashboard/dashboard'
 import { parseHubTab } from '@/components/dashboard/hub-pages'
 import { SetupNotice } from '@/components/setup-notice'
+import { getHubStats } from '@/lib/hub-stats'
 import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 import { missingDatabaseEnv } from '@/lib/sources'
-import { getStats, statsForViewer } from '@/lib/stats'
 import type { Stats } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   let initial: Stats | null = null
   let initialError: string | null = null
   try {
-    initial = statsForViewer(await getStats(), role)
+    initial = await getHubStats(role)
   } catch (error) {
     console.error('[page] initial stats failed:', error)
     initialError = error instanceof Error ? error.message : 'Gagal memuat data'

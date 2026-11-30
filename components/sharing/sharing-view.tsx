@@ -43,7 +43,7 @@ class SharingFetchError extends Error {
 export function SharingView({
   initial,
   initialError,
-  endpoint = '/api/bagi-hasil',
+  endpoint = '/api/investasi',
   preview = false,
   setupError = false,
 }: {
@@ -83,9 +83,9 @@ export function SharingView({
           hasError={Boolean(error) || Boolean(errorMessage)}
           refreshSeconds={REFRESH_MS / 1000}
           preview={preview}
-          page="bagi"
-          title="Bagi Hasil"
-          command="./bagi-hasil"
+          page="investasi"
+          title="Investasi"
+          command="./investasi"
         />
 
         {errorMessage && (
@@ -100,7 +100,7 @@ export function SharingView({
 
         {data && !data.enabled ? (
           <p className="flex flex-1 items-center justify-center border border-dashed border-border p-6 text-center text-sm text-muted-foreground text-pretty">
-            # bagi hasil belum diaktifkan di admin Ping (Keuangan → Atur bagi hasil).
+            # investasi belum diaktifkan di admin Ping (Keuangan → Atur bagi hasil).
           </p>
         ) : data ? (
           <>
@@ -115,7 +115,7 @@ export function SharingView({
                 <WeeksCard sharing={data} />
               </TabPane>
             </div>
-            <DashboardTabs tabs={TABS} active={tab} onChange={setTab} label="Bagian bagi hasil" />
+            <DashboardTabs tabs={TABS} active={tab} onChange={setTab} label="Bagian investasi" />
           </>
         ) : (
           !errorMessage && (

@@ -6,6 +6,15 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // The page was renamed when the friends' money became an investment; old links and open tabs keep working.
+  async redirects() {
+    return [
+      { source: '/bagi-hasil', destination: '/investasi', permanent: false },
+      { source: '/dev/bagi-hasil', destination: '/dev/investasi', permanent: false },
+      { source: '/api/bagi-hasil', destination: '/api/investasi', permanent: false },
+      { source: '/api/dev/bagi-hasil', destination: '/api/dev/investasi', permanent: false },
+    ]
+  },
   async headers() {
     return [
       {

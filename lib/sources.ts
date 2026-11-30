@@ -3,11 +3,15 @@ import { loadNokosly, loadNokoslyPayoff, loadPing, loadPingPayoff } from '@/lib/
 
 export type DayRow = { day: string; value: number; orders?: number }
 
+/** One provider's orders: USD spent on completed orders over the last 7 days, and today's orders that have ended. */
+export type ProviderUsageRow = { provider: string; spent_usd: number; done: number; failed: number }
+
 export type PingRaw = {
   wallets: { total: number; users: number }
   providers: { provider: string; usd: number; observed_at: string | Date }[]
   dailyMargin: DayRow[]
   dailyBonus: DayRow[]
+  usage: ProviderUsageRow[]
 }
 
 export type NokoslyRaw = {
@@ -16,6 +20,7 @@ export type NokoslyRaw = {
   fxRate: number | null
   dailyMargin: DayRow[]
   dailyBonus: DayRow[]
+  usage: ProviderUsageRow[]
 }
 
 export type RawData = { ping: PingRaw; nokosly: NokoslyRaw }
@@ -26,12 +31,13 @@ export function missingDatabaseEnv(): string[] {
   return DATABASE_ENV_KEYS.filter((key) => !process.env[key])
 }
 
-export async function loadRawData(): Promise<RawData> {
+/** `todayStart` is 00:00 WIB today, where the per-provider success counts start. */
+export async function loadRawData(todayStart: Date): Promise<RawData> {
   const [ping, nokosly] = await Promise.all([
-    loadPing(pingDb()).catch((error: Error) => {
+    loadPing(pingDb(), todayStart).catch((error: Error) => {
       throw new Error(`Gagal baca DB Ping: ${error.message}`)
     }),
-    loadNokosly(nokoslyDb()).catch((error: Error) => {
+    loadNokosly(nokoslyDb(), todayStart).catch((error: Error) => {
       throw new Error(`Gagal baca DB Nokosly: ${error.message}`)
     }),
   ])
