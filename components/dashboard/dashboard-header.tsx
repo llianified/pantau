@@ -6,6 +6,7 @@ import { HUB_PAGES, type HubPage, type HubTabId } from '@/components/dashboard/h
 import { Tag, type Tone } from '@/components/dashboard/panel'
 import { RefreshMeter } from '@/components/motion/refresh-meter'
 import { TerminalBar } from '@/components/terminal-bar'
+import { useHubPages } from '@/components/viewer-context'
 import { formatTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -37,9 +38,10 @@ function SessionAction({ preview }: { preview: boolean }) {
 }
 
 function HubNav({ page, preview }: { page: HubPage; preview: boolean }) {
+  const pages = useHubPages()
   return (
     <nav aria-label="Halaman hub" className="hidden sm:flex">
-      {PAGES.map((p) => {
+      {pages.map((p) => {
         const current = p.id === page
         return (
           <Link
@@ -69,7 +71,6 @@ export function DashboardHeader({
   onSelectTab,
   nav = true,
 }: {
-  /** Partners see one page, so their header has no hub navigation. */
   nav?: boolean
   generatedAt?: string
   refreshing: boolean

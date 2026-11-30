@@ -50,6 +50,11 @@ export async function readSessionRole(token: string | undefined): Promise<Role |
   return expected !== null && safeEqual(signature, expected) ? role : null
 }
 
+/** Owner or partner: for the operational routes both may watch. */
+export async function verifyViewerToken(token: string | undefined) {
+  return (await readSessionRole(token)) !== null
+}
+
 /** True only for the owner, so every existing owner-only route stays closed to partners. */
 export async function verifySessionToken(token: string | undefined) {
   return (await readSessionRole(token)) === 'owner'

@@ -1,14 +1,14 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { getBalanceAnalytics } from '@/lib/balances'
-import { SESSION_COOKIE, verifySessionToken } from '@/lib/session'
+import { SESSION_COOKIE, verifyViewerToken } from '@/lib/session'
 import { missingDatabaseEnv } from '@/lib/sources'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value
-  if (!(await verifySessionToken(token))) {
+  if (!(await verifyViewerToken(token))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
