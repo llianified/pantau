@@ -1,3 +1,4 @@
+import { config } from '@/lib/config'
 import { addDays } from '@/lib/format'
 import { COMBINED_NOTES } from '@/lib/profit-sharing-notes'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
@@ -68,6 +69,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       thisWeek: sum(partners.map((partner) => partner.thisWeek)),
     },
     pool,
+    fxRate: config.fallbackFxRate,
     partners,
     weeks,
   }

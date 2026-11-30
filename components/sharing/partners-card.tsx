@@ -1,4 +1,5 @@
 import { Panel, Row, Tag } from '@/components/dashboard/panel'
+import { CashoutSimulation } from '@/components/sharing/cashout-simulation'
 import { formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing, SharingPartner } from '@/lib/profit-sharing-types'
 
@@ -10,7 +11,17 @@ function PartnerTag({ partner }: { partner: SharingPartner }) {
   return <Tag tone="warning">belum lunas</Tag>
 }
 
-function PartnerItem({ partner, since }: { partner: SharingPartner; since: string }) {
+function PartnerItem({
+  partner,
+  since,
+  fxRate,
+  provider,
+}: {
+  partner: SharingPartner
+  since: string
+  fxRate: number
+  provider: string
+}) {
   return (
     <li className="flex flex-col gap-2 border border-dashed border-border p-3">
       <div className="flex items-start justify-between gap-2">
@@ -39,12 +50,15 @@ function PartnerItem({ partner, since }: { partner: SharingPartner; since: strin
         {'# '}
         Sudah termasuk {formatIDR(partner.thisWeek)} dari minggu berjalan (masih bisa berubah).
       </p>
+
+      <CashoutSimulation partner={partner} fxRate={fxRate} provider={provider} />
     </li>
   )
 }
 
 export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
   const since = formatDay(sharing.startDate, { day: 'numeric', month: 'short' })
+  const provider = sharing.pool?.providers.join(' + ') || 'provider'
 
   return (
     <Panel title="bagian tiap teman" id="sharing-partners" className="h-full" bodyClassName="overflow-y-auto">
@@ -53,7 +67,7 @@ export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
       ) : (
         <ul className="flex flex-col gap-3 @3xl:grid @3xl:grid-cols-2">
           {sharing.partners.map((partner) => (
-            <PartnerItem key={partner.id} partner={partner} since={since} />
+            <PartnerItem key={partner.id} partner={partner} since={since} fxRate={sharing.fxRate} provider={provider} />
           ))}
         </ul>
       )}

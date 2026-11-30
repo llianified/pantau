@@ -41,6 +41,8 @@ export type ProfitSharing = {
    * Null when a deposit amount predates Ping's capital field or the balance has no fresh reading.
    */
   pool: { startUsd: number; nowUsd: number; checkedAt: string; providers: string[] } | null
+  /** Rupiah per USD from the dashboards (Nokosly's rate, else the configured fallback); only used to estimate a deposit in rupiah. */
+  fxRate: number
   partners: SharingPartner[]
   weeks: SharingWeek[]
 }

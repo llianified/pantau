@@ -121,19 +121,26 @@ async function loadNokoslyWeeks(fromWeek: string): Promise<WeekRow[]> {
  * Only the accounts the deposits went into; a balance on any other provider is the manager's alone and would mask a drained pool.
  * Optional: without a fresh reading only the working-balance meter disappears, the split still works.
  */
-async function loadProviderPool(): Promise<{ usd: number; checkedAt: string; providers: string[] } | null> {
+async function loadProviderPool(): Promise<{
+  working: { usd: number; checkedAt: string; providers: string[] } | null
+  fxRate: number
+}> {
   try {
+    const stats = await getStats()
     const wanted = new Set(config.sharingProviders.map(providerKey))
-    const held = (await getStats()).providers.filter((provider) => wanted.has(provider.id))
-    if (held.length === 0) return null
+    const held = stats.providers.filter((provider) => wanted.has(provider.id))
+    if (held.length === 0) return { working: null, fxRate: stats.fxRate }
     return {
-      usd: held.reduce((total, provider) => total + provider.usd, 0),
-      checkedAt: held.map((provider) => provider.observedAt).sort()[0],
-      providers: held.map((provider) => provider.name),
+      working: {
+        usd: held.reduce((total, provider) => total + provider.usd, 0),
+        checkedAt: held.map((provider) => provider.observedAt).sort()[0],
+        providers: held.map((provider) => provider.name),
+      },
+      fxRate: stats.fxRate,
     }
   } catch (error) {
     console.warn('[bagi-hasil] provider balance unavailable:', (error as Error).message)
-    return null
+    return { working: null, fxRate: config.fallbackFxRate }
   }
 }
 
@@ -165,6 +172,7 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
       profit: { total: 0, ping: 0, nokosly: 0, thisWeek: 0 },
       totals: { sharePercent: 0, share: 0, paid: 0, unpaid: 0, thisWeek: 0 },
       pool: null,
+      fxRate: config.fallbackFxRate,
       partners: [],
       weeks: [],
     }
@@ -172,7 +180,7 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
 
   const startWeek = mondayOf(ping.start_date)
   const currentWeek = mondayOf(wibToday(now))
-  const [nokoslyWeeks, working] = await Promise.all([loadNokoslyWeeks(startWeek), loadProviderPool()])
+  const [nokoslyWeeks, { working, fxRate }] = await Promise.all([loadNokoslyWeeks(startWeek), loadProviderPool()])
 
   const byWeek = new Map<string, { ping: number; nokosly: number }>()
   const bucket = (week: string) => {
@@ -251,6 +259,7 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
       thisWeek: sum(partners.map((partner) => partner.thisWeek)),
     },
     pool,
+    fxRate,
     partners,
     weeks,
   }
