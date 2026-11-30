@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+import { computeProfitSharing, type SharingInvestor, type SharingOrder, type SharingSource } from '@/lib/profit-sharing-calc'
+
+/*
+  Parity with Ping: the first cases are Ping's tests/admin/profit-sharing.test.ts, same inputs and the numbers Ping asserts,
+  so Pantau's transfer figures cannot drift from Ping's arithmetic. The rest cover what only Pantau sees: Nokosly orders.
+*/
+
+const order = (
+  at: string,
+  costUsd: string | null,
+  priceIdr: number,
+  fxRate: string | null = '16000.000000',
+  source: SharingSource = 'ping',
+  refundedIdr = 0,
+): SharingOrder => ({ at: Date.parse(at), source, costUsd, fxRate, priceIdr, refundedIdr })
+
+/** A friend invests $5 once from Monday 30 Nov 2026 for a 25% commission and has been paid Rp 1.000. */
+const friend = (patch: Partial<SharingInvestor> = {}): SharingInvestor => ({
+  id: 'b', name: 'Teman', depositCents: 500, depositDate: '2026-11-30', bps: 2_500, paid: 1_000, ...patch,
+})
+const now = new Date('2026-11-30T12:00:00+07:00')
+const run = (orders: SharingOrder[], investors: SharingInvestor[] = [friend()], at = now) =>
+  computeProfitSharing({ enabled: true, startDate: '2026-11-30', investors, orders, fxRate: 16_000, notes: [], sharedProviders: ['VAK-SMS'], now: at })
+const partnerOf = (result: ReturnType<typeof run>, id = 'b') => result.partners.find((partner) => partner.id === id)
+
+describe('parity with Ping', () => {
+  it('owes back every dollar spent plus the fixed commission and leaves the rest of the margin to the manager', () => {
+    const result = run([order('2026-11-30T08:00:00+07:00', '1.0000', 20_000), order('2026-11-30T09:00:00+07:00', '1.0000', 20_000)])
+    expect(result.capital).toEqual({ depositUsd: 5, usedUsd: 2, remainingUsd: 3, exhausted: false, exhaustedAt: null })
+    expect(partnerOf(result)).toMatchObject({ usedUsd: 2, remainingUsd: 3, principal: 32_000, commission: 8_000, owed: 40_000, paid: 1_000, unpaid: 39_000 })
+    expect(result.profit).toMatchObject({ total: 8_000, capital: 8_000, managerNet: 0 })
+  })
+
+  it('earns the full commission once the deposit is spent, whatever the orders earned', () => {
+    const result = run([
+      order('2026-11-30T09:00:00+07:00', '3.0000', 50_000),
+      order('2026-11-30T10:00:00+07:00', '4.0000', 66_000),
+      order('2026-11-30T11:00:00+07:00', '1.0000', 16_500),
+    ])
+    expect(result.capital).toEqual({ depositUsd: 5, usedUsd: 5, remainingUsd: 0, exhausted: true, exhaustedAt: '2026-11-30T03:00:00.000Z' })
+    expect(result.totals).toMatchObject({ principal: 80_000, commission: 20_000 })
+    expect(result.profit).toMatchObject({ total: 4_500, capital: 3_000, managerNet: -17_000 })
+  })
+
+  it('keeps 4-decimal costs and 6-decimal rates exact until the final rupiah', () => {
+    const result = run([order('2026-11-30T08:00:00+07:00', '0.0430', 1_000, '16523.456789')])
+    expect(partnerOf(result)).toMatchObject({ principal: 711, commission: 178, owed: 889 })
+  })
+
+  it('spends the earliest deposit first and a later one only from 00:00 WIB of its date', () => {
+    const result = run(
+      [order('2026-11-30T09:00:00+07:00', '1.5000', 30_000), order('2026-12-01T09:00:00+07:00', '1.0000', 20_000)],
+      [friend({ id: 'a', name: 'A', depositCents: 100, paid: 0 }), friend({ id: 'c', name: 'C', depositCents: 200, depositDate: '2026-12-01', bps: 1_000, paid: 0 })],
+      new Date('2026-12-02T12:00:00+07:00'),
+    )
+    expect(partnerOf(result, 'a')).toMatchObject({ usedUsd: 1, remainingUsd: 0, principal: 16_000, commission: 4_000 })
+    expect(partnerOf(result, 'c')).toMatchObject({ usedUsd: 1, remainingUsd: 1, principal: 16_000, commission: 1_600 })
+    expect(result.capital).toEqual({ depositUsd: 3, usedUsd: 2, remainingUsd: 1, exhausted: false, exhaustedAt: null })
+  })
+
+  it('does not count a deposit dated after today', () => {
+    const result = run([order('2026-11-30T08:00:00+07:00', '1.0000', 20_000)], [friend({ depositDate: '2026-12-05' })])
+    expect(result.capital.depositUsd).toBe(0)
+    expect(partnerOf(result)).toMatchObject({ depositUsd: 0, owed: 0 })
+  })
+
+  it('skips uncosted orders and orders before 00:00 WIB of the start date', () => {
+    const result = run([
+      order('2026-11-29T23:59:00+07:00', '1.0000', 20_000),
+      order('2026-11-30T08:00:00+07:00', null, 20_000),
+      order('2026-11-30T09:00:00+07:00', '1.0000', 17_000),
+    ])
+    expect(result.orders).toEqual({ counted: 1, uncosted: 1 })
+    expect(result.capital.usedUsd).toBe(1)
+    expect(result.profit?.capital).toBe(1_000)
+  })
+
+  it('lists every week from the start, the running one included', () => {
+    const result = run(
+      [order('2026-12-01T08:00:00+07:00', '1.0000', 20_000), order('2026-12-08T08:00:00+07:00', '1.0000', 18_000)],
+      [friend()],
+      new Date('2026-12-09T12:00:00+07:00'),
+    )
+    expect(result.weeks.map((week) => [week.week, week.current, week.principal, week.commission, week.profit?.total, week.profit?.capital])).toEqual([
+      ['2026-11-30', false, 16_000, 4_000, 4_000, 4_000],
+      ['2026-12-07', true, 16_000, 4_000, 2_000, 2_000],
+    ])
+    expect(result.completedWeeks).toBe(1)
+    expect(result.totals.thisWeek).toBe(20_000)
+    expect(result.profit?.thisWeek).toBe(2_000)
+  })
+
+  it('spends capital on an order refunded after completion, which earns minus its cost', () => {
+    const result = run([order('2026-11-30T08:00:00+07:00', '1.0000', 20_000, '16000.000000', 'ping', 20_000)])
+    expect(partnerOf(result)).toMatchObject({ usedUsd: 1, principal: 16_000, commission: 4_000, owed: 20_000 })
+    expect(result.profit).toMatchObject({ total: -16_000, capital: -16_000, managerNet: -20_000 })
+  })
+})
+
+describe('Nokosly orders', () => {
+  it('spend the same deposits in time order, at the rate each order was priced at', () => {
+    const result = run([
+      order('2026-11-30T08:00:00+07:00', '1.0000', 20_000),
+      order('2026-11-30T09:00:00+07:00', '0.2000', 5_000, '18260.0000', 'nokosly'),
+    ])
+    // $0.20 at Rp 18.260 comes back as Rp 3.652 with Rp 913 commission, whatever today's rate is.
+    expect(partnerOf(result)).toMatchObject({ usedUsd: 1.2, principal: 19_652, commission: 4_913 })
+    expect(result.profit).toMatchObject({ ping: 4_000, nokosly: 1_348, total: 5_348 })
+  })
+
+  it('leave numbers alone when only today\'s rate moves', () => {
+    const orders = [order('2026-11-30T09:00:00+07:00', '0.2000', 5_000, '18260.0000', 'nokosly')]
+    const at = (fxRate: number) => computeProfitSharing({ enabled: true, startDate: '2026-11-30', investors: [friend()], orders, fxRate, notes: [], sharedProviders: [], now })
+    expect(at(16_000).partners[0]).toMatchObject({ usedUsd: 0.2, principal: 3_652 })
+    expect(at(17_500).partners[0]).toMatchObject({ usedUsd: 0.2, principal: 3_652 })
+  })
+
+  it('count a refunded order as minus its cost and an order without cost_raw as uncosted', () => {
+    const result = run([
+      order('2026-11-30T08:00:00+07:00', '0.2000', 5_000, '18260.0000', 'nokosly', 5_000),
+      order('2026-11-30T09:00:00+07:00', null, 5_000, null, 'nokosly'),
+    ])
+    expect(result.orders).toEqual({ counted: 1, uncosted: 1 })
+    expect(result.profit).toMatchObject({ nokosly: -3_652, managerNet: -3_652 - 913 })
+  })
+})
+
+describe('transfers', () => {
+  it('does not let one friend\'s overpayment hide another\'s shortfall', () => {
+    const result = run(
+      [order('2026-11-30T08:00:00+07:00', '2.0000', 40_000)],
+      [friend({ id: 'a', depositCents: 100, paid: 50_000 }), friend({ id: 'c', depositCents: 400, depositDate: '2026-11-30', paid: 0 })],
+    )
+    // a is owed Rp 20.000 and got Rp 50.000; c is owed Rp 20.000 and got nothing.
+    expect(result.totals.unpaid).toBe(20_000)
+  })
+})

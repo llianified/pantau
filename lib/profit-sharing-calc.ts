@@ -1,0 +1,263 @@
+import { addDays } from '@/lib/format'
+import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sharing-types'
+
+/*
+  The investment arithmetic, kept free of I/O so tests can hold it to Ping's own (lib/admin/profit-sharing.ts in the Ping repo,
+  calculateProfitSharing): the same tranche order, the same exact units and the same rounding, over Ping and Nokosly orders
+  together. tests/profit-sharing-calc.test.ts runs Ping's cases and expects Ping's numbers.
+*/
+
+export type SharingSource = 'ping' | 'nokosly'
+
+/** A completed deposit-account order. Decimals stay text, exactly as Postgres returns them. */
+export type SharingOrder = {
+  at: number
+  source: SharingSource
+  /** Provider cost in USD (numeric, 4 decimals); null when the app never learned it. */
+  costUsd: string | null
+  /** Rupiah per USD the order was priced at, before any buffer. */
+  fxRate: string | null
+  priceIdr: number
+  /** Price given back to the customer after completion; the provider cost stays spent. */
+  refundedIdr: number
+}
+
+export type SharingInvestor = { id: string; name: string; depositCents: number; depositDate: string; bps: number; paid: number }
+
+export type SharingInput = {
+  enabled: boolean
+  startDate: string
+  investors: SharingInvestor[]
+  orders: SharingOrder[]
+  /** Today's rate, only for estimating what unspent capital will be worth. */
+  fxRate: number
+  notes: string[]
+  sharedProviders: string[]
+  now: Date
+}
+
+const BPS = 10_000
+const HOUR_MS = 3_600_000
+const COST_SCALE = 10_000n
+const FX_SCALE = 1_000_000n
+const MARGIN_SCALE = COST_SCALE * FX_SCALE
+const RETURN_SCALE = MARGIN_SCALE * BigInt(BPS)
+const CENT_UNITS = COST_SCALE / 100n
+
+export const wibStartMs = (day: string) => Date.parse(`${day}T00:00:00+07:00`)
+export const wibDay = (ms: number) => new Date(ms + 7 * HOUR_MS).toISOString().slice(0, 10)
+
+/** Monday (YYYY-MM-DD) of the WIB week containing the given WIB day, matching Postgres date_trunc('week'). */
+export function mondayOf(isoDay: string) {
+  const weekday = new Date(`${isoDay}T00:00:00Z`).getUTCDay()
+  return addDays(isoDay, -((weekday + 6) % 7))
+}
+
+const roundDiv = (value: bigint, scale: bigint) => (value >= 0n ? (value + scale / 2n) / scale : -((-value + scale / 2n) / scale))
+const toRupiah = (scaled: bigint) => Number(roundDiv(scaled, MARGIN_SCALE))
+const toCommission = (scaled: bigint) => Number(roundDiv(scaled, RETURN_SCALE))
+const toUsd = (units: bigint) => Number(units) / Number(COST_SCALE)
+
+/** Non-negative decimal text to an integer in `scale` units; anything else is treated as unknown. */
+export function parseFixed(value: string | null, scale: bigint) {
+  const match = value?.trim().match(/^(\d+)(?:\.(\d+))?$/)
+  if (!match) return null
+  const digits = scale.toString().length - 1
+  return BigInt(match[1]) * scale + BigInt((match[2] ?? '').slice(0, digits).padEnd(digits, '0') || '0')
+}
+
+type Tranche = { investor: number; at: number; units: bigint; left: bigint; bps: bigint }
+type Tally = { used: bigint; principal: bigint; commission: bigint; runningPrincipal: bigint; runningCommission: bigint }
+type WeekTally = { used: bigint; principal: bigint; commission: bigint; total: bigint; capital: bigint; ping: bigint; nokosly: bigint }
+
+const emptyWeek = (): WeekTally => ({ used: 0n, principal: 0n, commission: 0n, total: 0n, capital: 0n, ping: 0n, nokosly: 0n })
+
+/**
+ * Pays each order's provider cost out of friends' deposits, earliest first. Every dollar spent from a deposit is owed back to its
+ * friend at that order's rate with the fixed commission on top; whatever the order earned beyond that is the manager's. Once every
+ * deposit is spent, orders run on the manager's money until a newer deposit lands.
+ */
+function spendCapital(input: SharingInput) {
+  const { investors, orders, startDate, now } = input
+  const tranches: Tranche[] = investors
+    .flatMap((investor, index) => {
+      const units = BigInt(Math.max(investor.depositCents, 0)) * CENT_UNITS
+      return units > 0n ? [{ investor: index, at: wibStartMs(investor.depositDate), units, left: units, bps: BigInt(investor.bps) }] : []
+    })
+    .sort((a, b) => a.at - b.at || a.investor - b.investor)
+  const tallies: Tally[] = investors.map(() => ({ used: 0n, principal: 0n, commission: 0n, runningPrincipal: 0n, runningCommission: 0n }))
+  const weeks = new Map<string, WeekTally>()
+  const startMs = wibStartMs(startDate)
+  const nowMs = now.getTime()
+  const currentWeek = mondayOf(wibDay(nowMs))
+  const open: Tranche[] = []
+  let depositUnits = 0n
+  let usedUnits = 0n
+  let exhaustedAt: number | null = null
+  let counted = 0
+  let uncosted = 0
+  let next = 0
+  const fund = (until: number) => {
+    for (; next < tranches.length && tranches[next].at <= until; next += 1) {
+      open.push(tranches[next])
+      depositUnits += tranches[next].units
+      exhaustedAt = null
+    }
+  }
+
+  const due = orders.filter((order) => order.at >= startMs && order.at <= nowMs).sort((a, b) => a.at - b.at)
+  for (const order of due) {
+    fund(order.at)
+    const cost = parseFixed(order.costUsd, COST_SCALE)
+    const fx = parseFixed(order.fxRate, FX_SCALE)
+    if (cost === null || !fx) {
+      uncosted += 1
+      continue
+    }
+    const week = mondayOf(wibDay(order.at))
+    const tally = weeks.get(week) ?? emptyWeek()
+    weeks.set(week, tally)
+    const refunded = Math.min(Math.max(order.refundedIdr, 0), order.priceIdr)
+    const margin = BigInt(order.priceIdr - refunded) * MARGIN_SCALE - cost * fx
+    const hadCapital = open.length > 0
+    let paid = 0n
+    while (paid < cost && open.length > 0) {
+      const tranche = open[0]
+      const take = tranche.left < cost - paid ? tranche.left : cost - paid
+      tranche.left -= take
+      paid += take
+      const principal = take * fx
+      const commission = principal * tranche.bps
+      const investor = tallies[tranche.investor]
+      investor.used += take
+      investor.principal += principal
+      investor.commission += commission
+      if (week === currentWeek) {
+        investor.runningPrincipal += principal
+        investor.runningCommission += commission
+      }
+      tally.used += take
+      tally.principal += principal
+      tally.commission += commission
+      if (tranche.left === 0n) open.shift()
+    }
+    tally.total += margin
+    tally[order.source] += margin
+    tally.capital += cost === 0n ? (hadCapital ? margin : 0n) : (margin * paid) / cost
+    usedUnits += paid
+    if (paid > 0n && open.length === 0) exhaustedAt = order.at
+    counted += 1
+  }
+  fund(nowMs)
+
+  const remaining = depositUnits - usedUnits
+  const exhausted = depositUnits > 0n && remaining <= 0n
+  return {
+    tallies,
+    weeks,
+    counted,
+    uncosted,
+    capital: {
+      depositUsd: toUsd(depositUnits),
+      usedUsd: toUsd(usedUnits),
+      remainingUsd: toUsd(remaining > 0n ? remaining : 0n),
+      exhausted,
+      exhaustedAt: exhausted && exhaustedAt !== null ? new Date(exhaustedAt).toISOString() : null,
+    },
+  }
+}
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+const sumBig = (values: bigint[]) => values.reduce((total, value) => total + value, 0n)
+
+export function computeProfitSharing(input: SharingInput): ProfitSharing {
+  const { now, investors, enabled, startDate, fxRate } = input
+  const run = spendCapital(input)
+  const currentWeek = mondayOf(wibDay(now.getTime()))
+
+  const weeks: SharingWeek[] = []
+  if (enabled) {
+    for (let week = mondayOf(startDate); week <= currentWeek; week = addDays(week, 7)) {
+      const tally = run.weeks.get(week) ?? emptyWeek()
+      const principal = toRupiah(tally.principal)
+      const commission = toCommission(tally.commission)
+      weeks.push({
+        week,
+        current: week === currentWeek,
+        usedUsd: toUsd(tally.used),
+        principal,
+        commission,
+        owed: principal + commission,
+        profit: { total: toRupiah(tally.total), capital: toRupiah(tally.capital), ping: toRupiah(tally.ping), nokosly: toRupiah(tally.nokosly) },
+      })
+    }
+  }
+
+  const today = wibDay(now.getTime())
+  const partners: SharingPartner[] = investors.map((investor, index) => {
+    const tally = run.tallies[index]
+    const principal = toRupiah(tally.principal)
+    const commission = toCommission(tally.commission)
+    const owed = principal + commission
+    const depositUsd = investor.depositDate <= today ? Math.max(investor.depositCents, 0) / 100 : 0
+    const depositUnits = BigInt(Math.round(depositUsd * 100)) * CENT_UNITS
+    const remainingUsd = toUsd(depositUnits > tally.used ? depositUnits - tally.used : 0n)
+    const rest = remainingUsd * fxRate * (1 + investor.bps / BPS)
+    return {
+      id: investor.id,
+      name: investor.name,
+      depositUsd,
+      depositDate: investor.depositDate,
+      returnPercent: investor.bps / 100,
+      usedUsd: toUsd(tally.used),
+      remainingUsd,
+      principal,
+      commission,
+      owed,
+      paid: investor.paid,
+      unpaid: owed - investor.paid,
+      thisWeek: toRupiah(tally.runningPrincipal) + toCommission(tally.runningCommission),
+      fullOwed: owed + Math.round(rest),
+    }
+  })
+
+  // One friend's overpayment must not hide another's shortfall, so only fall back to the overpaid sum when nobody is owed.
+  const stillOwed = sum(partners.map((partner) => Math.max(partner.unpaid, 0)))
+  const unpaid = stillOwed > 0 ? stillOwed : sum(partners.map((partner) => Math.min(partner.unpaid, 0)))
+  const commissionTotal = sum(partners.map((partner) => partner.commission))
+  const allWeeks = [...run.weeks.values()]
+  const capitalProfit = toRupiah(sumBig(allWeeks.map((week) => week.capital)))
+  const thisWeek = run.weeks.get(currentWeek)
+
+  return {
+    generatedAt: now.toISOString(),
+    enabled,
+    startDate,
+    notes: input.notes,
+    sharedProviders: input.sharedProviders,
+    completedWeeks: weeks.filter((week) => !week.current).length,
+    capital: run.capital,
+    orders: { counted: run.counted, uncosted: run.uncosted },
+    totals: {
+      depositUsd: sum(partners.map((partner) => partner.depositUsd)),
+      principal: sum(partners.map((partner) => partner.principal)),
+      commission: commissionTotal,
+      owed: sum(partners.map((partner) => partner.owed)),
+      paid: sum(partners.map((partner) => partner.paid)),
+      unpaid,
+      thisWeek: sum(partners.map((partner) => partner.thisWeek)),
+      fullOwed: sum(partners.map((partner) => partner.fullOwed)),
+    },
+    profit: {
+      total: toRupiah(sumBig(allWeeks.map((week) => week.total))),
+      ping: toRupiah(sumBig(allWeeks.map((week) => week.ping))),
+      nokosly: toRupiah(sumBig(allWeeks.map((week) => week.nokosly))),
+      capital: capitalProfit,
+      managerNet: capitalProfit - commissionTotal,
+      thisWeek: thisWeek ? toRupiah(thisWeek.total) : 0,
+    },
+    fxRate,
+    partners,
+    weeks,
+  }
+}

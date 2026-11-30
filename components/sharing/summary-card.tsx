@@ -93,6 +93,13 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         </p>
       )}
 
+      {sharing.orders.uncosted > 0 && (
+        <p role="status" className="border border-current px-2.5 py-2 text-xs font-bold text-pretty @md:text-sm">
+          <span aria-hidden="true">[!] </span>
+          {`${sharing.orders.uncosted} order ${source} belum punya biaya provider atau kurs, jadi belum memakai modal teman. Angka di bawah bisa naik setelah biayanya tercatat.`}
+        </p>
+      )}
+
       <dl className="flex flex-col gap-1.5">
         <Stat
           layout="row"
