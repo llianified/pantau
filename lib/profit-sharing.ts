@@ -104,13 +104,33 @@ function unwrapPing(body: unknown): PingAnswer {
 async function loadNokoslyWeeks(fromWeek: string): Promise<WeekRow[]> {
   if (!process.env.NOKOSLY_DATABASE_URL) throw new ProfitSharingSetupError('Isi NOKOSLY_DATABASE_URL di Vars')
   const from = new Date(`${fromWeek}T00:00:00+07:00`)
-  const { margins, adjustments } = (await loadNokoslyWeeklyProfit(nokoslyDb(), from).catch((error: Error) => {
+  const { margins, promotions } = (await loadNokoslyWeeklyProfit(nokoslyDb(), from).catch((error: Error & { code?: string }) => {
+    if (error.code === '42501') {
+      throw new ProfitSharingSetupError(
+        `Role NOKOSLY_DATABASE_URL belum boleh membaca tabel yang dibutuhkan (orders, ledger_entries): ${error.message}`,
+      )
+    }
     throw new Error(`Gagal baca DB Nokosly: ${error.message}`)
-  })) as { margins: WeekRow[]; adjustments: WeekRow[] }
-  return [...margins, ...adjustments.map((row) => ({ week: row.week, value: -row.value }))]
+  })) as { margins: WeekRow[]; promotions: WeekRow[] }
+  return [...margins, ...promotions.map((row) => ({ week: row.week, value: -row.value }))]
 }
 
-export async function getProfitSharing(now = new Date()): Promise<ProfitSharing> {
+/** Weekly numbers do not need second-level freshness; one shared result keeps polling tabs from re-aggregating Ping and Nokosly. */
+const CACHE_MS = 30_000
+let cached: { at: number; value: Promise<ProfitSharing> } | null = null
+
+export function getProfitSharing(now = new Date()): Promise<ProfitSharing> {
+  if (cached && now.getTime() - cached.at < CACHE_MS) return cached.value
+  const value = computeProfitSharing(now)
+  const entry = { at: now.getTime(), value }
+  cached = entry
+  value.catch(() => {
+    if (cached === entry) cached = null
+  })
+  return value
+}
+
+async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
   const ping = await fetchPing()
   const policy = ping.result
   if (!ping.enabled || !policy) {
@@ -179,7 +199,9 @@ export async function getProfitSharing(now = new Date()): Promise<ProfitSharing>
   const sharedTotal = sum(shared)
   const owed = partners.filter((partner) => !partner.manager)
   const paidTotal = sum(owed.map((partner) => partner.paid))
-  const owedTotal = sum(owed.map((partner) => partner.share))
+  // One partner's overpayment must not hide another's shortfall, so only fall back to the overpaid sum when nobody is owed.
+  const stillOwed = sum(owed.map((partner) => Math.max(partner.unpaid, 0)))
+  const unpaidTotal = stillOwed > 0 ? stillOwed : sum(owed.map((partner) => Math.min(partner.unpaid, 0)))
 
   return {
     generatedAt: now.toISOString(),
@@ -191,7 +213,7 @@ export async function getProfitSharing(now = new Date()): Promise<ProfitSharing>
       profit: cumulative,
       shared: sharedTotal,
       paid: paidTotal,
-      unpaid: owedTotal - paidTotal,
+      unpaid: unpaidTotal,
       thisWeek: sum(runningShared),
       ping: Math.round(pingTotal),
       nokosly: Math.round(nokoslyTotal),

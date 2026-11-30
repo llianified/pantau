@@ -10,7 +10,7 @@ import { SummaryCard } from '@/components/sharing/summary-card'
 import { WeeksCard } from '@/components/sharing/weeks-card'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
 
-const REFRESH_MS = 5_000
+const REFRESH_MS = 30_000
 
 const TABS = [
   { id: 'ringkas', label: 'ringkas' },
