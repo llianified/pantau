@@ -1,0 +1,56 @@
+# Repository Map
+
+pantau is a password-protected Next.js dashboard that watches ping! and nokosly in real time: margins, orders, top-ups, user balances, salary payoff and partner profit sharing. This file maps the code and defines the Git and PR policy and the validation policy.
+
+> **Git gate, mandatory for every agent:** before any Git operation, read [Git and PRs](#git-and-prs). Start with `git status`, the current branch and recent history. Never commit or push `main`. Commit messages are checked by the installed `.githooks` hooks; run `pnpm git:hooks` if they are missing. Do not bypass hooks with `--no-verify`.
+
+## Structure
+
+| Path | Contents |
+|---|---|
+| `app/` | App Router pages (`/`, `orders`, `topups`, `saldo`, `gaji`, `investasi`, `login`) and `layout.tsx` |
+| `app/api/` | Read-only JSON endpoints, one per page; `app/api/dev/` serves the same shapes from mock data |
+| `app/dev/` | Development-only preview of every page on mock data (see [UI review](#ui-review)) |
+| `components/<area>/` | Feature UI: `dashboard/` (hub, header, tabs), `orders/`, `topups/`, `balances/` (saldo), `payoff/` (gaji), `sharing/` (investasi), `motion/` (animated numbers), `ui/` (primitives) |
+| `lib/` | Data and business logic: `db.ts` (ping and nokosly Postgres clients), `queries.mjs` (read-only aggregates), `<area>.ts` loaders with `<area>-types.ts`, `mock-*.ts` fixtures, `config.ts` (env-driven thresholds) |
+| `lib/session.ts`, `lib/partner-access.ts`, `proxy.ts` | Password sessions, owner/partner roles and route protection |
+| `tests/` | Vitest suites (`vitest.config.mts`) |
+
+## Files not to read
+
+- Never open: `pnpm-lock.yaml`, `tsconfig.tsbuildinfo`, `next-env.d.ts`, `node_modules/`, `.next/`.
+- `.env*` files hold credentials: check variable names only, never print values.
+
+## Data and access rules
+
+- pantau only reads. Every query in `lib/queries.mjs` is an aggregate against the ping and nokosly databases; never add writes, and never send user rows, usernames or provider secrets to the browser.
+- Owner sees everything; a partner sees only the paths allowed in `lib/partner-access.ts`, and gaji stays owner-only. Any new page or API route must be added to that allowlist on purpose, not by accident.
+- Production runs on Vercel from `main`: merging a PR deploys it. Treat every merge as a release.
+
+## UI review
+
+Review UI through `/dev` (`/dev/orders`, `/dev/topups`, `/dev/saldo`, `/dev/gaji`, `/dev/investasi`) in development. It renders the real components on `lib/mock-*.ts` data and needs no password or database. `/dev` is disabled outside `NODE_ENV=development` (`lib/dev-preview.ts`). Use the real routes only when the change touches sessions, roles or live queries, and say so.
+
+## Git and PRs
+
+**Run this checklist before and after every Git task.** Do not rely on memory or assumptions about the current workspace.
+
+1. **Inspect first:** run `git status --short --branch`, `git branch --show-current` and `git log -5 --oneline --decorate`. Read existing changes before editing. Never overwrite, reset, clean, stash-pop over or amend work you did not create.
+2. **Branch:** never commit on or push directly to `main`. Create a task branch from `main` first: `feat/<short-name>`, `fix/<short-name>`, `refactor/<short-name>`, `docs/<short-name>` or `chore/<short-name>`; keep the `v0/*` prefix for v0-created branches. Do not rename an existing branch without need.
+3. **Commit:** Conventional Commits with a required scope: `type(scope): lowercase summary`, English, under 72 characters, no trailing period. Types: `feat`, `fix`, `refactor`, `style`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `revert`. Scopes follow the area: `hub`, `orders`, `topups`, `saldo`, `gaji`, `bagi-hasil`, `access`, `auth`, `deps`, `repo`. Examples: `feat(hub): add provider health strip`, `fix(bagi-hasil): count refunds once`. The commit hook enforces this; never bypass it.
+4. **Stage safely:** stage only task-related files. Before committing, inspect `git diff --cached --check` and `git diff --cached`. No generated files, credentials or unrelated user changes.
+5. **Push safely:** verify the branch and upstream before pushing. Never push `main` (the pre-push hook blocks it). Never force-push unless the owner asks; when rewriting a branch, use `--force-with-lease=refs/heads/<branch>:<expected-sha>`.
+6. **PR title and body:** the title follows the same format, under 72 characters, named after what the diff does; never a generic v0 title such as "Update application UI". The body is bullets of what changed, then `## Checks` listing only checks that actually ran, with skipped checks and reasons. Use drafts instead of WIP notes. A PR from `v0/*` carries the `v0` label; create no other labels. The `pr-title` workflow (`.github/workflows/pr-title.yml`) fails a PR whose title breaks the format; rename it before merging.
+7. **Merge:** only when the owner asks, with Squash and merge (merge commits and rebase merges are off), so each PR lands on `main` as one commit: the PR title plus ` (#<number>)`. Base PRs on `main`; retarget a stacked PR to `main` after its base merges. Never cite `main` hashes in PRs or commits (it gets squashed); cite PR numbers.
+8. **Verify remotely:** after a push or PR edit, fetch the remote branch or PR and confirm the head, title, body and labels. If that is not possible, say so; never imply success.
+
+The commit and pre-push hooks are installed by `pnpm install` (`prepare`); install them manually with `pnpm git:hooks`. They are guardrails, not a substitute for reviewing the diff.
+
+## Validation policy
+
+Run fast checks scoped to the change, not everything by default.
+
+- **Required for code changes:** `pnpm typecheck`; `git diff --check` plus a review of the final diff, staged changes included, for accidental or out-of-scope edits. Fix errors you introduce.
+- **When the change calls for it:** focused tests (`pnpm exec vitest run tests/<file>.test.ts`) for calculations, access rules or state; `pnpm test` for profit-sharing or payoff math; `pnpm build` for routing, rendering or build config changes.
+- **Pre-existing errors:** investigate ones you hit and fix them when safe and focused; no unrelated refactors.
+- **Report:** files changed, checks run with results, skipped checks with reasons, remaining issues. Never call a check passed or a fix verified unless it actually ran.
