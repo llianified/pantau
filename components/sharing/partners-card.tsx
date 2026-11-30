@@ -58,7 +58,7 @@ function PartnerItem({
 
 export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
   const since = formatDay(sharing.startDate, { day: 'numeric', month: 'short' })
-  const provider = sharing.pool?.providers.join(' + ') || 'provider'
+  const provider = sharing.sharedProviders.join(' + ') || 'provider'
 
   return (
     <Panel title="bagian tiap teman" id="sharing-partners" className="h-full" bodyClassName="overflow-y-auto">

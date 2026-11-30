@@ -11,7 +11,7 @@ export type SharingPartner = {
   thisWeek: number
 }
 
-/** `profit` is ping + nokosly for the week; `cumulative` counts completed weeks only. */
+/** `profit` is ping + nokosly for the week, counting only orders through the deposit accounts; `cumulative` runs through this week. */
 export type SharingWeek = { week: string; current: boolean; ping: number; nokosly: number; profit: number; cumulative: number }
 
 export type ProfitSharing = {
@@ -19,8 +19,10 @@ export type ProfitSharing = {
   enabled: boolean
   startDate: string
   notes: string[]
+  /** Provider accounts holding the deposits (SHARING_PROVIDERS), as labels; only their orders' profit is shared. */
+  sharedProviders: string[]
   completedWeeks: number
-  /** Combined Ping + Nokosly profit since the start date that the friends' shares are taken from. */
+  /** Ping + Nokosly profit through the deposit accounts since the start date that the friends' shares are taken from. */
   profit: {
     total: number
     ping: number
