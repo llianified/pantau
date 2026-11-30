@@ -1,6 +1,10 @@
 import { addDays } from '@/lib/format'
 import { COMBINED_NOTES } from '@/lib/profit-sharing-notes'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
+import { capitalRatio } from '@/lib/sharing-capital'
+
+const MANAGER_CAPITAL_USD = 45
+const POOL_NOW_USD = 29.75
 
 const WEEKLY_PROFIT = [
   { ping: 412_300, nokosly: 251_800 },
@@ -10,10 +14,7 @@ const WEEKLY_PROFIT = [
   { ping: 655_800, nokosly: 453_832 },
 ]
 const RUNNING_PROFIT = { ping: 284_600, nokosly: 23_339 }
-const SPLIT = [
-  { id: 'owner', name: 'Pengelola', manager: true, capitalUsd: 45, sharePercent: 90, paid: 0 },
-  { id: 'partner-1', name: 'Teman', manager: false, capitalUsd: 5, sharePercent: 10, paid: 150_000 },
-]
+const FRIENDS = [{ id: 'partner-1', name: 'Teman', capitalUsd: 5, sharePercent: 10, paid: 150_000 }]
 
 function mondayOf(now: Date) {
   const local = new Date(now.getTime() + 7 * 3_600_000)
@@ -34,20 +35,26 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
   cumulative += running
   weeks.push({ week: currentWeek, current: true, ...RUNNING_PROFIT, profit: running, cumulative })
 
-  const shared = Math.max(cumulative, 0)
-  const partners = SPLIT.map((partner) => {
-    const share = Math.floor((shared * partner.sharePercent) / 100)
+  const capital = {
+    startUsd: MANAGER_CAPITAL_USD + FRIENDS.reduce((total, friend) => total + friend.capitalUsd, 0),
+    nowUsd: POOL_NOW_USD,
+    checkedAt: new Date(now.getTime() - 12 * 60_000).toISOString(),
+    providers: ['VAK-SMS'],
+  }
+  const ratio = capitalRatio(capital)
+
+  const partners = FRIENDS.map((friend) => {
+    const share = Math.floor((Math.max(cumulative, 0) * friend.sharePercent) / 100)
     return {
-      ...partner,
+      ...friend,
+      capitalLeftUsd: friend.capitalUsd * ratio,
       share,
-      unpaid: partner.manager ? 0 : share - partner.paid,
-      thisWeek: Math.floor((running * partner.sharePercent) / 100),
+      unpaid: share - friend.paid,
+      thisWeek: Math.floor((Math.max(running, 0) * friend.sharePercent) / 100),
     }
   })
-  const paid = SPLIT.reduce((sum, partner) => sum + partner.paid, 0)
-  const sharedTotal = partners.reduce((sum, partner) => sum + partner.share, 0)
-  const owedTotal = partners.filter((partner) => !partner.manager).reduce((sum, partner) => sum + partner.share, 0)
-  const sumOf = (key: 'ping' | 'nokosly') => WEEKLY_PROFIT.reduce((sum, week) => sum + week[key], RUNNING_PROFIT[key])
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+  const sumOf = (key: 'ping' | 'nokosly') => WEEKLY_PROFIT.reduce((total, week) => total + week[key], RUNNING_PROFIT[key])
 
   return {
     generatedAt: now.toISOString(),
@@ -55,15 +62,15 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
     startDate: firstWeek,
     notes: COMBINED_NOTES,
     completedWeeks: WEEKLY_PROFIT.length,
+    profit: { total: cumulative, ping: sumOf('ping'), nokosly: sumOf('nokosly'), thisWeek: running },
     totals: {
-      profit: cumulative,
-      shared: sharedTotal,
-      paid,
-      unpaid: owedTotal - paid,
-      thisWeek: running,
-      ping: sumOf('ping'),
-      nokosly: sumOf('nokosly'),
+      sharePercent: sum(partners.map((partner) => partner.sharePercent)),
+      share: sum(partners.map((partner) => partner.share)),
+      paid: sum(partners.map((partner) => partner.paid)),
+      unpaid: sum(partners.map((partner) => partner.unpaid)),
+      thisWeek: sum(partners.map((partner) => partner.thisWeek)),
     },
+    capital,
     partners,
     weeks,
   }

@@ -3,7 +3,7 @@ import { config } from '@/lib/config'
 import { type DayRow, loadRawData, type NokoslyRaw, type PingRaw } from '@/lib/sources'
 import type { DailyPoint, ProviderBalance, Stats } from '@/lib/types'
 
-function providerKey(id: string) {
+export function providerKey(id: string) {
   return id.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/sms$/, '')
 }
 
