@@ -4,21 +4,14 @@ import { MotionConfig } from 'motion/react'
 import { useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
-import { DashboardTabs, TabPane } from '@/components/dashboard/dashboard-tabs'
+import { LiveFeed } from '@/components/sharing/live-feed'
+import { NotesCard } from '@/components/sharing/notes-card'
 import { PartnersCard } from '@/components/sharing/partners-card'
 import { SummaryCard } from '@/components/sharing/summary-card'
 import { WeeksCard } from '@/components/sharing/weeks-card'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
 
-const REFRESH_MS = 5_000
-
-const TABS = [
-  { id: 'ringkas', label: 'ringkas' },
-  { id: 'partner', label: 'partner' },
-  { id: 'minggu', label: 'minggu' },
-] as const
-
-type TabId = (typeof TABS)[number]['id']
+const REFRESH_MS = 3_000
 
 async function fetchSharing(url: string): Promise<ProfitSharing> {
   const res = await fetch(url, { cache: 'no-store' })
@@ -55,7 +48,6 @@ export function SharingView({
   partner?: boolean
   setupError?: boolean
 }) {
-  const [tab, setTab] = useState<TabId>('ringkas')
   // A setup problem only goes away after the config changes and the page is reloaded, so polling would just spam the logs.
   const [blocked, setBlocked] = useState(setupError)
   const { data, error, isValidating } = useSWR(endpoint, fetchSharing, {
@@ -103,23 +95,25 @@ export function SharingView({
 
         {data && !data.enabled ? (
           <p className="flex flex-1 items-center justify-center border border-dashed border-border p-6 text-center text-sm text-muted-foreground text-pretty">
-            # bagi hasil belum diaktifkan di admin Ping (Keuangan → Atur bagi hasil).
+            # Bagi hasil belum dinyalakan. Nyalakan dulu di admin Ping: Keuangan → Atur bagi hasil.
           </p>
         ) : data ? (
-          <>
-            <div className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3">
-              <TabPane id="ringkas" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-span-2">
-                <SummaryCard sharing={data} />
-              </TabPane>
-              <TabPane id="partner" order={1} active={tab} className="lg:col-span-8 lg:col-start-5 lg:row-start-1">
-                <PartnersCard sharing={data} />
-              </TabPane>
-              <TabPane id="minggu" order={2} active={tab} className="lg:col-span-8 lg:col-start-5 lg:row-start-2">
-                <WeeksCard sharing={data} />
-              </TabPane>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {/* Mobile reads top to bottom (untung, dibagi, baru masuk, catatan); desktop splits into two columns. */}
+            <div className="flex flex-col gap-3 lg:grid lg:grid-cols-12 lg:items-start">
+              <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-3">
+                <SummaryCard sharing={data} className="order-1" />
+                <LiveFeed sharing={data} refreshSeconds={REFRESH_MS / 1000} className="order-3" />
+              </div>
+              <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-3">
+                <PartnersCard sharing={data} className="order-2" />
+                <div className="order-4 flex flex-col gap-3">
+                  <NotesCard notes={data.notes} />
+                  <WeeksCard sharing={data} />
+                </div>
+              </div>
             </div>
-            <DashboardTabs tabs={TABS} active={tab} onChange={setTab} label="Bagian bagi hasil" />
-          </>
+          </div>
         ) : (
           !errorMessage && (
             <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">

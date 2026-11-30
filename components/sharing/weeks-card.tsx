@@ -1,4 +1,4 @@
-import { Panel, Tag } from '@/components/dashboard/panel'
+import { Row, Tag } from '@/components/dashboard/panel'
 import { formatDay, formatIDR } from '@/lib/format'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
 import { cn } from '@/lib/utils'
@@ -7,51 +7,43 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
   const weeks = [...sharing.weeks].reverse().slice(0, 12)
 
   return (
-    <Panel title="riwayat mingguan" id="sharing-weeks" className="h-full" bodyClassName="overflow-y-auto">
-      {weeks.length === 0 ? (
-        <p className="text-xs text-muted-foreground"># belum ada minggu sejak tanggal mulai.</p>
-      ) : (
-        <table className="w-full text-xs @md:text-sm">
-          <caption className="sr-only">Profit bersih gabungan Ping dan Nokosly per minggu dan kumulatifnya</caption>
-          <thead>
-            <tr className="border-b border-border text-left text-muted-foreground">
-              <th scope="col" className="py-1.5 font-normal">minggu</th>
-              <th scope="col" className="py-1.5 text-right font-normal">profit</th>
-              <th scope="col" className="py-1.5 text-right font-normal">kumulatif</th>
-            </tr>
-          </thead>
-          <tbody>
+    <details className="group border border-border">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-bold sm:px-4 [&::-webkit-details-marker]:hidden">
+        <span>
+          <span aria-hidden="true" className="text-muted-foreground">
+            {'> '}
+          </span>
+          untung per minggu
+        </span>
+        <span aria-hidden="true" className="font-normal text-muted-foreground group-open:hidden">
+          [lihat]
+        </span>
+        <span aria-hidden="true" className="hidden font-normal text-muted-foreground group-open:inline">
+          [tutup]
+        </span>
+      </summary>
+
+      <div className="border-t border-dashed border-border p-3 sm:p-4">
+        {weeks.length === 0 ? (
+          <p className="text-xs text-muted-foreground"># Belum ada minggu sejak tanggal mulai.</p>
+        ) : (
+          <ul className="flex flex-col">
             {weeks.map((week) => (
-              <tr key={week.week} className="border-b border-dashed border-border last:border-0">
-                <th scope="row" className="py-1.5 text-left font-normal">
-                  <span className="flex flex-wrap items-center gap-2">
-                    {formatDay(week.week)}
-                    {week.current && <Tag tone="info">berjalan</Tag>}
-                  </span>
-                </th>
-                <td className="py-1.5 text-right tabular-nums">
-                  <span className={cn('block font-bold', week.profit < 0 && 'text-danger')}>{formatIDR(week.profit)}</span>
-                  <span className="flex flex-col whitespace-nowrap text-[10px] text-muted-foreground @md:flex-row @md:justify-end @md:gap-2 @md:text-[11px]">
-                    <span>
-                      <span className="sr-only">Ping </span>
-                      <span aria-hidden="true">ping </span>
-                      {formatIDR(week.ping)}
+              <li key={week.week}>
+                <Row
+                  label={
+                    <span className="flex items-center gap-2">
+                      Minggu {formatDay(week.week, { day: 'numeric', month: 'short' })}
+                      {week.current && <Tag tone="info">sekarang</Tag>}
                     </span>
-                    <span>
-                      <span className="sr-only">Nokosly </span>
-                      <span aria-hidden="true">noko </span>
-                      {formatIDR(week.nokosly)}
-                    </span>
-                  </span>
-                </td>
-                <td className="py-1.5 pl-3 text-right align-top tabular-nums text-muted-foreground">
-                  {formatIDR(week.cumulative)}
-                </td>
-              </tr>
+                  }
+                  value={<span className={cn(week.profit < 0 && 'text-danger')}>{formatIDR(week.profit)}</span>}
+                />
+              </li>
             ))}
-          </tbody>
-        </table>
-      )}
-    </Panel>
+          </ul>
+        )}
+      </div>
+    </details>
   )
 }
