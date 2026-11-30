@@ -65,7 +65,6 @@ export function PayoffView({
           preview={preview}
           page="gaji"
           title="Gaji & Lunas"
-          command="./gaji --pelunasan"
         />
 
         {errorMessage && (

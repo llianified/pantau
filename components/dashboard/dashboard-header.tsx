@@ -66,7 +66,6 @@ export function DashboardHeader({
   preview = false,
   page = 'dashboard',
   title = 'Pantau Hub',
-  command = './pantau --ping --nokosly',
   activeTab,
   onSelectTab,
   nav = true,
@@ -79,7 +78,6 @@ export function DashboardHeader({
   preview?: boolean
   page?: HubPage
   title?: string
-  command?: string
   activeTab?: HubTabId
   onSelectTab?: (tab: HubTabId) => void
 }) {
@@ -87,52 +85,16 @@ export function DashboardHeader({
   const path = PAGES.find((p) => p.id === page)?.path ?? '~/'
 
   return (
-    <header className="flex shrink-0 flex-col gap-3">
+    <header className="flex shrink-0 flex-col">
+      <h1 className="sr-only">{title}</h1>
       <TerminalBar
         path={preview ? path.replace('~/', '~/dev/') : path}
         action={
-          <div className="flex shrink-0 items-center gap-1">
-            {nav && (
-              <>
-                <HubMenu
-                  page={page}
-                  preview={preview}
-                  activeTab={activeTab}
-                  onSelectTab={onSelectTab}
-                  className="sm:hidden"
-                />
-                <HubNav page={page} preview={preview} />
-              </>
-            )}
-            <div className={cn('items-center gap-1', nav ? 'hidden sm:flex' : 'flex')}>
-              <span aria-hidden="true" className="text-border">
-                |
-              </span>
-              <SessionAction preview={preview} />
-            </div>
-          </div>
-        }
-      >
-        <RefreshMeter cycleKey={generatedAt} seconds={refreshSeconds} status={status} />
-      </TerminalBar>
-
-      <div className="flex items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="truncate text-[11px] text-muted-foreground">
-            <span aria-hidden="true">$ </span>
-            {command} {preview ? '--mock' : '--live'}
-          </p>
-          <h1 className="truncate text-xl font-bold tracking-tight sm:text-2xl">
-            {title}
-            <span aria-hidden="true" className="terminal-cursor ml-2" />
-          </h1>
-        </div>
-        <div className="flex shrink-0 items-start gap-1.5">
-          <p
-            aria-live="polite"
-            className="flex flex-col items-end gap-1.5 text-[11px] text-muted-foreground tabular-nums"
-          >
-            <span className="flex gap-1.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <p
+              aria-live="polite"
+              className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums"
+            >
               {preview && (
                 <Tag>
                   dev<span className="sr-only"> preview, data contoh</span>
@@ -149,21 +111,44 @@ export function DashboardHeader({
                   {status}
                 </motion.span>
               </Tag>
-            </span>
-            <span>
-              <motion.span
-                key={generatedAt ?? 'connecting'}
-                initial={{ opacity: 0.35 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.6 }}
-              >
-                {generatedAt ? `${formatTime(generatedAt)} WIB` : 'menghubungkan…'}
-              </motion.span>
-              <span className="hidden sm:inline"> · auto {refreshSeconds} dtk</span>
-            </span>
-          </p>
-        </div>
-      </div>
+              <span className={cn('inline-flex', nav && 'sm:hidden xl:inline-flex')}>
+                <Tag>
+                  <motion.span
+                    key={generatedAt ?? 'connecting'}
+                    initial={{ opacity: 0.35 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.6 }}
+                  >
+                    {generatedAt ? `${formatTime(generatedAt)} WIB` : 'menghubungkan…'}
+                  </motion.span>
+                </Tag>
+              </span>
+            </p>
+            <div className="flex shrink-0 items-center gap-1">
+              {nav && (
+                <>
+                  <HubMenu
+                    page={page}
+                    preview={preview}
+                    activeTab={activeTab}
+                    onSelectTab={onSelectTab}
+                    className="sm:hidden"
+                  />
+                  <HubNav page={page} preview={preview} />
+                </>
+              )}
+              <div className={cn('items-center gap-1', nav ? 'hidden sm:flex' : 'flex')}>
+                <span aria-hidden="true" className="text-border">
+                  |
+                </span>
+                <SessionAction preview={preview} />
+              </div>
+            </div>
+          </div>
+        }
+      >
+        <RefreshMeter cycleKey={generatedAt} seconds={refreshSeconds} status={status} />
+      </TerminalBar>
     </header>
   )
 }

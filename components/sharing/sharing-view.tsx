@@ -85,7 +85,6 @@ export function SharingView({
           preview={preview}
           page="investasi"
           title="Investasi"
-          command="./investasi"
         />
 
         {errorMessage && (

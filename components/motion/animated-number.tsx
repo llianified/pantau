@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 const percent = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 })
 const count = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 })
 
-const FORMATS = {
+export const FORMATS = {
   idr: (v: number) => formatIDR(v),
   'idr-signed': (v: number) => formatIDR(v, { sign: true }),
   usd: (v: number) => formatUSD(v),
@@ -19,7 +19,7 @@ const FORMATS = {
 export type NumberFormat = keyof typeof FORMATS
 
 // Smallest change worth announcing. Smaller moves still roll quietly and accumulate until they cross it.
-const MIN_CHANGE: Record<NumberFormat, number> = {
+export const MIN_CHANGE: Record<NumberFormat, number> = {
   idr: 500,
   'idr-signed': 500,
   usd: 0.05,
@@ -28,6 +28,20 @@ const MIN_CHANGE: Record<NumberFormat, number> = {
 }
 
 const EPSILON = 1e-9
+
+export type SignificantChange = { id: number; diff: number }
+
+export function useSignificantChange(value: number, threshold: number) {
+  const [baseline, setBaseline] = useState(value)
+  const [change, setChange] = useState<SignificantChange | null>(null)
+
+  if (Math.abs(value - baseline) >= threshold - EPSILON) {
+    setBaseline(value)
+    setChange({ id: (change?.id ?? 0) + 1, diff: value - baseline })
+  }
+
+  return change
+}
 
 const deltaPositionClass = {
   right: 'left-full ml-2',
@@ -54,15 +68,7 @@ export function AnimatedNumber({
   const reduceMotion = useReducedMotion()
   const motionValue = useMotionValue(value)
   const text = useTransform(motionValue, FORMATS[format])
-  const threshold = minChange ?? MIN_CHANGE[format]
-
-  const [baseline, setBaseline] = useState(value)
-  const [change, setChange] = useState<{ id: number; diff: number } | null>(null)
-
-  if (Math.abs(value - baseline) >= threshold - EPSILON) {
-    setBaseline(value)
-    setChange({ id: (change?.id ?? 0) + 1, diff: value - baseline })
-  }
+  const change = useSignificantChange(value, minChange ?? MIN_CHANGE[format])
 
   useEffect(() => {
     if (reduceMotion) {
