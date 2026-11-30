@@ -87,7 +87,7 @@ export function SharingView({
           preview={preview}
           page="bagi"
           title="Bagi Hasil"
-          command="./bagi-hasil --ping --nokosly"
+          command="./bagi-hasil"
           nav={!partner}
         />
 
