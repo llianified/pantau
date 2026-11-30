@@ -45,14 +45,12 @@ export function SharingView({
   initialError,
   endpoint = '/api/bagi-hasil',
   preview = false,
-  partner = false,
   setupError = false,
 }: {
   initial: ProfitSharing | null
   initialError: string | null
   endpoint?: string
   preview?: boolean
-  partner?: boolean
   setupError?: boolean
 }) {
   const [tab, setTab] = useState<TabId>('ringkas')
@@ -88,7 +86,6 @@ export function SharingView({
           page="bagi"
           title="Bagi Hasil"
           command="./bagi-hasil"
-          nav={!partner}
         />
 
         {errorMessage && (

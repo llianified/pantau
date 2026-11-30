@@ -2,14 +2,14 @@ import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
 import { parseFeedQuery } from '@/lib/order-types'
 import { getOrderFeed } from '@/lib/orders'
-import { SESSION_COOKIE, verifySessionToken } from '@/lib/session'
+import { SESSION_COOKIE, verifyViewerToken } from '@/lib/session'
 import { missingDatabaseEnv } from '@/lib/sources'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest) {
   const token = (await cookies()).get(SESSION_COOKIE)?.value
-  if (!(await verifySessionToken(token))) {
+  if (!(await verifyViewerToken(token))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

@@ -1,6 +1,9 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { JetBrains_Mono } from 'next/font/google'
+import { cookies } from 'next/headers'
+import { ViewerProvider } from '@/components/viewer-context'
+import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 import './globals.css'
 
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono' })
@@ -34,15 +37,16 @@ export const viewport: Viewport = {
   themeColor: '#000000',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const role = await readSessionRole((await cookies()).get(SESSION_COOKIE)?.value)
   return (
     <html lang="id" className={jetbrainsMono.variable}>
       <body className="scanlines font-mono lowercase antialiased">
-        {children}
+        <ViewerProvider role={role}>{children}</ViewerProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
