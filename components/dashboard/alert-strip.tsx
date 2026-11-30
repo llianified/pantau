@@ -26,7 +26,7 @@ function IssueItem({ label, count, href }: { label: string; count: number | null
   )
 }
 
-/** One line of what needs a look on the admin panels; quiet when nothing does. Owner only. */
+/** One line of what needs a look on the admin panels; quiet when nothing does. Partners get it without topups and amounts. */
 export function AlertStrip({
   alerts,
   providers,
@@ -38,7 +38,9 @@ export function AlertStrip({
 }) {
   const lowRunway = providers.filter((p) => p.lowRunway)
   const lowSuccess = providers.filter((p) => p.lowSuccess)
-  const clear = alerts.orderIssues === 0 && alerts.topupIssues === 0 && lowRunway.length === 0 && lowSuccess.length === 0
+  const showTopups = alerts.topupIssues !== undefined
+  const clear =
+    alerts.orderIssues === 0 && (alerts.topupIssues ?? 0) === 0 && lowRunway.length === 0 && lowSuccess.length === 0
 
   return (
     <section aria-label="Perlu dicek" className="flex shrink-0 flex-wrap items-center gap-1.5 text-xs">
@@ -46,14 +48,16 @@ export function AlertStrip({
         {'$ cek'}
       </span>
       {clear ? (
-        <span className="text-muted-foreground">-- aman: order, topup, saldo dan sukses provider normal</span>
+        <span className="text-muted-foreground">
+          -- aman: order{showTopups && ', topup'}, saldo dan sukses provider normal
+        </span>
       ) : (
         <>
           <IssueItem label="order" count={alerts.orderIssues} href={pageHref('order', preview)} />
-          <IssueItem label="topup" count={alerts.topupIssues} href={pageHref('topup', preview)} />
+          {showTopups && <IssueItem label="topup" count={alerts.topupIssues ?? null} href={pageHref('topup', preview)} />}
           {lowRunway.map((p) => (
             <span key={`runway-${p.id}`} className={warnClass}>
-              {p.name} habis {formatRunway(p.runwayDays ?? 0)}
+              {p.runwayDays == null ? `saldo ${p.name} menipis` : `${p.name} habis ${formatRunway(p.runwayDays)}`}
             </span>
           ))}
           {lowSuccess.map((p) => (

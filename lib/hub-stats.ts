@@ -4,9 +4,12 @@ import { getStats, statsForViewer } from '@/lib/stats'
 import { countTopupIssues } from '@/lib/topups'
 import type { Stats } from '@/lib/types'
 
-/** The hub's stats as `role` may see them; the owner also gets the order and topup issue counts for the alert strip. */
+/** The hub's stats as `role` may see them, with the issue counts for its alert strip; topups only for the owner. */
 export async function getHubStats(role: Role | null): Promise<Stats> {
-  if (role !== 'owner') return statsForViewer(await getStats(), role)
-  const [stats, orderIssues, topupIssues] = await Promise.all([getStats(), countOrderIssues(), countTopupIssues()])
-  return { ...stats, alerts: { orderIssues, topupIssues } }
+  const [stats, orderIssues, topupIssues] = await Promise.all([
+    getStats(),
+    countOrderIssues(),
+    role === 'owner' ? countTopupIssues() : null,
+  ])
+  return statsForViewer({ ...stats, alerts: { orderIssues, topupIssues } }, role)
 }
