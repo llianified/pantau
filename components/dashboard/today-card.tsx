@@ -7,7 +7,7 @@ import type { Stats } from '@/lib/types'
 const MIN_PROGRESS_FOR_PACE = 0.08
 const MIN_PROGRESS_FOR_PROJECTION = 0.25
 
-export function TodayCard({ stats }: { stats: Stats }) {
+export function TodayCard({ stats, partner = false }: { stats: Stats; partner?: boolean }) {
   const { today, yesterday, avgNetPerDay } = stats.total
   const progress = stats.dayProgress
   const yesterdayPace = yesterday.net * progress
@@ -66,7 +66,7 @@ export function TodayCard({ stats }: { stats: Stats }) {
           }
         />
         <Stat layout="row" label="Kemarin penuh" value={<AnimatedNumber value={yesterday.net} />} />
-        <Stat layout="row" label="Rata-rata 7 hari" value={<AnimatedNumber value={avgNetPerDay} />} />
+        {!partner && <Stat layout="row" label="Rata-rata 7 hari" value={<AnimatedNumber value={avgNetPerDay} />} />}
         <Stat
           layout="row"
           label="Perkiraan s/d 24:00"

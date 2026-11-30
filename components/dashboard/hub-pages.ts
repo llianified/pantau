@@ -19,7 +19,7 @@ export const HUB_TABS = [
 
 export type HubTabId = (typeof HUB_TABS)[number]['id']
 
-/** A friend sees every hub tab; the proyek and saldo tabs hide the rows that stay with the owner. */
+/** A friend sees every hub tab, but only per-day margin: the 7-day totals and stored user balances stay with the owner. */
 const PARTNER_TAB_IDS: readonly HubTabId[] = ['hari-ini', 'proyek', 'grafik', 'saldo']
 
 export function hubTabsFor(partner: boolean) {
