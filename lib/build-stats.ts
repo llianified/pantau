@@ -1,10 +1,42 @@
 import { config } from '@/lib/config'
 import { addDays } from '@/lib/format'
 import type { OrderSource } from '@/lib/order-types'
-import type { DailyPoint, Period, ProjectStats, ProviderBalance, Stats } from '@/lib/types'
+import type { DailyPoint, Period, ProjectStats, ProviderBalance, ProviderHealth, Stats } from '@/lib/types'
 
 export const CHART_DAYS = 14
 export const WEEK_DAYS = 7
+
+/** One provider's usage from one source, keyed like `ProviderBalance.id`. */
+export type ProviderUsage = { id: string; name: string; spentUsd: number; done: number; failed: number }
+
+/** Joins each provider's spend and today's outcomes (Ping + Nokosly) with its balance; busiest providers first. */
+export function buildProviderHealth(providers: ProviderBalance[], usage: ProviderUsage[]): ProviderHealth[] {
+  const totals = new Map<string, ProviderUsage>()
+  for (const p of providers) totals.set(p.id, { id: p.id, name: p.name, spentUsd: 0, done: 0, failed: 0 })
+  for (const u of usage) {
+    const total = totals.get(u.id) ?? { id: u.id, name: u.name, spentUsd: 0, done: 0, failed: 0 }
+    totals.set(u.id, { ...total, spentUsd: total.spentUsd + u.spentUsd, done: total.done + u.done, failed: total.failed + u.failed })
+  }
+
+  return [...totals.values()]
+    .map((total) => {
+      const balance = providers.find((p) => p.id === total.id)
+      const burnUsdPerDay = total.spentUsd / WEEK_DAYS
+      const runwayDays = balance && burnUsdPerDay > 0 ? Math.max(0, balance.usd) / burnUsdPerDay : null
+      const ended = total.done + total.failed
+      return {
+        id: total.id,
+        name: total.name,
+        burnUsdPerDay,
+        runwayDays,
+        done: total.done,
+        failed: total.failed,
+        lowRunway: runwayDays !== null && runwayDays < config.lowRunwayDays,
+        lowSuccess: ended >= config.minEndedOrders && total.done / ended < config.minSuccessRate,
+      }
+    })
+    .sort((a, b) => b.burnUsdPerDay - a.burnUsdPerDay || b.done + b.failed - (a.done + a.failed))
+}
 
 export function jakartaClock(now = new Date()) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: config.timeZone }).format(now)
@@ -33,12 +65,14 @@ export function buildStats({
   daily,
   wallets,
   providers,
+  usage,
   fxRate,
 }: {
   now: Date
   daily: DailyPoint[]
   wallets: Record<OrderSource, { total: number; users: number }>
   providers: ProviderBalance[]
+  usage: ProviderUsage[]
   fxRate: number
 }): Stats {
   const { today, dayProgress } = jakartaClock(now)
@@ -75,6 +109,8 @@ export function buildStats({
     },
     providers,
     providersIdr: providers.reduce((sum, p) => sum + p.idr, 0),
+    providerHealth: buildProviderHealth(providers, usage),
+    alerts: null,
     daily,
   }
 }

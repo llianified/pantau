@@ -15,6 +15,11 @@ export const config = {
   /** Provider accounts holding the profit-sharing deposits; other providers carry only the manager's money. */
   sharingProviders: (process.env.SHARING_PROVIDERS || 'vak-sms').split(',').map((id) => id.trim()).filter(Boolean),
   staleProviderHours: 72,
+  /** A provider balance that lasts fewer days than this at the last 7 days' pace is flagged on the hub. */
+  lowRunwayDays: numberFromEnv(process.env.LOW_RUNWAY_DAYS, 2),
+  /** Today's success rate below this is flagged, once at least `minEndedOrders` of today's orders have ended. */
+  minSuccessRate: numberFromEnv(process.env.MIN_SUCCESS_PERCENT, 70) / 100,
+  minEndedOrders: numberFromEnv(process.env.MIN_ENDED_ORDERS, 10),
   fallbackFxRate: 18_400,
   timeZone: 'Asia/Jakarta',
 }

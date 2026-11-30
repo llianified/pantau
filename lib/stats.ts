@@ -1,6 +1,7 @@
-import { buildStats, chartDays, jakartaClock } from '@/lib/build-stats'
+import { buildStats, chartDays, jakartaClock, type ProviderUsage } from '@/lib/build-stats'
 import { config } from '@/lib/config'
-import { type DayRow, loadRawData, type NokoslyRaw, type PingRaw } from '@/lib/sources'
+import { startOfTodayInJakarta } from '@/lib/order-types'
+import { type DayRow, loadRawData, type NokoslyRaw, type PingRaw, type ProviderUsageRow } from '@/lib/sources'
 import type { Role } from '@/lib/session'
 import type { DailyPoint, Period, ProjectStats, ProviderBalance, Stats } from '@/lib/types'
 
@@ -23,6 +24,8 @@ export function statsForViewer(stats: Stats, role: Role | null): Stats {
     projects: { ping: projectForPartner(stats.projects.ping), nokosly: projectForPartner(stats.projects.nokosly) },
     total: { ...stats.total, week: EMPTY_PERIOD, avgNetPerDay: 0 },
     liabilities: { ping: { total: 0, users: 0 }, nokosly: { total: 0, users: 0 }, total: 0 },
+    providerHealth: [],
+    alerts: null,
   }
 }
 
@@ -63,13 +66,25 @@ function mergeProviders(ping: PingRaw['providers'], nokosly: NokoslyRaw['provide
   return [...latest.values()].sort((a, b) => b.usd - a.usd)
 }
 
+function toUsage(rows: ProviderUsageRow[], names: Map<string, string>): ProviderUsage[] {
+  return rows
+    .map((row) => ({
+      id: providerKey(row.provider),
+      name: names.get(row.provider) ?? providerLabel(row.provider),
+      spentUsd: row.spent_usd,
+      done: row.done,
+      failed: row.failed,
+    }))
+    .filter((usage) => !config.excludedProviders.includes(usage.id))
+}
+
 function indexByDay(rows: DayRow[]) {
   return new Map(rows.map((r) => [r.day, r]))
 }
 
 export async function getStats(): Promise<Stats> {
   const now = new Date()
-  const { ping, nokosly } = await loadRawData()
+  const { ping, nokosly } = await loadRawData(startOfTodayInJakarta(now))
   const fxRate = nokosly.fxRate ?? config.fallbackFxRate
 
   const pingMargin = indexByDay(ping.dailyMargin)
@@ -92,6 +107,10 @@ export async function getStats(): Promise<Stats> {
     daily,
     wallets: { ping: ping.wallets, nokosly: nokosly.wallets },
     providers: mergeProviders(ping.providers, nokosly.providers, fxRate),
+    usage: [
+      ...toUsage(ping.usage, new Map()),
+      ...toUsage(nokosly.usage, new Map(nokosly.providers.map((p) => [p.id, p.name]))),
+    ],
     fxRate,
   })
 }

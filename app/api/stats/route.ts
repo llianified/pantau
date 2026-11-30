@@ -1,8 +1,8 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
+import { getHubStats } from '@/lib/hub-stats'
 import { missingDatabaseEnv } from '@/lib/sources'
 import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
-import { getStats, statsForViewer } from '@/lib/stats'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +18,7 @@ export async function GET() {
   }
 
   try {
-    const stats = statsForViewer(await getStats(), role)
+    const stats = await getHubStats(role)
     return NextResponse.json(stats, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('[stats] failed:', error)

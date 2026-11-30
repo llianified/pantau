@@ -196,6 +196,17 @@ const SOURCES = {
   nokosly: { db: nokoslyDb, topups: loadNokoslyTopups, summary: loadNokoslySummary, label: 'Nokosly' },
 } as const
 
+/** Topups the "masalah" filter would show, Ping and Nokosly together; null when either database could not be read. */
+export async function countTopupIssues(start = startOfTodayInJakarta()): Promise<number | null> {
+  try {
+    const totals = await Promise.all(Object.values(SOURCES).map(({ db, summary }) => summary(db(), start)))
+    return totals.reduce((sum, total) => sum + total.issues, 0)
+  } catch (error) {
+    console.error('[topups] issue count failed:', error)
+    return null
+  }
+}
+
 export async function getTopupFeed(query: TopupQuery): Promise<TopupFeed> {
   const start = startOfTodayInJakarta()
   const sources = Object.keys(SOURCES) as OrderSource[]

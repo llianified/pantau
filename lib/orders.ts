@@ -187,6 +187,17 @@ const SOURCES = {
   nokosly: { db: nokoslyDb, orders: loadNokoslyOrders, summary: loadNokoslySummary, label: 'Nokosly' },
 } as const
 
+/** Orders the "masalah" filter would show, Ping and Nokosly together; null when either database could not be read. */
+export async function countOrderIssues(start = startOfTodayInJakarta()): Promise<number | null> {
+  try {
+    const totals = await Promise.all(Object.values(SOURCES).map(({ db, summary }) => summary(db(), start)))
+    return totals.reduce((sum, total) => sum + total.issues, 0)
+  } catch (error) {
+    console.error('[orders] issue count failed:', error)
+    return null
+  }
+}
+
 export async function getOrderFeed(query: FeedQuery): Promise<OrderFeed> {
   const start = startOfTodayInJakarta()
   const sources = Object.keys(SOURCES) as OrderSource[]
