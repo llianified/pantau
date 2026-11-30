@@ -27,8 +27,17 @@ async function fetchSharing(url: string): Promise<ProfitSharing> {
     throw new Error('Sesi habis')
   }
   const body = await res.json()
-  if (!res.ok) throw new Error(body.error ?? 'Gagal memuat data')
+  if (!res.ok) throw new SharingFetchError(body.error ?? 'Gagal memuat data', Boolean(body.setup))
   return body as ProfitSharing
+}
+
+class SharingFetchError extends Error {
+  constructor(
+    message: string,
+    readonly setup: boolean,
+  ) {
+    super(message)
+  }
 }
 
 export function SharingView({
@@ -37,19 +46,32 @@ export function SharingView({
   endpoint = '/api/bagi-hasil',
   preview = false,
   partner = false,
+  setupError = false,
 }: {
   initial: ProfitSharing | null
   initialError: string | null
   endpoint?: string
   preview?: boolean
   partner?: boolean
+  setupError?: boolean
 }) {
   const [tab, setTab] = useState<TabId>('ringkas')
+  // A setup problem only goes away after the config changes and the page is reloaded, so polling would just spam the logs.
+  const [blocked, setBlocked] = useState(setupError)
   const { data, error, isValidating } = useSWR(endpoint, fetchSharing, {
-    refreshInterval: REFRESH_MS,
+    refreshInterval: blocked ? 0 : REFRESH_MS,
+    isPaused: () => blocked,
     fallbackData: initial ?? undefined,
-    revalidateOnMount: !initial,
+    revalidateOnMount: !initial && !blocked,
     keepPreviousData: true,
+    onError: (err) => {
+      if (err instanceof SharingFetchError && err.setup) setBlocked(true)
+    },
+    onErrorRetry: (err, _key, _config, revalidate, { retryCount }) => {
+      if (err instanceof SharingFetchError && err.setup) return
+      if (retryCount >= 5) return
+      setTimeout(() => revalidate({ retryCount }), Math.min(30_000, 2_000 * 2 ** retryCount))
+    },
   })
 
   const errorMessage = error?.message ?? (!data ? initialError : null)
@@ -60,7 +82,7 @@ export function SharingView({
         <DashboardHeader
           generatedAt={data?.generatedAt}
           refreshing={isValidating}
-          hasError={Boolean(error)}
+          hasError={Boolean(error) || Boolean(errorMessage)}
           refreshSeconds={REFRESH_MS / 1000}
           preview={preview}
           page="bagi"

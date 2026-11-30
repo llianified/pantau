@@ -31,10 +31,15 @@ type PingAnswer = {
   } | null
 }
 
+/** Setup problems (missing vars, wrong or absent token) that retrying cannot fix until someone changes the config. */
+export class ProfitSharingSetupError extends Error {
+  readonly setup = true
+}
+
 export async function getProfitSharing(): Promise<ProfitSharing> {
   const base = process.env.PING_ADMIN_URL
   const token = process.env.PING_PROFIT_SHARING_TOKEN
-  if (!base || !token) throw new Error(`Isi ${missingProfitSharingEnv().join(' + ')} di Vars`)
+  if (!base || !token) throw new ProfitSharingSetupError(`Isi ${missingProfitSharingEnv().join(' + ')} di Vars`)
 
   const response = await fetch(new URL('/api/partner/profit-sharing', base), {
     headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
@@ -43,8 +48,14 @@ export async function getProfitSharing(): Promise<ProfitSharing> {
   }).catch((error: Error) => {
     throw new Error(`Gagal menghubungi Ping: ${error.message}`)
   })
-  if (response.status === 401) throw new Error('Token bagi hasil ditolak Ping. Samakan PING_PROFIT_SHARING_TOKEN.')
-  if (response.status === 404) throw new Error('Ping belum membuka data bagi hasil (PROFIT_SHARING_SHARE_TOKEN kosong).')
+  if (response.status === 401) {
+    throw new ProfitSharingSetupError('Token bagi hasil ditolak Ping. Samakan PING_PROFIT_SHARING_TOKEN dengan PROFIT_SHARING_SHARE_TOKEN di Ping.')
+  }
+  if (response.status === 404) {
+    throw new ProfitSharingSetupError(
+      'Ping belum membuka data bagi hasil: isi PROFIT_SHARING_SHARE_TOKEN di project Ping lalu redeploy Ping.',
+    )
+  }
   if (!response.ok) throw new Error(`Ping menjawab ${response.status}`)
 
   const body = (await response.json()) as PingAnswer
