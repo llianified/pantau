@@ -14,7 +14,7 @@ function transferState(unpaid: number) {
 }
 
 export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
-  const { totals, profit, pool } = sharing
+  const { totals, profit, pool, capital } = sharing
   const since = formatDay(sharing.startDate, { day: 'numeric', month: 'short' })
   const source = sharing.sharedProviders.join(' + ')
   const loss = profit.total < 0
@@ -63,11 +63,18 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         </p>
       )}
 
+      {capital?.exhausted && (
+        <p role="status" className="border border-current px-2.5 py-2 text-xs font-bold text-pretty @md:text-sm">
+          <span aria-hidden="true">[i] </span>
+          {`Modal bagi hasil ${formatUSD(capital.depositUsd)} sudah habis terpakai. Bagian teman tidak bertambah lagi; profit setelahnya milik pengelola sampai teman deposit lagi.`}
+        </p>
+      )}
+
       <dl className="flex flex-col gap-1.5">
         <Stat
           layout="row"
-          label={`Profit ${source} sejak ${since}`}
-          value={<AnimatedNumber value={profit.total} delta="left" deltaTone={false} />}
+          label={capital ? `Profit dari modal ${formatUSD(capital.depositUsd)}` : `Profit ${source} sejak ${since}`}
+          value={<AnimatedNumber value={profit.shared} delta="left" deltaTone={false} />}
         />
         <Stat layout="row" label="× Porsi teman" value={`${pct.format(totals.sharePercent)}%`} />
         <Stat layout="row" label="= Bagian teman" value={<AnimatedNumber value={totals.share} delta="left" deltaTone={false} />} />
@@ -91,6 +98,13 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             : `Asal profit ${source}, realtime. Order lewat provider lain tidak dibagi.`}
         </p>
         <dl className="flex flex-col gap-1.5">
+          {capital && (
+            <Stat
+              layout="row"
+              label={`Total profit ${source} sejak ${since}`}
+              value={<AnimatedNumber value={profit.total} delta="left" deltaTone={false} />}
+            />
+          )}
           <Stat layout="row" label="Dari Ping" value={<AnimatedNumber value={profit.ping} delta="left" deltaTone={false} />} />
           <Stat
             layout="row"
@@ -104,6 +118,21 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           />
         </dl>
       </div>
+
+      {capital && (
+        <div className="flex flex-col gap-2 border-t border-dashed border-background/30 pt-3">
+          <PoolMeter
+            label="Sisa modal bagi hasil"
+            nowUsd={capital.depositUsd - capital.usedUsd}
+            startUsd={capital.depositUsd}
+            ratio={(capital.depositUsd - capital.usedUsd) / capital.depositUsd}
+          />
+          <p className="text-[11px] opacity-70 text-pretty @md:text-xs">
+            {'# '}
+            {`Biaya order ${source} sejak ${since} memakai modal gabungan ini (${formatUSD(capital.usedUsd)} terpakai). Hanya profit dari order yang dibayar modal ini yang dibagi; top up ulang dari hasil penjualan milik pengelola.`}
+          </p>
+        </div>
+      )}
 
       {pool && ratio !== null && (
         <div className="flex flex-col gap-2 border-t border-dashed border-background/30 pt-3">

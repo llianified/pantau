@@ -25,10 +25,17 @@ export type ProfitSharing = {
   /** Ping + Nokosly profit through the deposit accounts since the start date that the friends' shares are taken from. */
   profit: {
     total: number
+    /** Part of `total` earned while the deposits were still being spent; the friends' shares are taken from this. */
+    shared: number
     ping: number
     nokosly: number
     thisWeek: number
   }
+  /**
+   * Combined deposits (manager + friends) spent down by the deposit accounts' order costs since the start.
+   * Once exhausted, later profit stays with the manager until a new deposit. Null when Ping has no deposit amounts.
+   */
+  capital: { depositUsd: number; usedUsd: number; exhausted: boolean } | null
   /** Sums over friends only. */
   totals: {
     sharePercent: number
