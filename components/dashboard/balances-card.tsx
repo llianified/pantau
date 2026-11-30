@@ -4,45 +4,55 @@ import { AnimatedNumber } from '@/components/motion/animated-number'
 import { formatDateTime, formatIDR } from '@/lib/format'
 import type { Stats } from '@/lib/types'
 
-export function BalancesCard({ stats, saldoHref }: { stats: Stats; saldoHref: string }) {
+export function BalancesCard({
+  stats,
+  saldoHref,
+  showUserBalances = true,
+}: {
+  stats: Stats
+  saldoHref: string
+  showUserBalances?: boolean
+}) {
   const { liabilities, providers, providersIdr, fxRate } = stats
   const users = liabilities.ping.users + liabilities.nokosly.users
 
   return (
     <div className="flex flex-1 flex-col gap-2">
-      <section
-        aria-labelledby="liab-title"
-        className="flex shrink-0 flex-col gap-2 border border-dashed border-foreground p-3 sm:p-4"
-      >
-        <h2 id="liab-title" className="text-xs font-bold">
-          <span aria-hidden="true" className="text-muted-foreground">
-            {'> '}
-          </span>
-          Saldo user tersimpan
-        </h2>
-        <p className="text-2xl font-bold tracking-tight tabular-nums">
-          <AnimatedNumber value={liabilities.total} delta="right" />
-        </p>
-        <div className="flex flex-col">
-          <Row
-            source="ping"
-            label={`ping · ${liabilities.ping.users.toLocaleString('id-ID')}`}
-            value={<AnimatedNumber value={liabilities.ping.total} />}
-          />
-          <Row
-            source="nokosly"
-            label={`nokosly · ${liabilities.nokosly.users.toLocaleString('id-ID')}`}
-            value={<AnimatedNumber value={liabilities.nokosly.total} />}
-          />
-        </div>
-        <Link
-          href={saldoHref}
-          className="flex items-center justify-between gap-2 border border-border px-2.5 py-1.5 text-xs transition-colors hover:border-foreground hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background focus-visible:outline-none"
+      {showUserBalances && (
+        <section
+          aria-labelledby="liab-title"
+          className="flex shrink-0 flex-col gap-2 border border-dashed border-foreground p-3 sm:p-4"
         >
-          <span>analitik saldo · {users.toLocaleString('id-ID')} user</span>
-          <span aria-hidden="true">{'->'}</span>
-        </Link>
-      </section>
+          <h2 id="liab-title" className="text-xs font-bold">
+            <span aria-hidden="true" className="text-muted-foreground">
+              {'> '}
+            </span>
+            Saldo user tersimpan
+          </h2>
+          <p className="text-2xl font-bold tracking-tight tabular-nums">
+            <AnimatedNumber value={liabilities.total} delta="right" />
+          </p>
+          <div className="flex flex-col">
+            <Row
+              source="ping"
+              label={`ping · ${liabilities.ping.users.toLocaleString('id-ID')}`}
+              value={<AnimatedNumber value={liabilities.ping.total} />}
+            />
+            <Row
+              source="nokosly"
+              label={`nokosly · ${liabilities.nokosly.users.toLocaleString('id-ID')}`}
+              value={<AnimatedNumber value={liabilities.nokosly.total} />}
+            />
+          </div>
+          <Link
+            href={saldoHref}
+            className="flex items-center justify-between gap-2 border border-border px-2.5 py-1.5 text-xs transition-colors hover:border-foreground hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background focus-visible:outline-none"
+          >
+            <span>analitik saldo · {users.toLocaleString('id-ID')} user</span>
+            <span aria-hidden="true">{'->'}</span>
+          </Link>
+        </section>
+      )}
 
       <Panel
         id="provider-title"

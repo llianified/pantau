@@ -1,17 +1,18 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
-import { getProfitSharing, ProfitSharingSetupError } from '@/lib/profit-sharing'
+import { getProfitSharing, ProfitSharingSetupError, sharingForViewer } from '@/lib/profit-sharing'
 import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  if (!(await readSessionRole((await cookies()).get(SESSION_COOKIE)?.value))) {
+  const role = await readSessionRole((await cookies()).get(SESSION_COOKIE)?.value)
+  if (!role) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   try {
-    return NextResponse.json(await getProfitSharing(), { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json(sharingForViewer(await getProfitSharing(), role), { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     if (error instanceof ProfitSharingSetupError) {
       console.warn('[bagi-hasil] setup incomplete:', error.message)

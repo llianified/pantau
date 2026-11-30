@@ -1,14 +1,14 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { missingDatabaseEnv } from '@/lib/sources'
-import { SESSION_COOKIE, verifyViewerToken } from '@/lib/session'
-import { getStats } from '@/lib/stats'
+import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
+import { getStats, statsForViewer } from '@/lib/stats'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value
-  if (!(await verifyViewerToken(token))) {
+  const role = await readSessionRole((await cookies()).get(SESSION_COOKIE)?.value)
+  if (!role) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -18,7 +18,7 @@ export async function GET() {
   }
 
   try {
-    const stats = await getStats()
+    const stats = statsForViewer(await getStats(), role)
     return NextResponse.json(stats, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('[stats] failed:', error)

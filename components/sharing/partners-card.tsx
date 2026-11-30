@@ -1,5 +1,4 @@
 import { Panel, Row, Tag } from '@/components/dashboard/panel'
-import { CashoutSimulation } from '@/components/sharing/cashout-simulation'
 import { formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing, SharingPartner } from '@/lib/profit-sharing-types'
 
@@ -11,33 +10,26 @@ function PartnerTag({ partner }: { partner: SharingPartner }) {
   return <Tag tone="warning">belum lunas</Tag>
 }
 
-function PartnerItem({
-  partner,
-  since,
-  fxRate,
-  provider,
-}: {
-  partner: SharingPartner
-  since: string
-  fxRate: number
-  provider: string
-}) {
+function PartnerItem({ partner }: { partner: SharingPartner }) {
+  const spent = partner.remainingUsd === 0 && partner.depositUsd > 0
+
   return (
     <li className="flex flex-col gap-2 border border-dashed border-border p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="truncate text-sm font-bold">{partner.name}</p>
           <p className="text-[11px] text-muted-foreground @md:text-xs">
-            porsi {pct.format(partner.sharePercent)}%
-            {partner.capitalUsd !== null && ` · modal ${formatUSD(partner.capitalUsd)} (tetap)`}
-            {` · sejak ${since}`}
+            {`modal ${formatUSD(partner.depositUsd)} · komisi ${pct.format(partner.returnPercent)}% · sejak ${formatDay(partner.depositDate, { day: 'numeric', month: 'short' })}`}
           </p>
         </div>
         <PartnerTag partner={partner} />
       </div>
 
       <div>
-        <Row label="total bagian" value={formatIDR(partner.share)} />
+        <Row label="modal terpakai" value={`${formatUSD(partner.usedUsd)} / ${formatUSD(partner.depositUsd)}`} />
+        <Row label="modal kembali" value={formatIDR(partner.principal)} />
+        <Row label={`+ komisi ${pct.format(partner.returnPercent)}%`} value={formatIDR(partner.commission)} />
+        <Row label="= hak teman" value={formatIDR(partner.owed)} />
         <Row label="sudah ditransfer" value={`− ${formatIDR(partner.paid)}`} />
         <Row
           total
@@ -48,26 +40,23 @@ function PartnerItem({
 
       <p className="text-[11px] text-muted-foreground text-pretty @md:text-xs">
         {'# '}
-        Sudah termasuk {formatIDR(partner.thisWeek)} dari minggu berjalan (masih bisa berubah).
+        {spent
+          ? 'Modal sudah habis terpakai, jadi hak teman tidak bertambah lagi.'
+          : `Sisa modal ${formatUSD(partner.remainingUsd)}. Kalau habis terpakai, hak teman ± ${formatIDR(partner.fullOwed)}. Minggu berjalan sudah masuk ${formatIDR(partner.thisWeek)}.`}
       </p>
-
-      <CashoutSimulation partner={partner} fxRate={fxRate} provider={provider} />
     </li>
   )
 }
 
 export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
-  const since = formatDay(sharing.startDate, { day: 'numeric', month: 'short' })
-  const provider = sharing.sharedProviders.join(' + ') || 'provider'
-
   return (
-    <Panel title="bagian tiap teman" id="sharing-partners" className="h-full" bodyClassName="overflow-y-auto">
+    <Panel title="hak tiap teman" id="sharing-partners" className="h-full" bodyClassName="overflow-y-auto">
       {sharing.partners.length === 0 ? (
-        <p className="text-xs text-muted-foreground"># belum ada teman di pembagian ini. Tambahkan di admin Ping.</p>
+        <p className="text-xs text-muted-foreground"># belum ada teman yang investasi. Tambahkan di admin Ping.</p>
       ) : (
         <ul className="flex flex-col gap-3 @3xl:grid @3xl:grid-cols-2">
           {sharing.partners.map((partner) => (
-            <PartnerItem key={partner.id} partner={partner} since={since} fxRate={sharing.fxRate} provider={provider} />
+            <PartnerItem key={partner.id} partner={partner} />
           ))}
         </ul>
       )}

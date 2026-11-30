@@ -3,12 +3,8 @@ import { nokoslyDb, pingDb } from '@/lib/db'
 import { addDays } from '@/lib/format'
 import { sharingNotes } from '@/lib/profit-sharing-notes'
 import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sharing-types'
-import {
-  loadNokoslyOrderCosts,
-  loadNokoslyWeeklyProfit,
-  loadPingOrderCosts,
-  loadPingWeeklyMarginByProvider,
-} from '@/lib/queries.mjs'
+import { loadNokoslyOrderCosts, loadPingOrderCosts } from '@/lib/queries.mjs'
+import type { Role } from '@/lib/session'
 import { getStats, providerKey, providerLabel } from '@/lib/stats'
 
 export const PROFIT_SHARING_ENV_KEYS = ['PING_ADMIN_URL', 'PING_PROFIT_SHARING_TOKEN', 'PING_DATABASE_URL', 'NOKOSLY_DATABASE_URL'] as const
@@ -25,14 +21,16 @@ export class ProfitSharingSetupError extends Error {
 type Allocation = {
   id: string
   name: string
-  /** Missing on older Ping deploys, where every allocation was treated as a partner. */
   role?: 'manager' | 'partner'
+  /** The friend's deposit counted as of today (WIB). */
   capitalCents?: number
+  /** WIB day the deposit joined; older Ping deploys leave it out, so the start date stands in. */
+  depositDate?: string
+  /** Commission rate in basis points. */
   shareBps: number
-  shareIdr: string
+  /** Only sent by Ping's investment model; its absence means Ping still runs the old profit split. */
+  principalIdr?: string
   paidIdr: string
-  unpaidIdr: string
-  runningEstimateIdr: string
 }
 
 /** Shape of `data` in ping's GET /api/partner/profit-sharing (version 1). Amounts arrive as rupiah strings. */
@@ -42,56 +40,27 @@ type PingAnswer = {
   enabled: boolean
   start_date: string
   notes: string[]
-  result: {
-    completedWeeks: number
-    weeks: { week: string; current: boolean; profitIdr: string; cumulativeIdr: string }[]
-    totals: { profitIdr: string; sharedIdr: string; paidIdr: string; unpaidIdr: string; runningEstimateIdr: string }
-    allocations: Allocation[]
-  } | null
+  result: { allocations: Allocation[] } | null
 }
 
-type WeekRow = { week: string; value: number }
-type ProviderWeekRow = WeekRow & { provider: string }
-type HeldMargin = { held: number; other: number }
+type Source = 'ping' | 'nokosly'
+type HeldOrder = { at: number; source: Source; costUsd: number; costIdr: number; margin: number }
 
 const BPS = 10_000
-const NO_MARGIN: HeldMargin = { held: 0, other: 0 }
+const HOUR_MS = 3_600_000
 
-/** Only orders bought through the accounts the deposits went into are shared; other providers run on the manager's money alone. */
+/** Only orders bought through the accounts the deposits went into spend the friends' capital; other providers run on the manager's money. */
 const heldProviders = new Set(config.sharingProviders.map(providerKey))
 const heldLabels = config.sharingProviders.map(providerLabel)
 const NOTES = sharingNotes(heldLabels.join(' + '))
 
-function marginsByWeek(rows: ProviderWeekRow[]) {
-  const byWeek = new Map<string, HeldMargin>()
-  for (const row of rows) {
-    const entry = byWeek.get(row.week) ?? { held: 0, other: 0 }
-    if (heldProviders.has(providerKey(row.provider))) entry.held += row.value
-    else entry.other += row.value
-    byWeek.set(row.week, entry)
-  }
-  return byWeek
-}
+const wibStartMs = (day: string) => Date.parse(`${day}T00:00:00+07:00`)
+const wibDay = (ms: number) => new Date(ms + 7 * HOUR_MS).toISOString().slice(0, 10)
 
 /** Monday (YYYY-MM-DD) of the WIB week containing the given WIB day, matching Postgres date_trunc('week'). */
 function mondayOf(isoDay: string) {
   const weekday = new Date(`${isoDay}T00:00:00Z`).getUTCDay()
   return addDays(isoDay, -((weekday + 6) % 7))
-}
-
-function wibToday(now: Date) {
-  return new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10)
-}
-
-/** Same rule as ping: losses are never split, and the rounding remainder goes to the largest share. */
-function splitByBps(amount: number, shares: number[]) {
-  const positive = Math.max(Math.trunc(amount), 0)
-  const parts = shares.map((share) => Math.floor((positive * share) / BPS))
-  if (parts.length > 0) {
-    const largest = shares.reduce((best, share, index) => (share > shares[best] ? index : best), 0)
-    parts[largest] += positive - parts.reduce((sum, part) => sum + part, 0)
-  }
-  return parts
 }
 
 async function fetchPing(): Promise<PingAnswer> {
@@ -127,103 +96,140 @@ function unwrapPing(body: unknown): PingAnswer {
   return answer as PingAnswer
 }
 
-async function loadNokoslyWeeks(fromDate: string): Promise<{ margins: ProviderWeekRow[]; promotions: WeekRow[] }> {
-  if (!process.env.NOKOSLY_DATABASE_URL) throw new ProfitSharingSetupError('Isi NOKOSLY_DATABASE_URL di Vars')
-  const from = new Date(`${fromDate}T00:00:00+07:00`)
-  return (await loadNokoslyWeeklyProfit(nokoslyDb(), from).catch((error: Error & { code?: string }) => {
-    if (error.code === '42501') {
-      throw new ProfitSharingSetupError(
-        `Role NOKOSLY_DATABASE_URL belum boleh membaca tabel yang dibutuhkan (orders, ledger_entries): ${error.message}`,
-      )
-    }
-    throw new Error(`Gagal baca DB Nokosly: ${error.message}`)
-  })) as { margins: ProviderWeekRow[]; promotions: WeekRow[] }
+function dbError(app: string, error: Error & { code?: string }) {
+  if (error.code === '42501') return new ProfitSharingSetupError(`Role ${app}_DATABASE_URL belum boleh membaca tabel orders: ${error.message}`)
+  return new Error(`Gagal baca DB ${app === 'PING' ? 'Ping' : 'Nokosly'}: ${error.message}`)
 }
 
-/** Ping reports one net profit per week for every provider together, so its order margins tell which part came through the deposit accounts. */
-async function loadPingMargins(fromDate: string): Promise<ProviderWeekRow[]> {
+/** Completed deposit-account orders of both apps since `fromDate` 00:00 WIB, oldest first. Ping orders without a cost are skipped. */
+async function loadHeldOrders(fromDate: string, fxRate: number): Promise<HeldOrder[]> {
   if (!process.env.PING_DATABASE_URL) throw new ProfitSharingSetupError('Isi PING_DATABASE_URL di Vars')
-  const from = new Date(`${fromDate}T00:00:00+07:00`)
-  return (await loadPingWeeklyMarginByProvider(pingDb(), from).catch((error: Error & { code?: string }) => {
-    if (error.code === '42501') {
-      throw new ProfitSharingSetupError(`Role PING_DATABASE_URL belum boleh membaca tabel orders: ${error.message}`)
-    }
-    throw new Error(`Gagal baca DB Ping: ${error.message}`)
-  })) as ProviderWeekRow[]
-}
-
-type OrderCost = { at: Date; costUsd: number; margin: number }
-
-async function loadHeldOrderCosts(fromDate: string, fxRate: number): Promise<OrderCost[]> {
-  const from = new Date(`${fromDate}T00:00:00+07:00`)
+  if (!process.env.NOKOSLY_DATABASE_URL) throw new ProfitSharingSetupError('Isi NOKOSLY_DATABASE_URL di Vars')
+  const from = new Date(wibStartMs(fromDate))
   const [pingRows, nokoslyRows] = (await Promise.all([
-    loadPingOrderCosts(pingDb(), from),
-    loadNokoslyOrderCosts(nokoslyDb(), from),
-  ]).catch((error: Error) => {
-    throw new Error(`Gagal baca biaya order: ${error.message}`)
-  })) as [
-    { at: string | Date; provider: string; cost_usd: number; margin: number }[],
+    loadPingOrderCosts(pingDb(), from).catch((error: Error) => {
+      throw dbError('PING', error)
+    }),
+    loadNokoslyOrderCosts(nokoslyDb(), from).catch((error: Error) => {
+      throw dbError('NOKOSLY', error)
+    }),
+  ])) as [
+    { at: string | Date; provider: string; cost_usd: number | null; cost_idr: number | null; margin: number | null }[],
     { at: string | Date; provider: string; cost_idr: number; margin: number }[],
   ]
   const held = (provider: string) => heldProviders.has(providerKey(provider))
   return [
-    ...pingRows.filter((row) => held(row.provider)).map((row) => ({ at: new Date(row.at), costUsd: row.cost_usd, margin: row.margin })),
+    ...pingRows.flatMap((row): HeldOrder[] =>
+      held(row.provider) && row.cost_usd !== null && row.cost_idr !== null
+        ? [{ at: new Date(row.at).getTime(), source: 'ping', costUsd: row.cost_usd, costIdr: row.cost_idr, margin: row.margin ?? 0 }]
+        : [],
+    ),
     ...nokoslyRows
       .filter((row) => held(row.provider))
-      .map((row) => ({ at: new Date(row.at), costUsd: row.cost_idr / fxRate, margin: row.margin })),
-  ].sort((a, b) => a.at.getTime() - b.at.getTime())
+      .map((row): HeldOrder => ({
+        at: new Date(row.at).getTime(),
+        source: 'nokosly',
+        costUsd: row.cost_idr / fxRate,
+        costIdr: row.cost_idr,
+        margin: row.margin,
+      })),
+  ].sort((a, b) => a.at - b.at)
 }
 
-/**
- * The deposits (manager + friends) are spent order by order; only the margin of orders paid from them is shared.
- * Once their combined cost passes the deposits, later profit ran on refills from the manager's sales and stays with the manager,
- * so a friend earns from their own money once instead of from every refill after it. A new deposit raises the capacity again.
- */
-function spendDown(orders: OrderCost[], capacityUsd: number, runningFrom: Date) {
-  let usedUsd = 0
-  let paidUsd = 0
-  let covered = 0
-  let coveredRunning = 0
-  for (const order of orders) {
-    const room = Math.max(capacityUsd - usedUsd, 0)
-    const fraction = order.costUsd > 0 ? Math.min(room, order.costUsd) / order.costUsd : room > 0 ? 1 : 0
-    covered += order.margin * fraction
-    if (order.at >= runningFrom) coveredRunning += order.margin * fraction
-    paidUsd += Math.max(order.costUsd, 0) * fraction
-    usedUsd += Math.max(order.costUsd, 0)
-  }
-  return {
-    usedUsd,
-    covered: Math.round(covered),
-    coveredRunning: Math.round(coveredRunning),
-    profitPerUsd: paidUsd > 0 ? covered / paidUsd : null,
-  }
-}
-
-/**
- * Only the accounts the deposits went into; a balance on any other provider is the manager's alone and would mask a drained pool.
- * Optional: without a fresh reading only the working-balance meter disappears, the split still works.
- */
-async function loadProviderPool(): Promise<{
-  working: { usd: number; checkedAt: string; providers: string[] } | null
-  fxRate: number
-}> {
+/** Rate for Nokosly's rupiah costs and for pricing unspent capital; without a fresh reading the configured fallback stands in. */
+async function loadFxRate() {
   try {
-    const stats = await getStats()
-    const wanted = new Set(config.sharingProviders.map(providerKey))
-    const held = stats.providers.filter((provider) => wanted.has(provider.id))
-    if (held.length === 0) return { working: null, fxRate: stats.fxRate }
-    return {
-      working: {
-        usd: held.reduce((total, provider) => total + provider.usd, 0),
-        checkedAt: held.map((provider) => provider.observedAt).sort()[0],
-        providers: held.map((provider) => provider.name),
-      },
-      fxRate: stats.fxRate,
-    }
+    return (await getStats()).fxRate
   } catch (error) {
-    console.warn('[bagi-hasil] provider balance unavailable:', (error as Error).message)
-    return { working: null, fxRate: config.fallbackFxRate }
+    console.warn('[bagi-hasil] fx rate unavailable:', (error as Error).message)
+    return config.fallbackFxRate
+  }
+}
+
+type Investor = { id: string; name: string; depositUsd: number; depositDate: string; bps: number; paid: number }
+type Tranche = { investor: number; at: number; left: number }
+type Tally = { used: number; principal: number; commission: number; runningPrincipal: number; runningCommission: number }
+type WeekTally = { usedUsd: number; principal: number; commission: number; total: number; capital: number; ping: number; nokosly: number }
+
+/** Below a ten-thousandth of a cent a tranche is treated as spent, so float dust cannot keep a deposit open forever. */
+const EPSILON_USD = 1e-6
+
+/**
+ * Pays each order's provider cost out of friends' deposits, earliest first, like Ping. Every dollar spent from a deposit is owed
+ * back to its friend at that order's rupiah cost with the fixed commission on top; whatever the order earned beyond that is the
+ * manager's. Once every deposit is spent, orders run on the manager's money until a newer deposit lands.
+ */
+function spendCapital(investors: Investor[], orders: HeldOrder[], startDate: string, now: Date) {
+  const tranches: Tranche[] = investors
+    .flatMap((investor, index) => (investor.depositUsd > 0 ? [{ investor: index, at: wibStartMs(investor.depositDate), left: investor.depositUsd }] : []))
+    .sort((a, b) => a.at - b.at || a.investor - b.investor)
+  const tallies: Tally[] = investors.map(() => ({ used: 0, principal: 0, commission: 0, runningPrincipal: 0, runningCommission: 0 }))
+  const weeks = new Map<string, WeekTally>()
+  const currentWeek = mondayOf(wibDay(now.getTime()))
+  const open: Tranche[] = []
+  let next = 0
+  let depositUsd = 0
+  let usedUsd = 0
+  let exhaustedAt: number | null = null
+  const fund = (until: number) => {
+    for (; next < tranches.length && tranches[next].at <= until; next += 1) {
+      open.push(tranches[next])
+      depositUsd += tranches[next].left
+      exhaustedAt = null
+    }
+  }
+
+  const startMs = wibStartMs(startDate)
+  for (const order of orders) {
+    if (order.at < startMs || order.at > now.getTime()) continue
+    fund(order.at)
+    const week = mondayOf(wibDay(order.at))
+    const tally = weeks.get(week) ?? { usedUsd: 0, principal: 0, commission: 0, total: 0, capital: 0, ping: 0, nokosly: 0 }
+    weeks.set(week, tally)
+    tally.total += order.margin
+    tally[order.source] += order.margin
+
+    const cost = Math.max(order.costUsd, 0)
+    const hadCapital = open.length > 0
+    let paid = 0
+    while (cost - paid > EPSILON_USD && open.length > 0) {
+      const tranche = open[0]
+      const take = Math.min(tranche.left, cost - paid)
+      tranche.left -= take
+      paid += take
+      const principal = order.costIdr * (take / cost)
+      const commission = (principal * investors[tranche.investor].bps) / BPS
+      const investor = tallies[tranche.investor]
+      investor.used += take
+      investor.principal += principal
+      investor.commission += commission
+      if (week === currentWeek) {
+        investor.runningPrincipal += principal
+        investor.runningCommission += commission
+      }
+      tally.usedUsd += take
+      tally.principal += principal
+      tally.commission += commission
+      if (tranche.left <= EPSILON_USD) open.shift()
+    }
+    tally.capital += cost === 0 ? (hadCapital ? order.margin : 0) : (order.margin * paid) / cost
+    usedUsd += paid
+    if (paid > 0 && open.length === 0) exhaustedAt = order.at
+  }
+  fund(now.getTime())
+
+  const remainingUsd = Math.max(depositUsd - usedUsd, 0)
+  const exhausted = depositUsd > 0 && remainingUsd <= EPSILON_USD
+  return {
+    tallies,
+    weeks,
+    capital: {
+      depositUsd,
+      usedUsd: Math.min(usedUsd, depositUsd),
+      remainingUsd: exhausted ? 0 : remainingUsd,
+      exhausted,
+      exhaustedAt: exhausted && exhaustedAt !== null ? new Date(exhaustedAt).toISOString() : null,
+    },
   }
 }
 
@@ -242,132 +248,120 @@ export function getProfitSharing(now = new Date()): Promise<ProfitSharing> {
   return value
 }
 
+/** A friend sees what they put in and what they get back, never what the manager earns on it; that stays on the server. */
+export function sharingForViewer(sharing: ProfitSharing, role: Role | null): ProfitSharing {
+  if (role === 'owner') return sharing
+  return { ...sharing, profit: null, weeks: sharing.weeks.map((week) => ({ ...week, profit: null })) }
+}
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+
 async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
   const ping = await fetchPing()
-  const policy = ping.result
-  if (!ping.enabled || !policy) {
-    return {
-      generatedAt: ping.generated_at,
-      enabled: false,
-      startDate: ping.start_date,
-      notes: NOTES,
-      sharedProviders: heldLabels,
-      completedWeeks: 0,
-      capital: null,
-      profit: { total: 0, shared: 0, ping: 0, nokosly: 0, thisWeek: 0 },
-      totals: { sharePercent: 0, share: 0, paid: 0, unpaid: 0, thisWeek: 0 },
-      pool: null,
-      fxRate: config.fallbackFxRate,
-      partners: [],
-      weeks: [],
+  const allocations = ping.result?.allocations ?? []
+  if (ping.enabled && ping.result && !allocations.some((allocation) => allocation.principalIdr !== undefined)) {
+    throw new ProfitSharingSetupError('Ping masih memakai model bagi hasil lama. Redeploy Ping versi investasi (modal + komisi).')
+  }
+
+  const fxRate = await loadFxRate()
+  const investors: Investor[] = allocations.flatMap((allocation) =>
+    allocation.role === 'manager'
+      ? []
+      : {
+          id: allocation.id,
+          name: allocation.name,
+          depositUsd: Math.max(allocation.capitalCents ?? 0, 0) / 100,
+          depositDate: allocation.depositDate ?? ping.start_date,
+          bps: allocation.shareBps,
+          paid: Number(allocation.paidIdr),
+        },
+  )
+
+  const orders = ping.enabled && investors.length > 0 ? await loadHeldOrders(ping.start_date, fxRate) : []
+  const run = spendCapital(investors, orders, ping.start_date, now)
+  const currentWeek = mondayOf(wibDay(now.getTime()))
+
+  const weeks: SharingWeek[] = []
+  if (ping.enabled) {
+    for (let week = mondayOf(ping.start_date); week <= currentWeek; week = addDays(week, 7)) {
+      const tally = run.weeks.get(week)
+      const principal = Math.round(tally?.principal ?? 0)
+      const commission = Math.round(tally?.commission ?? 0)
+      weeks.push({
+        week,
+        current: week === currentWeek,
+        usedUsd: tally?.usedUsd ?? 0,
+        principal,
+        commission,
+        owed: principal + commission,
+        profit: {
+          total: Math.round(tally?.total ?? 0),
+          capital: Math.round(tally?.capital ?? 0),
+          ping: Math.round(tally?.ping ?? 0),
+          nokosly: Math.round(tally?.nokosly ?? 0),
+        },
+      })
     }
   }
 
-  const startWeek = mondayOf(ping.start_date)
-  const currentWeek = mondayOf(wibToday(now))
-  // Like ping, orders count from 00:00 WIB of the start date, not from the Monday of its week.
-  const [nokoslyRows, pingRows, { working, fxRate }] = await Promise.all([
-    loadNokoslyWeeks(ping.start_date),
-    loadPingMargins(ping.start_date),
-    loadProviderPool(),
-  ])
-
-  const pingMargins = marginsByWeek(pingRows)
-  const nokoslyMargins = marginsByWeek(nokoslyRows.margins)
-
-  const allWeeks = new Set([...policy.weeks.map((week) => week.week), ...pingMargins.keys(), ...nokoslyMargins.keys()])
-
-  let cumulative = 0
-  let pingTotal = 0
-  let nokoslyTotal = 0
-  const weeks: SharingWeek[] = [...allWeeks]
-    .filter((week) => week >= startWeek && week <= currentWeek)
-    .sort((a, b) => a.localeCompare(b))
-    .map((week) => {
-      const current = week === currentWeek
-      // Only the deposit accounts' own order margin; app-wide promos and refunds stay with the manager.
-      const pingProfit = Math.round((pingMargins.get(week) ?? NO_MARGIN).held)
-      const nokoslyProfit = Math.round((nokoslyMargins.get(week) ?? NO_MARGIN).held)
-      const total = pingProfit + nokoslyProfit
-      // Same rule as ping: the running week counts, so shares grow with every completed order.
-      cumulative += total
-      pingTotal += pingProfit
-      nokoslyTotal += nokoslyProfit
-      return { week, current, ping: pingProfit, nokosly: nokoslyProfit, profit: total, cumulative }
-    })
-
-  const running = weeks.find((week) => week.current)?.profit ?? 0
-  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
-  const deposits = policy.allocations.map((partner) => partner.capitalCents)
-  const startUsd = deposits.every((cents): cents is number => typeof cents === 'number') ? sum(deposits) / 100 : 0
-
-  // Without deposit amounts (older Ping) there is nothing to spend down, so the whole profit stays shared as before.
-  let capital: ProfitSharing['capital'] = null
-  let sharedProfit = cumulative
-  let sharedRunning = running
-  if (startUsd > 0) {
-    const orders = await loadHeldOrderCosts(ping.start_date, fxRate)
-    const spent = spendDown(orders, startUsd, new Date(`${currentWeek}T00:00:00+07:00`))
-    sharedProfit = spent.covered
-    sharedRunning = spent.coveredRunning
-    capital = {
-      depositUsd: startUsd,
-      usedUsd: Math.min(spent.usedUsd, startUsd),
-      exhausted: spent.usedUsd >= startUsd,
-      profitPerUsd: spent.profitPerUsd,
-    }
-  }
-
-  // Split over every allocation, manager included, so the rounding remainder lands where ping puts it.
-  const shares = policy.allocations.map((partner) => partner.shareBps)
-  const shared = splitByBps(sharedProfit, shares)
-  const runningShared = splitByBps(sharedRunning, shares)
-  const pool =
-    working && startUsd > 0 ? { startUsd, nowUsd: working.usd, checkedAt: working.checkedAt, providers: working.providers } : null
-
-  // The manager keeps their part in the business cash and the gaji page already covers it, so only friends leave here.
-  const partners: SharingPartner[] = policy.allocations.flatMap((partner, index) => {
-    if (partner.role === 'manager') return []
-    const paid = Number(partner.paidIdr)
-    const capitalUsd = typeof partner.capitalCents === 'number' ? partner.capitalCents / 100 : null
+  const partners: SharingPartner[] = investors.map((investor, index) => {
+    const tally = run.tallies[index]
+    const principal = Math.round(tally.principal)
+    const commission = Math.round(tally.commission)
+    const owed = principal + commission
+    const remainingUsd = Math.max(investor.depositUsd - tally.used, 0)
+    const rest = remainingUsd > EPSILON_USD ? remainingUsd * fxRate * (1 + investor.bps / BPS) : 0
     return {
-      id: partner.id,
-      name: partner.name,
-      capitalUsd,
-      sharePercent: partner.shareBps / 100,
-      share: shared[index],
-      paid,
-      unpaid: shared[index] - paid,
-      thisWeek: runningShared[index],
+      id: investor.id,
+      name: investor.name,
+      depositUsd: investor.depositUsd,
+      depositDate: investor.depositDate,
+      returnPercent: investor.bps / 100,
+      usedUsd: Math.min(tally.used, investor.depositUsd),
+      remainingUsd: remainingUsd > EPSILON_USD ? remainingUsd : 0,
+      principal,
+      commission,
+      owed,
+      paid: investor.paid,
+      unpaid: owed - investor.paid,
+      thisWeek: Math.round(tally.runningPrincipal + tally.runningCommission),
+      fullOwed: owed + Math.round(rest),
     }
   })
-  // One partner's overpayment must not hide another's shortfall, so only fall back to the overpaid sum when nobody is owed.
+
+  // One friend's overpayment must not hide another's shortfall, so only fall back to the overpaid sum when nobody is owed.
   const stillOwed = sum(partners.map((partner) => Math.max(partner.unpaid, 0)))
-  const unpaidTotal = stillOwed > 0 ? stillOwed : sum(partners.map((partner) => Math.min(partner.unpaid, 0)))
+  const unpaid = stillOwed > 0 ? stillOwed : sum(partners.map((partner) => Math.min(partner.unpaid, 0)))
+  const commissionTotal = sum(partners.map((partner) => partner.commission))
+  const weekProfits = weeks.flatMap((week) => (week.profit ? [week.profit] : []))
+  const capitalProfit = Math.round(sum([...run.weeks.values()].map((week) => week.capital)))
 
   return {
     generatedAt: now.toISOString(),
-    enabled: true,
+    enabled: ping.enabled,
     startDate: ping.start_date,
     notes: NOTES,
     sharedProviders: heldLabels,
     completedWeeks: weeks.filter((week) => !week.current).length,
-    capital,
-    profit: {
-      total: cumulative,
-      shared: sharedProfit,
-      ping: Math.round(pingTotal),
-      nokosly: Math.round(nokoslyTotal),
-      thisWeek: running,
-    },
+    capital: run.capital,
     totals: {
-      sharePercent: sum(partners.map((partner) => partner.sharePercent)),
-      share: sum(partners.map((partner) => partner.share)),
+      depositUsd: sum(partners.map((partner) => partner.depositUsd)),
+      principal: sum(partners.map((partner) => partner.principal)),
+      commission: commissionTotal,
+      owed: sum(partners.map((partner) => partner.owed)),
       paid: sum(partners.map((partner) => partner.paid)),
-      unpaid: unpaidTotal,
+      unpaid,
       thisWeek: sum(partners.map((partner) => partner.thisWeek)),
+      fullOwed: sum(partners.map((partner) => partner.fullOwed)),
     },
-    pool,
+    profit: {
+      total: sum(weekProfits.map((week) => week.total)),
+      ping: sum(weekProfits.map((week) => week.ping)),
+      nokosly: sum(weekProfits.map((week) => week.nokosly)),
+      capital: capitalProfit,
+      managerNet: capitalProfit - commissionTotal,
+      thisWeek: weeks.find((week) => week.current)?.profit?.total ?? 0,
+    },
     fxRate,
     partners,
     weeks,

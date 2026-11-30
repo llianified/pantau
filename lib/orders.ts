@@ -11,6 +11,7 @@ import {
   type SourceSummary,
   startOfTodayInJakarta,
 } from '@/lib/order-types'
+import type { Role } from '@/lib/session'
 import { providerLabel } from '@/lib/stats'
 
 type Sql = postgres.Sql
@@ -219,4 +220,17 @@ export async function getOrderFeed(query: FeedQuery): Promise<OrderFeed> {
     .slice(0, FEED_LIMIT)
 
   return { generatedAt: new Date().toISOString(), query, orders, summary, errors }
+}
+
+/** A partner sees what is ordered but not what the manager earns on it, nor links into the admin; margins never leave the server for them. */
+export function orderFeedForViewer(feed: OrderFeed, role: Role | null): OrderFeed {
+  if (role === 'owner') return feed
+  return {
+    ...feed,
+    orders: feed.orders.map((order) => ({ ...order, margin: null, href: null })),
+    summary: {
+      ping: feed.summary.ping && { ...feed.summary.ping, margin: 0 },
+      nokosly: feed.summary.nokosly && { ...feed.summary.nokosly, margin: 0 },
+    },
+  }
 }
