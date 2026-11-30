@@ -1,21 +1,10 @@
 export const PARTNER_HOME = '/bagi-hasil'
 
 /**
- * Operational pages a partner may open. The gaji page (salary and the manager's own deficit payoff) stays owner-only,
- * so it and its API are missing here on purpose.
+ * Pages a partner may open: the hub (chart and provider balances only), the order feed without margins, and bagi hasil.
+ * Topups, user balances (saldo) and gaji stay owner-only, so they and their APIs are missing here on purpose.
  */
-const PARTNER_PATHS = new Set([
-  '/',
-  '/orders',
-  '/topups',
-  '/saldo',
-  PARTNER_HOME,
-  '/api/stats',
-  '/api/orders',
-  '/api/topups',
-  '/api/saldo',
-  '/api/bagi-hasil',
-])
+const PARTNER_PATHS = new Set(['/', '/orders', PARTNER_HOME, '/api/stats', '/api/orders', '/api/bagi-hasil'])
 
 export function isPartnerPath(pathname: string) {
   return PARTNER_PATHS.has(pathname)

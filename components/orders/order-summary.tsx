@@ -1,4 +1,7 @@
+'use client'
+
 import { Swatch } from '@/components/dashboard/panel'
+import { useIsPartner } from '@/components/viewer-context'
 import { formatIDR } from '@/lib/format'
 import type { OrderFeed, OrderSource, SourceSummary } from '@/lib/order-types'
 import { cn } from '@/lib/utils'
@@ -13,6 +16,8 @@ const METRICS: { key: Metric; label: string; money?: boolean; alert?: boolean; c
   { key: 'issues', label: 'masalah', alert: true },
 ]
 
+const PARTNER_METRICS = METRICS.filter((metric) => metric.key !== 'margin')
+
 const SOURCES: OrderSource[] = ['ping', 'nokosly']
 
 function format(value: number, money?: boolean) {
@@ -20,17 +25,23 @@ function format(value: number, money?: boolean) {
 }
 
 export function OrderSummary({ summary }: { summary: OrderFeed['summary'] }) {
+  const metrics = useIsPartner() ? PARTNER_METRICS : METRICS
   return (
     <section aria-labelledby="summary-title" className="shrink-0">
       <h2 id="summary-title" className="sr-only">
         Ringkasan order hari ini
       </h2>
       {/* Mobile merges the metrics into one divided block; from sm up each metric gets its own box. */}
-      <dl className="grid grid-cols-4 border border-dashed border-border sm:gap-2 sm:border-0 lg:grid-cols-5">
-        {METRICS.map((metric, index) => {
+      <dl
+        className={cn(
+          'grid grid-cols-4 border border-dashed border-border sm:gap-2 sm:border-0',
+          metrics.length > 4 && 'lg:grid-cols-5',
+        )}
+      >
+        {metrics.map((metric, index) => {
           const total = SOURCES.reduce((sum, s) => sum + (summary[s]?.[metric.key] ?? 0), 0)
           const flagged = metric.alert && total > 0
-          const isLast = index === METRICS.length - 1
+          const isLast = index === metrics.length - 1
           return (
             <div
               key={metric.key}

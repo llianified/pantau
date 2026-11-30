@@ -7,14 +7,14 @@ import { BalancesCard } from '@/components/dashboard/balances-card'
 import { DailyChart } from '@/components/dashboard/daily-chart'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { DashboardTabs, TabPane } from '@/components/dashboard/dashboard-tabs'
-import { HUB_TABS, type HubTabId } from '@/components/dashboard/hub-pages'
+import { type HubTabId, hubTabsFor } from '@/components/dashboard/hub-pages'
 import { ProjectsCard } from '@/components/dashboard/projects-card'
 import { TodayCard } from '@/components/dashboard/today-card'
+import { useIsPartner } from '@/components/viewer-context'
 import type { Stats } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 const REFRESH_MS = 5_000
-
-const TABS = HUB_TABS
 
 async function fetchStats(url: string): Promise<Stats> {
   const res = await fetch(url, { cache: 'no-store' })
@@ -40,6 +40,8 @@ export function Dashboard({
   preview?: boolean
   initialTab?: HubTabId
 }) {
+  const partner = useIsPartner()
+  const tabs = hubTabsFor(partner)
   const [tab, setTab] = useState<HubTabId>(initialTab)
   const { data, error, isValidating } = useSWR(endpoint, fetchStats, {
     refreshInterval: REFRESH_MS,
@@ -76,25 +78,34 @@ export function Dashboard({
         {data ? (
           <>
             <div className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3">
-              <TabPane id="hari-ini" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-1">
-                <TodayCard stats={data} />
-              </TabPane>
-              <TabPane id="proyek" order={1} active={tab} className="lg:col-span-5 lg:col-start-5 lg:row-start-1">
-                <ProjectsCard stats={data} />
-              </TabPane>
-              <TabPane id="grafik" order={2} active={tab} className="lg:col-span-9 lg:col-start-1 lg:row-start-2">
+              {!partner && (
+                <>
+                  <TabPane id="hari-ini" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-1">
+                    <TodayCard stats={data} />
+                  </TabPane>
+                  <TabPane id="proyek" order={1} active={tab} className="lg:col-span-5 lg:col-start-5 lg:row-start-1">
+                    <ProjectsCard stats={data} />
+                  </TabPane>
+                </>
+              )}
+              <TabPane
+                id="grafik"
+                order={partner ? 0 : 2}
+                active={tab}
+                className={cn('lg:col-span-9 lg:col-start-1', partner ? 'lg:row-span-2 lg:row-start-1' : 'lg:row-start-2')}
+              >
                 <DailyChart stats={data} />
               </TabPane>
               <TabPane
                 id="saldo"
-                order={3}
+                order={partner ? 1 : 3}
                 active={tab}
                 className="lg:col-span-3 lg:col-start-10 lg:row-span-2 lg:row-start-1"
               >
-                <BalancesCard stats={data} saldoHref={preview ? '/dev/saldo' : '/saldo'} />
+                <BalancesCard stats={data} saldoHref={preview ? '/dev/saldo' : '/saldo'} showUserBalances={!partner} />
               </TabPane>
             </div>
-            <DashboardTabs tabs={TABS} active={tab} onChange={setTab} />
+            <DashboardTabs tabs={tabs} active={tab} onChange={setTab} />
           </>
         ) : (
           !errorMessage && (

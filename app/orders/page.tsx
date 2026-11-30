@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
+import { cookies } from 'next/headers'
 import { OrderFeedView } from '@/components/orders/order-feed'
 import { SetupNotice } from '@/components/setup-notice'
 import { DEFAULT_FEED_QUERY, type OrderFeed } from '@/lib/order-types'
-import { getOrderFeed } from '@/lib/orders'
+import { getOrderFeed, orderFeedForViewer } from '@/lib/orders'
+import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 import { missingDatabaseEnv } from '@/lib/sources'
 
 export const dynamic = 'force-dynamic'
@@ -17,10 +19,11 @@ export default async function OrdersPage() {
   const missing = missingDatabaseEnv()
   if (missing.length > 0) return <SetupNotice missing={missing} />
 
+  const role = await readSessionRole((await cookies()).get(SESSION_COOKIE)?.value)
   let initial: OrderFeed | null = null
   let initialError: string | null = null
   try {
-    initial = await getOrderFeed(DEFAULT_FEED_QUERY)
+    initial = orderFeedForViewer(await getOrderFeed(DEFAULT_FEED_QUERY), role)
   } catch (error) {
     console.error('[orders page] initial feed failed:', error)
     initialError = error instanceof Error ? error.message : 'Gagal memuat order'

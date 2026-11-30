@@ -4,8 +4,8 @@ import { Menu } from '@base-ui/react/menu'
 import Link from 'next/link'
 import { useTransition } from 'react'
 import { logout } from '@/app/login/actions'
-import { HUB_PAGES, HUB_TABS, type HubPage, type HubTabId } from '@/components/dashboard/hub-pages'
-import { useHubPages } from '@/components/viewer-context'
+import { HUB_PAGES, type HubPage, type HubTabId, hubTabsFor } from '@/components/dashboard/hub-pages'
+import { useHubPages, useIsPartner } from '@/components/viewer-context'
 import { cn } from '@/lib/utils'
 
 const itemClass =
@@ -36,6 +36,7 @@ export function HubMenu({
 }) {
   const [signingOut, startSignOut] = useTransition()
   const pages = useHubPages()
+  const tabs = hubTabsFor(useIsPartner())
   const current = HUB_PAGES.find((p) => p.id === page) ?? HUB_PAGES[0]
   const hubHref = preview ? '/dev' : '/'
 
@@ -81,7 +82,7 @@ export function HubMenu({
               <Menu.GroupLabel className="px-2 pt-1 pb-1.5 text-[10px] text-muted-foreground/70">
                 # bagian hub
               </Menu.GroupLabel>
-              {HUB_TABS.map((tab, index) => {
+              {tabs.map((tab, index) => {
                 const active = page === 'dashboard' && tab.id === activeTab
                 const label = (
                   <>

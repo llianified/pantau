@@ -1,9 +1,8 @@
 import { Stat, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
-import { PoolMeter } from '@/components/sharing/pool-meter'
+import { CapitalMeter } from '@/components/sharing/capital-meter'
 import { formatDateTime, formatDay, formatIDR, formatUSD } from '@/lib/format'
-import type { ProfitSharing } from '@/lib/profit-sharing-types'
-import { capitalSplit, poolRatio, poolState } from '@/lib/sharing-pool'
+import type { ProfitSharing, SharingProfit } from '@/lib/profit-sharing-types'
 
 const pct = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
 
@@ -13,18 +12,50 @@ function transferState(unpaid: number) {
   return { label: 'Belum ditransfer ke teman', tag: <Tag tone="success">lunas</Tag> }
 }
 
+/** One commission rate when every friend has the same one, so the summary can name it. */
+function sharedRate(sharing: ProfitSharing) {
+  const rates = new Set(sharing.partners.map((partner) => partner.returnPercent))
+  return rates.size === 1 ? [...rates][0] : null
+}
+
+function OwnerProfit({ profit, source, since }: { profit: SharingProfit; source: string; since: string }) {
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-dashed border-background/30 pt-3">
+      <p className="text-[11px] opacity-70 text-pretty @md:text-xs"># hanya terlihat oleh pengelola, tidak dikirim ke akun teman.</p>
+      <dl className="flex flex-col gap-1.5">
+        <Stat
+          layout="row"
+          label="Profit dari modal teman"
+          value={<AnimatedNumber value={profit.capital} delta="left" deltaTone={false} />}
+        />
+        <Stat
+          layout="row"
+          label="− Komisi teman"
+          value={<AnimatedNumber value={profit.capital - profit.managerNet} delta="left" deltaTone={false} />}
+        />
+        <Stat
+          layout="row"
+          label="= Untung Anda"
+          value={<AnimatedNumber value={profit.managerNet} delta="left" deltaTone={false} />}
+        />
+        <Stat
+          layout="row"
+          label={`Total profit ${source} sejak ${since}`}
+          value={<AnimatedNumber value={profit.total} delta="left" deltaTone={false} />}
+        />
+        <Stat layout="row" label="Dari Ping" value={<AnimatedNumber value={profit.ping} delta="left" deltaTone={false} />} />
+        <Stat layout="row" label="Dari Nokosly" value={<AnimatedNumber value={profit.nokosly} delta="left" deltaTone={false} />} />
+      </dl>
+    </div>
+  )
+}
+
 export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
-  const { totals, profit, pool, capital } = sharing
+  const { totals, capital, profit } = sharing
   const since = formatDay(sharing.startDate, { day: 'numeric', month: 'short' })
   const source = sharing.sharedProviders.join(' + ')
-  const loss = profit.total < 0
   const state = transferState(totals.unpaid)
-
-  const ratio = pool ? poolRatio(pool) : null
-  const poolLevel = ratio === null ? null : poolState(ratio)
-  const funded = sharing.partners.filter((partner) => partner.capitalUsd !== null)
-  const friendsCapital = funded.length > 0 ? funded.reduce((total, partner) => total + (partner.capitalUsd ?? 0), 0) : null
-  const split = capital && friendsCapital !== null ? capitalSplit(capital, friendsCapital, totals.sharePercent / 100) : null
+  const rate = sharedRate(sharing)
 
   return (
     <section
@@ -35,7 +66,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         <h2 id="sharing-summary-title" className="font-bold">
           <span aria-hidden="true">$ </span>transfer --teman
         </h2>
-        {loss ? <Tag tone="warning">masih rugi</Tag> : state.tag}
+        {state.tag}
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -46,39 +77,35 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         <p className="text-xs opacity-70 text-pretty @md:text-sm">
           {'# '}
           {totals.unpaid > 0 && totals.thisWeek > 0
-            ? `Termasuk ${formatIDR(totals.thisWeek)} dari minggu berjalan, yang masih bisa naik/turun sampai Senin 00.00 WIB.`
+            ? `Termasuk ${formatIDR(totals.thisWeek)} dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
             : totals.unpaid > 0
               ? 'Semua dari minggu yang sudah selesai.'
               : totals.unpaid < 0
-                ? 'Transfer sudah melebihi bagian; selisihnya terpotong dari bagian berikutnya.'
-                : 'Semua bagian teman sudah ditransfer.'}
+                ? 'Transfer sudah melebihi hak teman; selisihnya terpotong dari hak berikutnya.'
+                : 'Semua hak teman sudah ditransfer.'}
         </p>
       </div>
 
-      {ratio !== null && (poolLevel === 'menipis' || poolLevel === 'habis') && (
-        <p role="status" className="border border-current px-2.5 py-2 text-xs font-bold text-pretty @md:text-sm">
-          <span aria-hidden="true">[!] </span>
-          {poolLevel === 'habis'
-            ? 'Saldo kerja di provider habis. Order tidak bisa diproses dan profit berhenti bertambah sampai provider di-top up.'
-            : `Saldo kerja di provider tinggal ${Math.round(ratio * 100)}%. Top up sebelum habis supaya order tetap jalan.`}
-        </p>
-      )}
-
-      {capital?.exhausted && (
+      {capital.exhausted && (
         <p role="status" className="border border-current px-2.5 py-2 text-xs font-bold text-pretty @md:text-sm">
           <span aria-hidden="true">[i] </span>
-          {`Modal bagi hasil ${formatUSD(capital.depositUsd)} sudah habis terpakai. Bagian teman tidak bertambah lagi; profit setelahnya milik pengelola sampai teman deposit lagi.`}
+          {`Modal teman ${formatUSD(capital.depositUsd)} sudah habis terpakai${capital.exhaustedAt ? ` (${formatDateTime(capital.exhaustedAt)} WIB)` : ''}. Hak teman sudah final: modal kembali + komisi. Order setelahnya memakai modal pengelola.`}
         </p>
       )}
 
       <dl className="flex flex-col gap-1.5">
         <Stat
           layout="row"
-          label={capital ? `Profit dari modal ${formatUSD(capital.depositUsd)}` : `Profit ${source} sejak ${since}`}
-          value={<AnimatedNumber value={profit.shared} delta="left" deltaTone={false} />}
+          label="Modal teman terpakai"
+          value={`${formatUSD(capital.usedUsd)} / ${formatUSD(capital.depositUsd)}`}
         />
-        <Stat layout="row" label="× Porsi teman" value={`${pct.format(totals.sharePercent)}%`} />
-        <Stat layout="row" label="= Bagian teman" value={<AnimatedNumber value={totals.share} delta="left" deltaTone={false} />} />
+        <Stat layout="row" label="Modal kembali" value={<AnimatedNumber value={totals.principal} delta="left" deltaTone={false} />} />
+        <Stat
+          layout="row"
+          label={rate === null ? '+ Komisi' : `+ Komisi ${pct.format(rate)}%`}
+          value={<AnimatedNumber value={totals.commission} delta="left" deltaTone={false} />}
+        />
+        <Stat layout="row" label="= Hak teman" value={<AnimatedNumber value={totals.owed} delta="left" deltaTone={false} />} />
         <Stat
           layout="row"
           label="− Sudah ditransfer"
@@ -91,85 +118,24 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         />
       </dl>
 
-      <div className="flex flex-col gap-1.5 border-t border-dashed border-background/30 pt-3">
-        <p className="text-[11px] opacity-70 text-pretty @md:text-xs">
-          {'# '}
-          {loss
-            ? `Profit ${source} masih ${formatIDR(profit.total)}; rugi tidak dibagi, jadi bagian teman menunggu tertutup untung berikutnya.`
-            : `Asal profit ${source}, realtime. Order lewat provider lain tidak dibagi.`}
-        </p>
-        <dl className="flex flex-col gap-1.5">
-          {capital && (
-            <Stat
-              layout="row"
-              label={`Total profit ${source} sejak ${since}`}
-              value={<AnimatedNumber value={profit.total} delta="left" deltaTone={false} />}
-            />
-          )}
-          <Stat layout="row" label="Dari Ping" value={<AnimatedNumber value={profit.ping} delta="left" deltaTone={false} />} />
-          <Stat
-            layout="row"
-            label="Dari Nokosly"
-            value={<AnimatedNumber value={profit.nokosly} delta="left" deltaTone={false} />}
-          />
-          <Stat
-            layout="row"
-            label="Minggu berjalan"
-            value={<AnimatedNumber value={profit.thisWeek} delta="left" deltaTone={false} />}
-          />
-        </dl>
-      </div>
-
-      {capital && (
+      {capital.depositUsd > 0 && (
         <div className="flex flex-col gap-2 border-t border-dashed border-background/30 pt-3">
-          <PoolMeter
-            label="Sisa modal bagi hasil"
-            nowUsd={capital.depositUsd - capital.usedUsd}
-            startUsd={capital.depositUsd}
-            ratio={(capital.depositUsd - capital.usedUsd) / capital.depositUsd}
-          />
-          {split && (
+          <CapitalMeter label="Sisa modal teman" remainingUsd={capital.remainingUsd} depositUsd={capital.depositUsd} />
+          {!capital.exhausted && (
             <dl className="flex flex-col gap-1.5">
-              <Stat
-                layout="row"
-                label="Uang teman terpakai"
-                value={`${formatUSD(split.friends.usedUsd)} / ${formatUSD(split.friends.depositUsd)}`}
-              />
-              <Stat
-                layout="row"
-                label="Uang pengelola terpakai"
-                value={`${formatUSD(split.manager.usedUsd)} / ${formatUSD(split.manager.depositUsd)}`}
-              />
-              {split.upcomingShare > 0 && (
-                <Stat layout="row" label="Perkiraan bagian teman lagi" value={`± ${formatIDR(split.upcomingShare)}`} />
-              )}
+              <Stat layout="row" label="Hak teman kalau modal habis" value={`± ${formatIDR(totals.fullOwed)}`} />
             </dl>
           )}
           <p className="text-[11px] opacity-70 text-pretty @md:text-xs">
             {'# '}
             {capital.exhausted
-              ? `Modal ${formatUSD(capital.depositUsd)} sudah terpakai semua untuk order ${source} sejak ${since}. Top up setelahnya milik pengelola, jadi bagian teman tidak bertambah sampai ada deposit baru di admin Ping.`
-              : `Tiap order ${source} dibayar dari modal campuran: ${pct.format(totals.sharePercent)}% uang teman, ${pct.format(100 - totals.sharePercent)}% uang pengelola. Jadi bagian teman ikut naik sampai seluruh ${formatUSD(capital.depositUsd)} terpakai (sisa ${formatUSD(capital.depositUsd - capital.usedUsd)}), lalu berhenti. Top up ke ${source} tidak menambah modal; modal hanya dari deposit yang dicatat di admin Ping.`}
+              ? `Modal sudah terpakai semua untuk order ${source} sejak ${since}.`
+              : `Modal teman membayar biaya provider order ${source} lebih dulu. Sisa ${formatUSD(capital.remainingUsd)} masih milik teman; perkiraan di atas pakai kurs ${formatIDR(sharing.fxRate)}/USD.`}
           </p>
         </div>
       )}
 
-      {pool && ratio !== null && (
-        <div className="flex flex-col gap-2 border-t border-dashed border-background/30 pt-3">
-          <PoolMeter
-            label={`Saldo kerja ${pool.providers.join(' + ')}`}
-            nowUsd={pool.nowUsd}
-            startUsd={pool.startUsd}
-            ratio={ratio}
-          />
-          <p className="text-[11px] opacity-70 text-pretty @md:text-xs">
-            {'# '}
-            {friendsCapital !== null && `Modal teman ${formatUSD(friendsCapital)} tetap, tidak ikut naik-turun. `}
-            Saldo kerja turun saat order memakai saldo dan naik lagi saat provider di-top up. Dicek{' '}
-            {formatDateTime(pool.checkedAt)} WIB.
-          </p>
-        </div>
-      )}
+      {profit && <OwnerProfit profit={profit} source={source} since={since} />}
 
       <details className="group text-[11px] @md:text-xs">
         <summary className="cursor-pointer list-none font-bold opacity-80 outline-offset-2 hover:opacity-100 [&::-webkit-details-marker]:hidden">

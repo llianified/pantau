@@ -1,58 +1,84 @@
-/** A friend who receives a transfer. The manager is never listed: their part stays in the business cash, which the gaji page already accounts for. */
+/**
+ * A friend who invested once. Their deposit pays the provider cost of orders through the deposit accounts first, and every
+ * dollar spent comes back to them with a fixed commission on top, whatever those orders earned.
+ */
 export type SharingPartner = {
   id: string
   name: string
-  /** Deposit the share is based on, in USD. Fixed once recorded; it does not follow the provider balance. Null when Ping predates deposit-based shares. */
-  capitalUsd: number | null
-  sharePercent: number
-  share: number
+  depositUsd: number
+  /** WIB day the deposit joined the capital (Ping's start date when Ping does not send one). */
+  depositDate: string
+  returnPercent: number
+  usedUsd: number
+  remainingUsd: number
+  /** Capital already spent, back in rupiah at the cost of the orders that used it. */
+  principal: number
+  commission: number
+  /** principal + commission */
+  owed: number
   paid: number
   unpaid: number
+  /** Part of `owed` from the running week. */
   thisWeek: number
+  /** What `owed` reaches once the rest of the deposit is spent, at today's rate. */
+  fullOwed: number
 }
 
-/** `profit` is ping + nokosly for the week, counting only orders through the deposit accounts; `cumulative` runs through this week. */
-export type SharingWeek = { week: string; current: boolean; ping: number; nokosly: number; profit: number; cumulative: number }
+/** Friends' capital spent that week across Ping + Nokosly. `profit` is the manager's view only and null for partners. */
+export type SharingWeek = {
+  week: string
+  current: boolean
+  usedUsd: number
+  principal: number
+  commission: number
+  owed: number
+  profit: { total: number; capital: number; ping: number; nokosly: number } | null
+}
+
+export type SharingCapital = {
+  depositUsd: number
+  usedUsd: number
+  remainingUsd: number
+  exhausted: boolean
+  /** When the order that emptied the friends' capital completed; null while capital is left. */
+  exhaustedAt: string | null
+}
+
+/** Owner-only: what the deposit-account orders earned and what is left after the commissions. Never sent to a partner. */
+export type SharingProfit = {
+  /** Every deposit-account order's margin since the start, whoever's money paid for it. */
+  total: number
+  ping: number
+  nokosly: number
+  /** Margin of the orders paid from friends' capital. */
+  capital: number
+  /** capital − commissions. */
+  managerNet: number
+  thisWeek: number
+}
 
 export type ProfitSharing = {
   generatedAt: string
   enabled: boolean
   startDate: string
   notes: string[]
-  /** Provider accounts holding the deposits (SHARING_PROVIDERS), as labels; only their orders' profit is shared. */
+  /** Provider accounts holding the deposits (SHARING_PROVIDERS), as labels; only their orders spend the capital. */
   sharedProviders: string[]
   completedWeeks: number
-  /** Ping + Nokosly profit through the deposit accounts since the start date that the friends' shares are taken from. */
-  profit: {
-    total: number
-    /** Part of `total` earned while the deposits were still being spent; the friends' shares are taken from this. */
-    shared: number
-    ping: number
-    nokosly: number
-    thisWeek: number
-  }
-  /**
-   * Combined deposits (manager + friends) spent down by the deposit accounts' order costs since the start.
-   * Once exhausted, later profit stays with the manager until a new deposit. Null when Ping has no deposit amounts.
-   * `profitPerUsd` is the shared margin per dollar of deposit spent so far (null before the first costed order),
-   * used to estimate what the friends still earn before the deposits run out.
-   */
-  capital: { depositUsd: number; usedUsd: number; exhausted: boolean; profitPerUsd: number | null } | null
-  /** Sums over friends only. */
+  capital: SharingCapital
+  /** Sums over friends. */
   totals: {
-    sharePercent: number
-    share: number
+    depositUsd: number
+    principal: number
+    commission: number
+    owed: number
     paid: number
     unpaid: number
     thisWeek: number
+    fullOwed: number
   }
-  /**
-   * Working balance: the provider accounts the deposits went into (SHARING_PROVIDERS) now, against every allocation's deposit combined.
-   * It shows whether orders can keep running, not what anyone owns.
-   * Null when a deposit amount predates Ping's capital field or the balance has no fresh reading.
-   */
-  pool: { startUsd: number; nowUsd: number; checkedAt: string; providers: string[] } | null
-  /** Rupiah per USD from the dashboards (Nokosly's rate, else the configured fallback); only used to estimate a deposit in rupiah. */
+  profit: SharingProfit | null
+  /** Rupiah per USD from the dashboards (Nokosly's rate, else the configured fallback); converts Nokosly costs and unspent capital. */
   fxRate: number
   partners: SharingPartner[]
   weeks: SharingWeek[]
