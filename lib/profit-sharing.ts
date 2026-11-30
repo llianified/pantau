@@ -1,7 +1,7 @@
 import { nokoslyDb } from '@/lib/db'
 import { addDays } from '@/lib/format'
 import { COMBINED_NOTES } from '@/lib/profit-sharing-notes'
-import type { ProfitSharing, SharingWeek } from '@/lib/profit-sharing-types'
+import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sharing-types'
 import { loadNokoslyWeeklyProfit } from '@/lib/queries.mjs'
 
 export const PROFIT_SHARING_ENV_KEYS = ['PING_ADMIN_URL', 'PING_PROFIT_SHARING_TOKEN', 'NOKOSLY_DATABASE_URL'] as const
@@ -140,7 +140,8 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
       startDate: ping.start_date,
       notes: COMBINED_NOTES,
       completedWeeks: 0,
-      totals: { profit: 0, shared: 0, paid: 0, unpaid: 0, thisWeek: 0, ping: 0, nokosly: 0 },
+      profit: { total: 0, ping: 0, nokosly: 0, thisWeek: 0 },
+      totals: { sharePercent: 0, share: 0, paid: 0, unpaid: 0, thisWeek: 0 },
       partners: [],
       weeks: [],
     }
@@ -176,32 +177,30 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
     })
 
   const running = weeks.find((week) => week.current)?.profit ?? 0
+  // Split over every allocation, manager included, so the rounding remainder lands where ping puts it.
   const shares = policy.allocations.map((partner) => partner.shareBps)
   const shared = splitByBps(cumulative, shares)
   const runningShared = splitByBps(running, shares)
 
-  const partners = policy.allocations.map((partner, index) => {
-    const manager = partner.role === 'manager'
-    const paid = manager ? 0 : Number(partner.paidIdr)
+  // The manager keeps their part in the business cash and the gaji page already covers it, so only friends leave here.
+  const partners: SharingPartner[] = policy.allocations.flatMap((partner, index) => {
+    if (partner.role === 'manager') return []
+    const paid = Number(partner.paidIdr)
     return {
       id: partner.id,
       name: partner.name,
-      manager,
       capitalUsd: typeof partner.capitalCents === 'number' ? partner.capitalCents / 100 : null,
       sharePercent: partner.shareBps / 100,
       share: shared[index],
       paid,
-      unpaid: manager ? 0 : shared[index] - paid,
+      unpaid: shared[index] - paid,
       thisWeek: runningShared[index],
     }
   })
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
-  const sharedTotal = sum(shared)
-  const owed = partners.filter((partner) => !partner.manager)
-  const paidTotal = sum(owed.map((partner) => partner.paid))
   // One partner's overpayment must not hide another's shortfall, so only fall back to the overpaid sum when nobody is owed.
-  const stillOwed = sum(owed.map((partner) => Math.max(partner.unpaid, 0)))
-  const unpaidTotal = stillOwed > 0 ? stillOwed : sum(owed.map((partner) => Math.min(partner.unpaid, 0)))
+  const stillOwed = sum(partners.map((partner) => Math.max(partner.unpaid, 0)))
+  const unpaidTotal = stillOwed > 0 ? stillOwed : sum(partners.map((partner) => Math.min(partner.unpaid, 0)))
 
   return {
     generatedAt: now.toISOString(),
@@ -209,14 +208,18 @@ async function computeProfitSharing(now: Date): Promise<ProfitSharing> {
     startDate: ping.start_date,
     notes: COMBINED_NOTES,
     completedWeeks: weeks.filter((week) => !week.current).length,
-    totals: {
-      profit: cumulative,
-      shared: sharedTotal,
-      paid: paidTotal,
-      unpaid: unpaidTotal,
-      thisWeek: sum(runningShared),
+    profit: {
+      total: cumulative,
       ping: Math.round(pingTotal),
       nokosly: Math.round(nokoslyTotal),
+      thisWeek: running,
+    },
+    totals: {
+      sharePercent: sum(partners.map((partner) => partner.sharePercent)),
+      share: sum(partners.map((partner) => partner.share)),
+      paid: sum(partners.map((partner) => partner.paid)),
+      unpaid: unpaidTotal,
+      thisWeek: sum(partners.map((partner) => partner.thisWeek)),
     },
     partners,
     weeks,

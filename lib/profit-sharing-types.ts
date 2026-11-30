@@ -1,8 +1,7 @@
+/** A friend who receives a transfer. The manager is never listed: their part stays in the business cash, which the gaji page already accounts for. */
 export type SharingPartner = {
   id: string
   name: string
-  /** The manager holds the money, so `paid` and `unpaid` stay 0 and never count toward transfers. */
-  manager: boolean
   /** Provider balance the share is based on, in USD; null when Ping predates deposit-based shares. */
   capitalUsd: number | null
   sharePercent: number
@@ -21,15 +20,20 @@ export type ProfitSharing = {
   startDate: string
   notes: string[]
   completedWeeks: number
+  /** Combined Ping + Nokosly profit since the start date that the friends' shares are taken from. */
+  profit: {
+    total: number
+    ping: number
+    nokosly: number
+    thisWeek: number
+  }
+  /** Sums over friends only. */
   totals: {
-    profit: number
-    shared: number
+    sharePercent: number
+    share: number
     paid: number
     unpaid: number
     thisWeek: number
-    /** Completed-week profit contributed by each app. */
-    ping: number
-    nokosly: number
   }
   partners: SharingPartner[]
   weeks: SharingWeek[]

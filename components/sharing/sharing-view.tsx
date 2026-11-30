@@ -14,7 +14,7 @@ const REFRESH_MS = 30_000
 
 const TABS = [
   { id: 'ringkas', label: 'ringkas' },
-  { id: 'partner', label: 'partner' },
+  { id: 'partner', label: 'teman' },
   { id: 'minggu', label: 'minggu' },
 ] as const
 

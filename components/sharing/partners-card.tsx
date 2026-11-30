@@ -5,7 +5,6 @@ import type { ProfitSharing, SharingPartner } from '@/lib/profit-sharing-types'
 const pct = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
 
 function PartnerTag({ partner }: { partner: SharingPartner }) {
-  if (partner.manager) return <Tag>pegang dana</Tag>
   if (partner.unpaid < 0) return <Tag tone="info">lebih bayar</Tag>
   if (partner.unpaid === 0) return <Tag tone="success">lunas</Tag>
   return <Tag tone="warning">belum lunas</Tag>
@@ -28,25 +27,17 @@ function PartnerItem({ partner, since }: { partner: SharingPartner; since: strin
 
       <div>
         <Row label="total bagian" value={formatIDR(partner.share)} />
-        {partner.manager ? (
-          <Row label="dari minggu berjalan" value={formatIDR(partner.thisWeek)} />
-        ) : (
-          <>
-            <Row label="sudah ditransfer" value={`− ${formatIDR(partner.paid)}`} />
-            <Row
-              total
-              label={partner.unpaid < 0 ? 'lebih ditransfer' : 'sisa belum ditransfer'}
-              value={formatIDR(Math.abs(partner.unpaid))}
-            />
-          </>
-        )}
+        <Row label="sudah ditransfer" value={`− ${formatIDR(partner.paid)}`} />
+        <Row
+          total
+          label={partner.unpaid < 0 ? 'lebih ditransfer' : 'sisa belum ditransfer'}
+          value={formatIDR(Math.abs(partner.unpaid))}
+        />
       </div>
 
       <p className="text-[11px] text-muted-foreground text-pretty @md:text-xs">
         {'# '}
-        {partner.manager
-          ? 'Pengelola memegang dananya sendiri, jadi tidak ada transfer.'
-          : `Sudah termasuk ${formatIDR(partner.thisWeek)} dari minggu berjalan (masih bisa berubah).`}
+        Sudah termasuk {formatIDR(partner.thisWeek)} dari minggu berjalan (masih bisa berubah).
       </p>
     </li>
   )
@@ -56,12 +47,16 @@ export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
   const since = formatDay(sharing.startDate, { day: 'numeric', month: 'short' })
 
   return (
-    <Panel title="bagian tiap partner" id="sharing-partners" className="h-full" bodyClassName="overflow-y-auto">
-      <ul className="flex flex-col gap-3 @3xl:grid @3xl:grid-cols-2">
-        {sharing.partners.map((partner) => (
-          <PartnerItem key={partner.id} partner={partner} since={since} />
-        ))}
-      </ul>
+    <Panel title="bagian tiap teman" id="sharing-partners" className="h-full" bodyClassName="overflow-y-auto">
+      {sharing.partners.length === 0 ? (
+        <p className="text-xs text-muted-foreground"># belum ada teman di pembagian ini. Tambahkan di admin Ping.</p>
+      ) : (
+        <ul className="flex flex-col gap-3 @3xl:grid @3xl:grid-cols-2">
+          {sharing.partners.map((partner) => (
+            <PartnerItem key={partner.id} partner={partner} since={since} />
+          ))}
+        </ul>
+      )}
     </Panel>
   )
 }
