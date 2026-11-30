@@ -79,26 +79,24 @@ export function Dashboard({
           <>
             <div className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3">
               {!partner && (
-                <>
-                  <TabPane id="hari-ini" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-1">
-                    <TodayCard stats={data} />
-                  </TabPane>
-                  <TabPane id="proyek" order={1} active={tab} className="lg:col-span-5 lg:col-start-5 lg:row-start-1">
-                    <ProjectsCard stats={data} />
-                  </TabPane>
-                </>
+                <TabPane id="hari-ini" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-1">
+                  <TodayCard stats={data} />
+                </TabPane>
               )}
               <TabPane
-                id="grafik"
-                order={partner ? 0 : 2}
+                id="proyek"
+                order={partner ? 0 : 1}
                 active={tab}
-                className={cn('lg:col-span-9 lg:col-start-1', partner ? 'lg:row-span-2 lg:row-start-1' : 'lg:row-start-2')}
+                className={cn('lg:row-start-1', partner ? 'lg:col-span-9 lg:col-start-1' : 'lg:col-span-5 lg:col-start-5')}
               >
+                <ProjectsCard stats={data} partner={partner} />
+              </TabPane>
+              <TabPane id="grafik" order={partner ? 1 : 2} active={tab} className="lg:col-span-9 lg:col-start-1 lg:row-start-2">
                 <DailyChart stats={data} />
               </TabPane>
               <TabPane
                 id="saldo"
-                order={partner ? 1 : 3}
+                order={partner ? 2 : 3}
                 active={tab}
                 className="lg:col-span-3 lg:col-start-10 lg:row-span-2 lg:row-start-1"
               >

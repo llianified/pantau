@@ -11,21 +11,24 @@ type Metric = {
   value: (p: ProjectStats) => number
   format?: NumberFormat
   group?: 'start'
+  /** Hidden from a partner's account; the server also blanks these values for them. */
+  ownerOnly?: boolean
 }
 
 const METRICS: Metric[] = [
-  { label: 'bersih hari ini', value: (p) => p.today.net },
-  { label: 'order hari ini', value: (p) => p.today.orders, format: 'count' },
+  { label: 'bersih hari ini', value: (p) => p.today.net, ownerOnly: true },
+  { label: 'order hari ini', value: (p) => p.today.orders, format: 'count', ownerOnly: true },
   { label: 'bersih 7 hari', value: (p) => p.week.net, group: 'start' },
   { label: 'order 7 hari', value: (p) => p.week.orders, format: 'count' },
   { label: 'margin / order', value: (p) => (p.week.orders > 0 ? p.week.margin / p.week.orders : 0) },
   { label: 'bonus 7 hari', value: (p) => -p.week.bonus },
-  { label: 'saldo user', value: (p) => p.wallets.total, group: 'start' },
-  { label: 'user bersaldo', value: (p) => p.wallets.users, format: 'count' },
+  { label: 'saldo user', value: (p) => p.wallets.total, group: 'start', ownerOnly: true },
+  { label: 'user bersaldo', value: (p) => p.wallets.users, format: 'count', ownerOnly: true },
 ]
 
-export function ProjectsCard({ stats }: { stats: Stats }) {
+export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner?: boolean }) {
   const { projects } = stats
+  const metrics = partner ? METRICS.filter((metric) => !metric.ownerOnly) : METRICS
   const weekTotal = Math.max(0, projects.ping.week.net) + Math.max(0, projects.nokosly.week.net)
   const pingShare = weekTotal > 0 ? Math.max(0, projects.ping.week.net) / weekTotal : 0.5
 
@@ -49,10 +52,13 @@ export function ProjectsCard({ stats }: { stats: Stats }) {
           </tr>
         </thead>
         <tbody className="tabular-nums">
-          {METRICS.map((metric) => (
+          {metrics.map((metric, index) => (
             <tr
               key={metric.label}
-              className={cn('border-t border-dashed border-border', metric.group === 'start' && 'border-foreground/60')}
+              className={cn(
+                'border-t border-dashed border-border',
+                metric.group === 'start' && index > 0 && 'border-foreground/60',
+              )}
             >
               <th scope="row" className="py-1.5 pr-2 text-left font-normal text-muted-foreground">
                 {metric.label}
