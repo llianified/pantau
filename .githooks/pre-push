@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$local_ref" = "refs/heads/main" ] || [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "Blocked: direct pushes to main are not allowed. Push a task branch and use a PR."
+    exit 1
+  fi
+done
+
+exit 0

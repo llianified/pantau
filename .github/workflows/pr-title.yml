@@ -1,0 +1,31 @@
+# The squash commit on main takes the PR title, so a PR cannot merge under a generic one
+# (v0 opens PRs as "Update application UI"). The rule itself is in AGENTS.md, "Git and PRs".
+name: pr-title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the title is a conventional commit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|refactor|style|perf|test|docs|build|ci|chore|revert)\([a-z0-9][a-z0-9._/-]*\)!?: [a-z0-9`][^A-Z]*$'
+          if ! printf '%s' "$TITLE" | grep -Eq "$pattern"; then
+            echo "::error::PR title \"$TITLE\" is not type(scope): lowercase summary. Rename it after what the diff does."
+            exit 1
+          fi
+          case "$TITLE" in
+            *.) echo "::error::Do not end the PR title with a period."; exit 1 ;;
+          esac
+          if [ "${#TITLE}" -ge 72 ]; then
+            echo "::error::PR title is ${#TITLE} characters; keep it under 72."
+            exit 1
+          fi
