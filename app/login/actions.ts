@@ -2,6 +2,7 @@
 
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { PARTNER_HOME } from '@/lib/partner-access'
 import { createSessionToken, SESSION_COOKIE, sessionCookieOptions, verifyPassword } from '@/lib/session'
 
 export type LoginState = { error: string | null }
@@ -12,14 +13,15 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   }
 
   const password = String(formData.get('password') ?? '')
-  if (!(await verifyPassword(password))) {
+  const role = await verifyPassword(password)
+  if (!role) {
     await new Promise((resolve) => setTimeout(resolve, 800))
     return { error: 'Password salah.' }
   }
 
   const store = await cookies()
-  store.set(SESSION_COOKIE, await createSessionToken(), sessionCookieOptions())
-  redirect('/')
+  store.set(SESSION_COOKIE, await createSessionToken(role), sessionCookieOptions())
+  redirect(role === 'partner' ? PARTNER_HOME : '/')
 }
 
 export async function logout() {
