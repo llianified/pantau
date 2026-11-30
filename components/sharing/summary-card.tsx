@@ -1,30 +1,28 @@
 import { Stat, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
-import { CapitalMeter } from '@/components/sharing/capital-meter'
+import { PoolMeter } from '@/components/sharing/pool-meter'
 import { formatDateTime, formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
-import { capitalRatio, capitalState } from '@/lib/sharing-capital'
+import { poolRatio, poolState } from '@/lib/sharing-pool'
 
 const pct = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
 
 function transferState(unpaid: number) {
-  if (unpaid > 0) return { label: 'Sisa belum ditransfer ke teman', tag: <Tag tone="warning">belum lunas</Tag> }
+  if (unpaid > 0) return { label: 'Belum ditransfer ke teman', tag: <Tag tone="warning">belum lunas</Tag> }
   if (unpaid < 0) return { label: 'Kelebihan transfer ke teman', tag: <Tag tone="info">lebih bayar</Tag> }
-  return { label: 'Sisa belum ditransfer ke teman', tag: <Tag tone="success">lunas</Tag> }
+  return { label: 'Belum ditransfer ke teman', tag: <Tag tone="success">lunas</Tag> }
 }
 
 export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
-  const { totals, profit } = sharing
+  const { totals, profit, pool } = sharing
   const since = formatDay(sharing.startDate, { day: 'numeric', month: 'short' })
   const loss = profit.total < 0
   const state = transferState(totals.unpaid)
 
-  const { capital } = sharing
-  const ratio = capital ? capitalRatio(capital) : null
-  const capitalLevel = ratio === null ? null : capitalState(ratio)
-  const funded = sharing.partners.filter((partner) => partner.capitalUsd !== null && partner.capitalLeftUsd !== null)
-  const friendsCapital = funded.reduce((total, partner) => total + (partner.capitalUsd ?? 0), 0)
-  const friendsCapitalLeft = funded.reduce((total, partner) => total + (partner.capitalLeftUsd ?? 0), 0)
+  const ratio = pool ? poolRatio(pool) : null
+  const poolLevel = ratio === null ? null : poolState(ratio)
+  const funded = sharing.partners.filter((partner) => partner.capitalUsd !== null)
+  const friendsCapital = funded.length > 0 ? funded.reduce((total, partner) => total + (partner.capitalUsd ?? 0), 0) : null
 
   return (
     <section
@@ -33,7 +31,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <h2 id="sharing-summary-title" className="font-bold">
-          <span aria-hidden="true">$ </span>sisa --teman
+          <span aria-hidden="true">$ </span>transfer --teman
         </h2>
         {loss ? <Tag tone="warning">masih rugi</Tag> : state.tag}
       </div>
@@ -55,12 +53,12 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         </p>
       </div>
 
-      {ratio !== null && (capitalLevel === 'menipis' || capitalLevel === 'habis') && (
+      {ratio !== null && (poolLevel === 'menipis' || poolLevel === 'habis') && (
         <p role="status" className="border border-current px-2.5 py-2 text-xs font-bold text-pretty @md:text-sm">
           <span aria-hidden="true">[!] </span>
-          {capitalLevel === 'habis'
-            ? 'Modal di provider habis. Order tidak bisa diproses dan profit berhenti bertambah sampai provider di-top up.'
-            : `Modal di provider tinggal ${Math.round(ratio * 100)}%. Top up provider sebelum habis supaya order tetap jalan.`}
+          {poolLevel === 'habis'
+            ? 'Saldo kerja di provider habis. Order tidak bisa diproses dan profit berhenti bertambah sampai provider di-top up.'
+            : `Saldo kerja di provider tinggal ${Math.round(ratio * 100)}%. Top up sebelum habis supaya order tetap jalan.`}
         </p>
       )}
 
@@ -79,7 +77,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         />
         <Stat
           layout="row"
-          label={totals.unpaid < 0 ? '= Lebih ditransfer' : '= Sisa'}
+          label={totals.unpaid < 0 ? '= Lebih ditransfer' : '= Belum ditransfer'}
           value={<AnimatedNumber value={Math.abs(totals.unpaid)} delta="left" deltaTone={false} />}
         />
       </dl>
@@ -106,13 +104,19 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         </dl>
       </div>
 
-      {capital && ratio !== null && funded.length > 0 && (
+      {pool && ratio !== null && (
         <div className="flex flex-col gap-2 border-t border-dashed border-background/30 pt-3">
-          <CapitalMeter label="Sisa modal teman di provider" leftUsd={friendsCapitalLeft} totalUsd={friendsCapital} ratio={ratio} />
+          <PoolMeter
+            label={`Saldo kerja ${pool.providers.join(' + ')}`}
+            nowUsd={pool.nowUsd}
+            startUsd={pool.startUsd}
+            ratio={ratio}
+          />
           <p className="text-[11px] opacity-70 text-pretty @md:text-xs">
             {'# '}
-            Saldo {capital.providers.join(' + ')} {formatUSD(capital.nowUsd)} dari modal awal gabungan {formatUSD(capital.startUsd)}, dicek{' '}
-            {formatDateTime(capital.checkedAt)} WIB.
+            {friendsCapital !== null && `Modal teman ${formatUSD(friendsCapital)} tetap, tidak ikut naik-turun. `}
+            Saldo kerja turun saat order memakai saldo dan naik lagi saat provider di-top up. Dicek{' '}
+            {formatDateTime(pool.checkedAt)} WIB.
           </p>
         </div>
       )}

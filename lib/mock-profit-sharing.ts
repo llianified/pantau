@@ -1,7 +1,6 @@
 import { addDays } from '@/lib/format'
 import { COMBINED_NOTES } from '@/lib/profit-sharing-notes'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
-import { capitalRatio } from '@/lib/sharing-capital'
 
 const MANAGER_CAPITAL_USD = 45
 const POOL_NOW_USD = 29.75
@@ -35,19 +34,17 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
   cumulative += running
   weeks.push({ week: currentWeek, current: true, ...RUNNING_PROFIT, profit: running, cumulative })
 
-  const capital = {
+  const pool = {
     startUsd: MANAGER_CAPITAL_USD + FRIENDS.reduce((total, friend) => total + friend.capitalUsd, 0),
     nowUsd: POOL_NOW_USD,
     checkedAt: new Date(now.getTime() - 12 * 60_000).toISOString(),
     providers: ['VAK-SMS'],
   }
-  const ratio = capitalRatio(capital)
 
   const partners = FRIENDS.map((friend) => {
     const share = Math.floor((Math.max(cumulative, 0) * friend.sharePercent) / 100)
     return {
       ...friend,
-      capitalLeftUsd: friend.capitalUsd * ratio,
       share,
       unpaid: share - friend.paid,
       thisWeek: Math.floor((Math.max(running, 0) * friend.sharePercent) / 100),
@@ -70,7 +67,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       unpaid: sum(partners.map((partner) => partner.unpaid)),
       thisWeek: sum(partners.map((partner) => partner.thisWeek)),
     },
-    capital,
+    pool,
     partners,
     weeks,
   }
