@@ -111,15 +111,18 @@ export function DashboardHeader({
                   {status}
                 </motion.span>
               </Tag>
-              <motion.span
-                key={generatedAt ?? 'connecting'}
-                className={cn(nav && 'sm:hidden xl:inline')}
-                initial={{ opacity: 0.35 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.6 }}
-              >
-                {generatedAt ? `${formatTime(generatedAt)} WIB` : 'menghubungkan…'}
-              </motion.span>
+              <span className={cn('inline-flex', nav && 'sm:hidden xl:inline-flex')}>
+                <Tag>
+                  <motion.span
+                    key={generatedAt ?? 'connecting'}
+                    initial={{ opacity: 0.35 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.6 }}
+                  >
+                    {generatedAt ? `${formatTime(generatedAt)} WIB` : 'menghubungkan…'}
+                  </motion.span>
+                </Tag>
+              </span>
             </p>
             <div className="flex shrink-0 items-center gap-1">
               {nav && (
