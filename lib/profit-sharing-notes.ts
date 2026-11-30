@@ -3,5 +3,5 @@ export const COMBINED_NOTES = [
   'Biaya provider dihitung per order di masing-masing app, bukan dari saldo provider bersama, jadi tidak ada yang terhitung dua kali.',
   'Promo (voucher, referral, bonus, misi) dan order yang di-refund dipotong sebelum dibagi. Rugi tidak dibagi, dan angka minggu berjalan masih bisa turun.',
   'Porsi teman = deposit teman ÷ (saldo awal pengelola + semua deposit teman), sisanya bagian pengelola. Persennya tetap, tidak ikut saldo provider yang berubah tiap order.',
-  'Acuan transfer adalah angka "Belum ditransfer" di halaman ini (Ping + Nokosly). Angka di admin Ping hanya menghitung Ping. Deposit dan Sudah dibayar tetap diisi di admin Ping; transfernya manual.',
+  'Acuan transfer adalah angka "Sisa belum ditransfer" di halaman ini (Ping + Nokosly). Angka di admin Ping hanya menghitung Ping. Deposit dan Sudah dibayar tetap diisi di admin Ping; transfernya manual.',
 ]
