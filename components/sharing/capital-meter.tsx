@@ -1,3 +1,7 @@
+'use client'
+
+import { motion } from 'motion/react'
+import { ENTER_EASE } from '@/components/orders/touch'
 import { formatUSD } from '@/lib/format'
 
 /** How much of the friends' capital is still unspent. Empty is the expected end of an investment, not an alarm. */
@@ -25,7 +29,12 @@ export function CapitalMeter({ label, remainingUsd, depositUsd }: { label: strin
         className="flex h-3 items-center gap-2"
       >
         <span className="h-full flex-1 border border-current p-px">
-          <span className="block h-full bg-current transition-[width] duration-500" style={{ width: `${percent}%` }} />
+          <motion.span
+            className="block h-full bg-current"
+            initial={{ width: 0 }}
+            animate={{ width: `${percent}%` }}
+            transition={{ duration: 0.9, delay: 0.2, ease: ENTER_EASE }}
+          />
         </span>
         <span aria-hidden="true" className="w-10 shrink-0 text-right text-[11px] font-bold tabular-nums">
           {`${percent}%`}

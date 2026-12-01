@@ -1,4 +1,8 @@
+'use client'
+
+import { motion } from 'motion/react'
 import { Panel, Row, Stat } from '@/components/dashboard/panel'
+import { ENTER_EASE } from '@/components/orders/touch'
 import { AnimatedNumber, type NumberFormat } from '@/components/motion/animated-number'
 import { formatDateTime } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
@@ -49,9 +53,14 @@ export function FlowCard({ payoff }: { payoff: Payoff }) {
           aria-label={`Margin bersih dibagi ${pct}% gaji dan ${100 - pct}% pelunasan`}
           className="flex h-6 text-[11px] leading-none font-bold"
         >
-          <span className="flex items-center truncate bg-foreground px-2 text-background" style={{ width: `${pct}%` }}>
+          <motion.span
+            className="flex shrink-0 items-center overflow-hidden whitespace-nowrap bg-foreground px-2 text-background"
+            initial={{ width: 0 }}
+            animate={{ width: `${pct}%` }}
+            transition={{ duration: 0.9, delay: 0.25, ease: ENTER_EASE }}
+          >
             gaji {pct}%
-          </span>
+          </motion.span>
           <span className="flex flex-1 items-center justify-end truncate border border-l-0 border-foreground px-2">
             pelunasan {100 - pct}%
           </span>

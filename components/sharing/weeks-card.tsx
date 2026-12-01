@@ -1,68 +1,128 @@
-import { Panel, Tag } from '@/components/dashboard/panel'
+'use client'
+
+import { Panel, Swatch, Tag } from '@/components/dashboard/panel'
+import { AccordionItem, DetailLine, DetailNote, useAccordion } from '@/components/touch/accordion-item'
 import { formatDay, formatIDR, formatUSD } from '@/lib/format'
-import type { ProfitSharing } from '@/lib/profit-sharing-types'
+import type { ProfitSharing, SharingWeek } from '@/lib/profit-sharing-types'
 import { cn } from '@/lib/utils'
+
+const GRID = 'grid items-center gap-3 grid-cols-[minmax(0,1fr)_auto] @md:grid-cols-[minmax(0,1fr)_7.5rem_7rem_7.5rem]'
+const PARTNER_GRID = 'grid items-center gap-3 grid-cols-[minmax(0,1fr)_auto] @md:grid-cols-[minmax(0,1fr)_7.5rem_7rem]'
+
+function WeekHeader({ week, owner }: { week: SharingWeek; owner: boolean }) {
+  return (
+    <span className={cn('text-xs @md:text-sm', owner ? GRID : PARTNER_GRID)}>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="truncate">{formatDay(week.week)}</span>
+        {week.current && (
+          <Tag tone="info" pulse>
+            berjalan
+          </Tag>
+        )}
+      </span>
+      <span className="hidden text-right tabular-nums text-muted-foreground @md:block">{formatUSD(week.usedUsd)}</span>
+      <span className="text-right tabular-nums">
+        <span className="block font-bold">{formatIDR(week.owed)}</span>
+        <span className="block text-[10px] text-muted-foreground @md:hidden">
+          {owner && week.profit ? (
+            <span className={cn(week.profit.total < 0 && 'text-danger')}>profit {formatIDR(week.profit.total)}</span>
+          ) : (
+            `modal ${formatUSD(week.usedUsd)}`
+          )}
+        </span>
+      </span>
+      {owner && (
+        <span
+          className={cn(
+            'hidden text-right font-bold tabular-nums @md:block',
+            week.profit && week.profit.total < 0 && 'text-danger',
+          )}
+        >
+          {week.profit ? formatIDR(week.profit.total) : '—'}
+        </span>
+      )}
+    </span>
+  )
+}
 
 export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
   const weeks = [...sharing.weeks].reverse().slice(0, 12)
   const owner = sharing.profit !== null
+  const accordion = useAccordion<string>()
 
   return (
-    <Panel title="riwayat mingguan" id="sharing-weeks" className="h-full" bodyClassName="overflow-y-auto">
+    <Panel title="riwayat mingguan" id="sharing-weeks" className="h-full" bodyClassName="overflow-y-auto" scroller>
       {weeks.length === 0 ? (
         <p className="text-xs text-muted-foreground"># belum ada minggu sejak tanggal mulai.</p>
       ) : (
-        <table className="w-full text-xs @md:text-sm">
-          <caption className="sr-only">
-            {`Modal teman yang terpakai order ${sharing.sharedProviders.join(' + ')} di Ping dan Nokosly per minggu, dan hak teman dari situ`}
-          </caption>
-          <thead>
-            <tr className="border-b border-border text-left text-muted-foreground">
-              <th scope="col" className="py-1.5 font-normal">minggu</th>
-              <th scope="col" className="py-1.5 text-right font-normal">modal terpakai</th>
-              <th scope="col" className="py-1.5 text-right font-normal">hak teman</th>
-              {owner && <th scope="col" className="py-1.5 text-right font-normal">profit</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {weeks.map((week) => (
-              <tr key={week.week} className="border-b border-dashed border-border last:border-0">
-                <th scope="row" className="py-1.5 text-left align-top font-normal">
-                  <span className="flex flex-wrap items-center gap-2">
-                    {formatDay(week.week)}
-                    {week.current && <Tag tone="info">berjalan</Tag>}
-                  </span>
-                </th>
-                <td className="py-1.5 text-right align-top tabular-nums">{formatUSD(week.usedUsd)}</td>
-                <td className="py-1.5 pl-3 text-right align-top tabular-nums">
-                  <span className="block font-bold">{formatIDR(week.owed)}</span>
-                  <span className="block whitespace-nowrap text-[10px] text-muted-foreground @md:text-[11px]">
-                    komisi {formatIDR(week.commission)}
-                  </span>
-                </td>
-                {week.profit && (
-                  <td className="py-1.5 pl-3 text-right align-top tabular-nums">
-                    <span className={cn('block font-bold', week.profit.total < 0 && 'text-danger')}>
-                      {formatIDR(week.profit.total)}
-                    </span>
-                    <span className="flex flex-col whitespace-nowrap text-[10px] text-muted-foreground @md:flex-row @md:justify-end @md:gap-2 @md:text-[11px]">
-                      <span>
-                        <span className="sr-only">Ping </span>
-                        <span aria-hidden="true">ping </span>
-                        {formatIDR(week.profit.ping)}
-                      </span>
-                      <span>
-                        <span className="sr-only">Nokosly </span>
-                        <span aria-hidden="true">noko </span>
-                        {formatIDR(week.profit.nokosly)}
-                      </span>
-                    </span>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="-mx-3 flex flex-col sm:-mx-4">
+          <div
+            aria-hidden="true"
+            className={cn(
+              'border-b border-border py-1.5 pr-11 pl-3 text-[11px] text-muted-foreground sm:pl-4 sm:pr-12',
+              owner ? GRID : PARTNER_GRID,
+            )}
+          >
+            <span>minggu</span>
+            <span className="hidden text-right @md:block">modal terpakai</span>
+            <span className="text-right">hak teman</span>
+            {owner && <span className="hidden text-right @md:block">profit</span>}
+          </div>
+
+          <ul aria-label={`Modal teman yang terpakai order ${sharing.sharedProviders.join(' + ')} per minggu`}>
+            {weeks.map((week) => {
+              const kept = week.profit ? week.profit.capital - week.commission : null
+              return (
+                <AccordionItem
+                  key={week.week}
+                  open={accordion.openKey === week.week}
+                  onToggle={() => accordion.toggle(week.week)}
+                  className="border-b border-dashed border-border last:border-b-0"
+                  headerClassName="px-3 py-2 pointer-coarse:py-3 sm:px-4"
+                  header={<WeekHeader week={week} owner={owner} />}
+                >
+                  <DetailLine label="modal terpakai" value={formatUSD(week.usedUsd)} />
+                  <DetailLine label="modal kembali" value={formatIDR(week.principal)} />
+                  <DetailLine label="+ komisi" value={formatIDR(week.commission)} />
+                  <DetailLine label="= hak teman" value={formatIDR(week.owed)} strong />
+                  {week.profit && (
+                    <>
+                      <DetailLine
+                        label={
+                          <>
+                            <Swatch source="ping" className="size-2" />
+                            profit ping
+                          </>
+                        }
+                        value={formatIDR(week.profit.ping)}
+                        tone={week.profit.ping < 0 ? 'danger' : undefined}
+                      />
+                      <DetailLine
+                        label={
+                          <>
+                            <Swatch source="nokosly" className="size-2" />
+                            profit nokosly
+                          </>
+                        }
+                        value={formatIDR(week.profit.nokosly)}
+                        tone={week.profit.nokosly < 0 ? 'danger' : undefined}
+                      />
+                      <DetailLine label="dari modal teman" value={formatIDR(week.profit.capital)} />
+                      {kept !== null && (
+                        <DetailLine
+                          label="sisa setelah komisi"
+                          value={formatIDR(kept)}
+                          tone={kept < 0 ? 'danger' : 'success'}
+                        />
+                      )}
+                    </>
+                  )}
+                  {week.current && <DetailNote>minggu ini masih berjalan; angkanya naik tiap ada order baru.</DetailNote>}
+                </AccordionItem>
+              )
+            })}
+          </ul>
+        </div>
       )}
     </Panel>
   )

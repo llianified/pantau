@@ -1,8 +1,11 @@
 'use client'
 
-import { motion, useReducedMotion } from 'motion/react'
+import { LayoutGroup, motion, useReducedMotion } from 'motion/react'
+import { useId } from 'react'
 import { Panel, Swatch } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
+import { ScrubCursor, ScrubReadout } from '@/components/touch/scrub-parts'
+import { useScrub } from '@/components/touch/scrub'
 import { formatDay, formatIDR } from '@/lib/format'
 import type { Stats } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -14,6 +17,9 @@ export function DailyChart({ stats, partner = false }: { stats: Stats; partner?:
   const { daily, total, today } = stats
   const reduceMotion = useReducedMotion()
   const max = Math.max(1, ...daily.map((d) => Math.max(0, d.ping) + Math.max(0, d.nokosly)))
+  const uid = useId()
+  const scrub = useScrub(daily.length)
+  const picked = scrub.index !== null ? daily[scrub.index] : null
 
   return (
     <Panel
@@ -44,10 +50,31 @@ export function DailyChart({ stats, partner = false }: { stats: Stats; partner?:
       )}
 
       <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col gap-1">
-        <div className="flex items-baseline justify-between text-[11px] text-muted-foreground tabular-nums">
+        <div className="flex items-baseline justify-between gap-3 text-[11px] text-muted-foreground tabular-nums">
           <AnimatedNumber value={max} />
+          <ScrubReadout hint="ketuk atau geser bar untuk rincian">
+            {picked && (
+              <>
+                <span className="font-bold text-foreground">{formatDay(picked.day, { day: 'numeric', month: 'short' })}</span>
+                <span className="inline-flex items-center gap-1">
+                  <Swatch source="ping" className="size-2" />
+                  {formatIDR(picked.ping)}
+                  <span className="hidden sm:inline">· {picked.pingOrders} order</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Swatch source="nokosly" className="size-2" />
+                  {formatIDR(picked.nokosly)}
+                  <span className="hidden sm:inline">· {picked.nokoslyOrders} order</span>
+                </span>
+              </>
+            )}
+          </ScrubReadout>
         </div>
-        <div className="relative flex min-h-24 flex-1 items-end gap-1 border-b border-l border-foreground pl-1">
+        <LayoutGroup id={`${uid}-scrub`}>
+        <div
+          {...scrub.bind}
+          className="relative flex min-h-24 flex-1 cursor-crosshair items-end gap-1 border-b border-l border-foreground pl-1 select-none"
+        >
           <span className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-border" />
           <span className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-border" />
           {daily.map((d, i) => {
@@ -55,17 +82,19 @@ export function DailyChart({ stats, partner = false }: { stats: Stats; partner?:
             const noko = Math.max(0, d.nokosly)
             const isToday = d.day === today
             const breathe = isToday && !reduceMotion
+            const lit = scrub.index === null ? isToday : scrub.index === i
             return (
               <motion.div
                 key={d.day}
                 className={cn(
                   'relative flex h-full flex-1 flex-col justify-end',
-                  isToday ? 'text-foreground' : 'text-muted-foreground/45',
+                  'transition-colors duration-150',
+                  lit ? 'text-foreground' : 'text-muted-foreground/45',
                 )}
                 animate={breathe ? { opacity: [0.65, 1, 0.65] } : undefined}
                 transition={breathe ? { duration: 2.4, repeat: Infinity, ease: 'easeInOut' } : undefined}
-                title={`${formatDay(d.day)}: Ping ${formatIDR(d.ping)} (${d.pingOrders} order) · Nokosly ${formatIDR(d.nokosly)} (${d.nokoslyOrders} order) · bonus ${formatIDR(-(d.pingBonus + d.nokoslyBonus))}`}
               >
+                {scrub.index === i && <ScrubCursor />}
                 {noko > 0 && (
                   <motion.div
                     className="hatch border border-b-0 border-current"
@@ -86,9 +115,16 @@ export function DailyChart({ stats, partner = false }: { stats: Stats; partner?:
             )
           })}
         </div>
+        </LayoutGroup>
         <div className="flex gap-1 pl-1 text-center text-[11px] text-muted-foreground tabular-nums">
           {daily.map((d, i) => (
-            <span key={d.day} className={cn('flex-1', d.day === today && 'font-bold text-foreground')}>
+            <span
+              key={d.day}
+              className={cn(
+                'flex-1',
+                (scrub.index === null ? d.day === today : scrub.index === i) && 'font-bold text-foreground',
+              )}
+            >
               {(daily.length - 1 - i) % 2 === 0 ? d.day.slice(8) : ''}
             </span>
           ))}

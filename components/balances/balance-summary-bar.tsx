@@ -1,4 +1,4 @@
-import { AnimatedNumber } from '@/components/motion/animated-number'
+import { RollingNumber } from '@/components/motion/rolling-number'
 import { type BalanceSummary, formatPercent, share, type Tally } from '@/lib/balance-summary'
 import { IDLE_AFTER_DAYS } from '@/lib/balance-types'
 import { cn } from '@/lib/utils'
@@ -70,7 +70,7 @@ export function BalanceSummaryBar({ summary }: { summary: BalanceSummary }) {
               {metric.label}
             </dt>
             <dd className="truncate text-lg font-bold tabular-nums sm:text-xl">
-              <AnimatedNumber value={metric.tally(summary).total} />
+              <RollingNumber value={metric.tally(summary).total} />
             </dd>
             <dd className={cn('truncate text-[11px] tabular-nums', metric.tone ? toneText[metric.tone] : 'text-muted-foreground')}>
               {metric.note(summary)}

@@ -40,7 +40,7 @@ export function BalancesCard({
           </div>
           <Link
             href={saldoHref}
-            className="flex items-center justify-between gap-2 border border-border px-2.5 py-1.5 text-xs transition-colors hover:border-foreground hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background focus-visible:outline-none"
+            className="flex items-center justify-between gap-2 border border-border px-2.5 py-1.5 text-xs transition-[background-color,color,border-color,scale] select-none hover:border-foreground hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background focus-visible:outline-none active:scale-[0.98] pointer-coarse:h-11 pointer-coarse:active:bg-foreground pointer-coarse:active:text-background"
           >
             <span>analitik saldo · {users.toLocaleString('id-ID')} user</span>
             <span aria-hidden="true">{'->'}</span>

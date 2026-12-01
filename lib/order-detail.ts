@@ -48,7 +48,7 @@ export function orderTimeline(order: FeedOrder): TimelineStep[] {
 }
 
 /** Index of the last step the order has reached, for drawing the progress rail. */
-export function timelineReach(steps: TimelineStep[]) {
+export function timelineReach(steps: Pick<TimelineStep, 'state'>[]) {
   let reach = 0
   steps.forEach((step, index) => {
     if (step.state !== 'pending' && step.state !== 'skipped') reach = index
