@@ -11,30 +11,24 @@ type Metric = {
   value: (p: ProjectStats) => number
   format?: NumberFormat
   group?: 'start'
+  /** Owner-only: the server blanks it for a partner, who sees it masked. */
+  secret?: boolean
 }
 
 const METRICS: Metric[] = [
   { label: 'bersih hari ini', value: (p) => p.today.net },
   { label: 'order hari ini', value: (p) => p.today.orders, format: 'count' },
-  { label: 'bersih 7 hari', value: (p) => p.week.net, group: 'start' },
-  { label: 'order 7 hari', value: (p) => p.week.orders, format: 'count' },
-  { label: 'margin / order', value: (p) => (p.week.orders > 0 ? p.week.margin / p.week.orders : 0) },
-  { label: 'bonus 7 hari', value: (p) => -p.week.bonus },
-  { label: 'saldo user', value: (p) => p.wallets.total, group: 'start' },
+  { label: 'bersih 7 hari', value: (p) => p.week.net, group: 'start', secret: true },
+  { label: 'order 7 hari', value: (p) => p.week.orders, format: 'count', secret: true },
+  { label: 'margin / order', value: (p) => (p.week.orders > 0 ? p.week.margin / p.week.orders : 0), secret: true },
+  { label: 'bonus 7 hari', value: (p) => -p.week.bonus, secret: true },
+  { label: 'saldo user', value: (p) => p.wallets.total, group: 'start', secret: true },
   { label: 'user bersaldo', value: (p) => p.wallets.users, format: 'count' },
-]
-
-/** A partner sees margin one day at a time, so their table is today's numbers only; the server blanks the rest. */
-const PARTNER_METRICS: Metric[] = [
-  { label: 'bersih hari ini', value: (p) => p.today.net },
-  { label: 'order hari ini', value: (p) => p.today.orders, format: 'count' },
-  { label: 'margin / order', value: (p) => (p.today.orders > 0 ? p.today.margin / p.today.orders : 0) },
-  { label: 'bonus hari ini', value: (p) => -p.today.bonus },
 ]
 
 export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner?: boolean }) {
   const { projects } = stats
-  const metrics = partner ? PARTNER_METRICS : METRICS
+  // A partner has no 7-day totals, so their composition bar uses today's net.
   const shareOf = (source: OrderSource) => Math.max(0, partner ? projects[source].today.net : projects[source].week.net)
   const shareTotal = shareOf('ping') + shareOf('nokosly')
   const pingShare = shareTotal > 0 ? shareOf('ping') / shareTotal : 0.5
@@ -59,7 +53,7 @@ export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner
           </tr>
         </thead>
         <tbody className="tabular-nums">
-          {metrics.map((metric) => (
+          {METRICS.map((metric) => (
             <tr
               key={metric.label}
               className={cn('border-t border-dashed border-border', metric.group === 'start' && 'border-foreground/60')}
@@ -69,7 +63,11 @@ export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner
               </th>
               {SOURCES.map((source) => (
                 <td key={source} className="py-1.5 pl-2 text-right font-bold">
-                  <AnimatedNumber value={metric.value(projects[source])} format={metric.format ?? 'idr'} />
+                  <AnimatedNumber
+                    value={metric.value(projects[source])}
+                    format={metric.format ?? 'idr'}
+                    masked={partner && metric.secret}
+                  />
                 </td>
               ))}
             </tr>

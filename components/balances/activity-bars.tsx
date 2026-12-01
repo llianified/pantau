@@ -3,13 +3,21 @@
 import { motion } from 'motion/react'
 import { SIZE_FILL, SIZES_DESC, SizeLegend } from '@/components/balances/size-legend'
 import { AccordionItem, DetailLine, DetailNote, useAccordion } from '@/components/touch/accordion-item'
+import { useIsPartner } from '@/components/viewer-context'
 import { Panel } from '@/components/dashboard/panel'
+import { secretText } from '@/components/motion/secret'
 import { average, type BalanceSummary, formatPercent, share } from '@/lib/balance-summary'
 import { type ActivityId, IDLE_ACTIVITIES, SMALL_SIZES } from '@/lib/balance-types'
 import { formatIDR } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const EASE = [0.16, 1, 0.3, 1] as const
+
+/** A partner's amounts are shares of the grand total, not rupiah, so every amount shows masked. */
+function useIDR() {
+  const partner = useIsPartner()
+  return (value: number) => (partner ? secretText() : formatIDR(value))
+}
 
 function RowStats({
   row,
@@ -22,10 +30,11 @@ function RowStats({
   portion: number
   className?: string
 }) {
+  const idr = useIDR()
   return (
     <span className={cn('flex-wrap gap-x-3 text-[11px] font-normal text-muted-foreground tabular-nums', className)}>
       <span>{row.users.toLocaleString('id-ID')} user</span>
-      <span>rata-rata {formatIDR(average(row))}</span>
+      <span>rata-rata {idr(average(row))}</span>
       <span className={cn(idle && portion > 0 && 'text-danger')}>{formatPercent(portion)} dari total</span>
     </span>
   )
@@ -34,6 +43,7 @@ function RowStats({
 export function ActivityBars({ summary }: { summary: BalanceSummary }) {
   const max = Math.max(1, ...summary.activities.map((row) => row.total))
   const accordion = useAccordion<ActivityId>()
+  const idr = useIDR()
 
   return (
     <Panel
@@ -62,7 +72,7 @@ export function ActivityBars({ summary }: { summary: BalanceSummary }) {
                     </span>
                     <span className="flex shrink-0 items-baseline gap-3">
                       <RowStats row={row} idle={idle} portion={portion} className="hidden xl:flex" />
-                      <span className="font-bold tabular-nums">{formatIDR(row.total)}</span>
+                      <span className="font-bold tabular-nums">{idr(row.total)}</span>
                     </span>
                   </span>
 
@@ -113,7 +123,7 @@ export function ActivityBars({ summary }: { summary: BalanceSummary }) {
                       ) : (
                         <>
                           <span className="mr-2 text-[11px] text-muted-foreground">{formatPercent(share(cell.total, row.total))}</span>
-                          {formatIDR(cell.total)}
+                          {idr(cell.total)}
                         </>
                       )
                     }
@@ -121,7 +131,7 @@ export function ActivityBars({ summary }: { summary: BalanceSummary }) {
                   />
                 )
               })}
-              <DetailLine label="total" value={formatIDR(row.total)} strong />
+              <DetailLine label="total" value={idr(row.total)} strong />
               {idle && row.users > 0 && (
                 <DetailNote>
                   {formatPercent(portion)} dari seluruh saldo diam di sini; yang {'< 5rb'} paling mungkin tidak pernah dipakai lagi.
@@ -152,8 +162,8 @@ export function ActivityBars({ summary }: { summary: BalanceSummary }) {
                 {row.label} ({row.range})
               </th>
               <td>{row.users}</td>
-              <td>{formatIDR(row.total)}</td>
-              <td>{formatIDR(average(row))}</td>
+              <td>{idr(row.total)}</td>
+              <td>{idr(average(row))}</td>
               <td>{formatPercent(share(row.total, summary.total))}</td>
             </tr>
           ))}

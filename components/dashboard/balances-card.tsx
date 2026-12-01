@@ -9,11 +9,12 @@ import { cn } from '@/lib/utils'
 export function BalancesCard({
   stats,
   saldoHref,
-  showUserBalances = true,
+  partner = false,
 }: {
   stats: Stats
   saldoHref: string
-  showUserBalances?: boolean
+  /** Masks the user balance amounts, which the server leaves out for a partner. */
+  partner?: boolean
 }) {
   const { liabilities, providers, providersIdr, providerHealth, fxRate } = stats
   const users = liabilities.ping.users + liabilities.nokosly.users
@@ -21,32 +22,30 @@ export function BalancesCard({
 
   return (
     <div className="flex flex-1 flex-col gap-2">
-      {showUserBalances && (
-        <Panel id="liab-title" title="Saldo user tersimpan" className="shrink-0" bodyClassName="gap-2">
-          <p className="text-2xl font-bold tracking-tight tabular-nums">
-            <AnimatedNumber value={liabilities.total} delta="right" />
-          </p>
-          <div className="flex flex-col">
-            <Row
-              source="ping"
-              label={`ping · ${liabilities.ping.users.toLocaleString('id-ID')} user`}
-              value={<AnimatedNumber value={liabilities.ping.total} />}
-            />
-            <Row
-              source="nokosly"
-              label={`nokosly · ${liabilities.nokosly.users.toLocaleString('id-ID')} user`}
-              value={<AnimatedNumber value={liabilities.nokosly.total} />}
-            />
-          </div>
-          <Link
-            href={saldoHref}
-            className="flex items-center justify-between gap-2 border border-border px-2.5 py-1.5 text-xs transition-[background-color,color,border-color,scale] select-none hover:border-foreground hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background focus-visible:outline-none active:scale-[0.98] pointer-coarse:h-11 pointer-coarse:active:bg-foreground pointer-coarse:active:text-background"
-          >
-            <span>analitik saldo · {users.toLocaleString('id-ID')} user</span>
-            <span aria-hidden="true">{'->'}</span>
-          </Link>
-        </Panel>
-      )}
+      <Panel id="liab-title" title="Saldo user tersimpan" className="shrink-0" bodyClassName="gap-2">
+        <p className="text-2xl font-bold tracking-tight tabular-nums">
+          <AnimatedNumber value={liabilities.total} delta="right" masked={partner} />
+        </p>
+        <div className="flex flex-col">
+          <Row
+            source="ping"
+            label={`ping · ${liabilities.ping.users.toLocaleString('id-ID')} user`}
+            value={<AnimatedNumber value={liabilities.ping.total} masked={partner} />}
+          />
+          <Row
+            source="nokosly"
+            label={`nokosly · ${liabilities.nokosly.users.toLocaleString('id-ID')} user`}
+            value={<AnimatedNumber value={liabilities.nokosly.total} masked={partner} />}
+          />
+        </div>
+        <Link
+          href={saldoHref}
+          className="flex items-center justify-between gap-2 border border-border px-2.5 py-1.5 text-xs transition-[background-color,color,border-color,scale] select-none hover:border-foreground hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background focus-visible:outline-none active:scale-[0.98] pointer-coarse:h-11 pointer-coarse:active:bg-foreground pointer-coarse:active:text-background"
+        >
+          <span>analitik saldo · {users.toLocaleString('id-ID')} user</span>
+          <span aria-hidden="true">{'->'}</span>
+        </Link>
+      </Panel>
 
       <Panel
         id="provider-title"

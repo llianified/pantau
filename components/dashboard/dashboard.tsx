@@ -97,7 +97,7 @@ export function Dashboard({
                 active={tab}
                 className="lg:col-span-3 lg:col-start-10 lg:row-span-2 lg:row-start-1"
               >
-                <BalancesCard stats={data} saldoHref={preview ? '/dev/saldo' : '/saldo'} showUserBalances={!partner} />
+                <BalancesCard stats={data} saldoHref={preview ? '/dev/saldo' : '/saldo'} partner={partner} />
               </TabPane>
             </SwipePanes>
             <DashboardTabs tabs={tabs} active={tab} onChange={setTab} />

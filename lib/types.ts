@@ -12,12 +12,9 @@ export type ProviderBalance = {
 export type ProviderHealth = {
   id: string
   name: string
-  /** Average USD per day that completed orders cost this provider over the last 7 days; left out for partners. */
+  /** Average USD per day that completed orders cost this provider over the last 7 days. */
   burnUsdPerDay?: number
-  /**
-   * Days the latest balance lasts at that pace; null without a fresh balance reading or without any spend. Left out for
-   * partners: with the balance they see, it would give the spend back. They only get `lowRunway`.
-   */
+  /** Days the latest balance lasts at that pace; null without a fresh balance reading or without any spend. */
   runwayDays?: number | null
   /** Orders created today that have ended: got a code, or were cancelled, expired or failed. */
   done: number
@@ -29,7 +26,6 @@ export type ProviderHealth = {
 /** Counts behind the "masalah" filters of the order and topup pages; null when the count could not be read. */
 export type HubAlerts = {
   orderIssues: number | null
-  /** Left out for partners, who cannot open the topup page. */
   topupIssues?: number | null
 }
 

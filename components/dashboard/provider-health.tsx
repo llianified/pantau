@@ -23,7 +23,7 @@ function Cell({ label, children, warn }: { label: string; children: React.ReactN
 /** Under a provider's balance: how long it lasts at the last 7 days' pace, and how today's orders through it ended. */
 export function ProviderHealthStats({ health }: { health: ProviderHealth }) {
   const ended = health.done + health.failed
-  // A partner's stats carry no runway or spend, only whether it is low (shown as a tag on the provider).
+  // Without a 7-day spend there is no runway to show.
   const showRunway = health.runwayDays !== undefined
 
   return (

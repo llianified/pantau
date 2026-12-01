@@ -236,7 +236,7 @@ export function SwipeSides({ panels, label = 'sisi order' }: { panels: [React.Re
   )
 }
 
-export function OrderDetail({ order, partner }: { order: FeedOrder; partner: boolean }) {
+export function OrderDetail({ order }: { order: FeedOrder }) {
   const reduceMotion = useReducedMotion()
   const wide = useMediaQuery('(min-width: 1024px)')
   const nowMs = useNow()
@@ -295,35 +295,29 @@ export function OrderDetail({ order, partner }: { order: FeedOrder; partner: boo
       value: order.closedAt ? formatDateTime(order.closedAt) : running ? 'masih jalan' : 'tidak tercatat',
       tone: order.closedAt ? undefined : 'muted',
     },
+    { label: 'modal', value: order.cost !== null ? formatIDR(order.cost) : '—', tone: order.cost === null ? 'muted' : undefined },
+    {
+      label: 'kurs',
+      value:
+        order.costUsd !== null && order.fxRate !== null
+          ? `${formatUSD(order.costUsd)} × ${formatIDR(order.fxRate)}`
+          : order.costUsd !== null
+            ? formatUSD(order.costUsd)
+            : '—',
+      tone: order.costUsd === null ? 'muted' : undefined,
+    },
+    {
+      label: 'margin',
+      value: order.margin !== null ? formatIDR(order.margin, { sign: true }) : running ? 'belum final' : 'tidak dihitung',
+      tone: order.margin === null ? 'muted' : order.margin < 0 ? 'danger' : 'success',
+    },
   ]
-
-  if (!partner) {
-    adminLines.push(
-      { label: 'modal', value: order.cost !== null ? formatIDR(order.cost) : '—', tone: order.cost === null ? 'muted' : undefined },
-      {
-        label: 'kurs',
-        value:
-          order.costUsd !== null && order.fxRate !== null
-            ? `${formatUSD(order.costUsd)} × ${formatIDR(order.fxRate)}`
-            : order.costUsd !== null
-              ? formatUSD(order.costUsd)
-              : '—',
-        tone: order.costUsd === null ? 'muted' : undefined,
-      },
-      {
-        label: 'margin',
-        value: order.margin !== null ? formatIDR(order.margin, { sign: true }) : running ? 'belum final' : 'tidak dihitung',
-        tone: order.margin === null ? 'muted' : order.margin < 0 ? 'danger' : 'success',
-      },
-    )
-    if (order.refunded > 0 && net !== null) {
-      adminLines.push({ label: 'margin bersih', value: formatIDR(net, { sign: true }), tone: net < 0 ? 'danger' : 'success' })
-    }
+  if (order.refunded > 0 && net !== null) {
+    adminLines.push({ label: 'margin bersih', value: formatIDR(net, { sign: true }), tone: net < 0 ? 'danger' : 'success' })
   }
 
-  const adminNote = partner ? 'modal, kurs, dan margin hanya terlihat oleh pengelola.' : undefined
   const userPanel = <SidePanel title={SIDES[0]} lines={userLines} heading={wide} />
-  const adminPanel = <SidePanel title={SIDES[1]} lines={adminLines} note={adminNote} heading={wide} />
+  const adminPanel = <SidePanel title={SIDES[1]} lines={adminLines} heading={wide} />
 
   return (
     <motion.div

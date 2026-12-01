@@ -3,8 +3,10 @@
 import { LayoutGroup, motion } from 'motion/react'
 import { useId } from 'react'
 import { Panel } from '@/components/dashboard/panel'
+import { secretText } from '@/components/motion/secret'
 import { useScrub } from '@/components/touch/scrub'
 import { ScrubCursor, ScrubReadout } from '@/components/touch/scrub-parts'
+import { useIsPartner } from '@/components/viewer-context'
 import { type BalanceSummary, formatCompactIDR, formatPercent, share } from '@/lib/balance-summary'
 import { AGE_WEEKS, IDLE_AFTER_DAYS } from '@/lib/balance-types'
 import { formatIDR } from '@/lib/format'
@@ -25,6 +27,10 @@ export function AgeChart({ summary }: { summary: BalanceSummary }) {
   const uid = useId()
   const scrub = useScrub(ages.length)
   const picked = scrub.index !== null ? ages[scrub.index] : null
+  // A partner's amounts are shares of the grand total, not rupiah, so every amount shows masked.
+  const partner = useIsPartner()
+  const idr = (value: number) => (partner ? secretText() : formatIDR(value))
+  const compact = (value: number) => (partner ? secretText('count') : formatCompactIDR(value))
 
   return (
     <Panel
@@ -45,22 +51,22 @@ export function AgeChart({ summary }: { summary: BalanceSummary }) {
       }
     >
       <p className="text-xs text-muted-foreground text-pretty tabular-nums">
-        # {formatIDR(summary.idle.total)} ({formatPercent(share(summary.idle.total, summary.total))}) diam lebih dari{' '}
+        # {idr(summary.idle.total)} ({formatPercent(share(summary.idle.total, summary.total))}) diam lebih dari{' '}
         {IDLE_AFTER_DAYS} hari. Area merah mulai minggu ke-{FIRST_IDLE_WEEK}.
       </p>
 
       <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col gap-1">
         <div className="flex items-baseline justify-between gap-3 text-[11px] text-muted-foreground tabular-nums">
-          <span>{formatCompactIDR(max)}</span>
+          <span>{compact(max)}</span>
           <ScrubReadout hint="ketuk atau geser bar untuk rincian">
             {picked && (
               <>
                 <span className={cn('font-bold', picked.week >= FIRST_IDLE_WEEK ? 'text-danger' : 'text-foreground')}>
                   minggu {weekLabel(picked.week)}
                 </span>
-                <span className="text-foreground">{formatIDR(picked.total)}</span>
+                <span className="text-foreground">{idr(picked.total)}</span>
                 <span>{picked.users.toLocaleString('id-ID')} user</span>
-                <span className="text-warning">{'< 5rb '}{formatCompactIDR(picked.small)}</span>
+                <span className="text-warning">{'< 5rb '}{compact(picked.small)}</span>
               </>
             )}
           </ScrubReadout>
@@ -136,8 +142,8 @@ export function AgeChart({ summary }: { summary: BalanceSummary }) {
             <tr key={bin.week}>
               <th scope="row">{weekLabel(bin.week)}</th>
               <td>{bin.users}</td>
-              <td>{formatIDR(bin.total)}</td>
-              <td>{formatIDR(bin.small)}</td>
+              <td>{idr(bin.total)}</td>
+              <td>{idr(bin.small)}</td>
             </tr>
           ))}
         </tbody>

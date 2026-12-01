@@ -1,4 +1,6 @@
 import { Panel, Swatch } from '@/components/dashboard/panel'
+import { secretText } from '@/components/motion/secret'
+import { useIsPartner } from '@/components/viewer-context'
 import { average, type BalanceSummary, formatPercent, share } from '@/lib/balance-summary'
 import { IDLE_AFTER_DAYS, SMALL_BALANCE_BELOW } from '@/lib/balance-types'
 import { formatIDR } from '@/lib/format'
@@ -19,13 +21,16 @@ export function BalanceInsights({
   perSource: Partial<Record<OrderSource, BalanceSummary>>
 }) {
   const small = formatIDR(SMALL_BALANCE_BELOW)
+  // A partner's amounts are shares of the grand total, not rupiah, so every amount shows masked.
+  const partner = useIsPartner()
+  const idr = (value: number) => (partner ? secretText() : formatIDR(value))
   const findings: Finding[] = [
     {
       key: 'idle',
       tone: share(summary.idle.total, summary.total) >= 0.2 ? 'danger' : undefined,
       text: (
         <>
-          <B>{formatPercent(share(summary.idle.total, summary.total))}</B> saldo ({formatIDR(summary.idle.total)}) milik{' '}
+          <B>{formatPercent(share(summary.idle.total, summary.total))}</B> saldo ({idr(summary.idle.total)}) milik{' '}
           {summary.idle.users.toLocaleString('id-ID')} user yang diam lebih dari {IDLE_AFTER_DAYS} hari.
         </>
       ),
@@ -36,7 +41,7 @@ export function BalanceInsights({
       text: (
         <>
           <B>{formatPercent(share(summary.small.users, summary.users))}</B> user bersaldo cuma menyisakan di bawah {small} —
-          totalnya {formatIDR(summary.small.total)}.
+          totalnya {idr(summary.small.total)}.
         </>
       ),
     },
@@ -45,7 +50,7 @@ export function BalanceInsights({
       tone: 'danger',
       text: (
         <>
-          Kecil <span className="text-muted-foreground">dan</span> mengendap: <B>{formatIDR(summary.smallIdle.total)}</B> dari{' '}
+          Kecil <span className="text-muted-foreground">dan</span> mengendap: <B>{idr(summary.smallIdle.total)}</B> dari{' '}
           {summary.smallIdle.users.toLocaleString('id-ID')} user. Ini yang paling mungkin tidak pernah dipakai lagi.
         </>
       ),
@@ -54,8 +59,8 @@ export function BalanceInsights({
       key: 'avg',
       text: (
         <>
-          Rata-rata saldo user aktif <B>{formatIDR(average(summary.active))}</B> vs mengendap{' '}
-          <B>{formatIDR(average(summary.idle))}</B>.
+          Rata-rata saldo user aktif <B>{idr(average(summary.active))}</B> vs mengendap{' '}
+          <B>{idr(average(summary.idle))}</B>.
         </>
       ),
     },
@@ -66,7 +71,7 @@ export function BalanceInsights({
       key: 'never',
       text: (
         <>
-          {summary.never.users.toLocaleString('id-ID')} user punya saldo ({formatIDR(summary.never.total)}) tapi belum pernah
+          {summary.never.users.toLocaleString('id-ID')} user punya saldo ({idr(summary.never.total)}) tapi belum pernah
           order atau topup — biasanya bonus atau referral.
         </>
       ),

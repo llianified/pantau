@@ -4,6 +4,7 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { useEffect, useRef, useState } from 'react'
 import { Tag } from '@/components/dashboard/panel'
 import { FORMATS, MIN_CHANGE, type NumberFormat, useSignificantChange } from '@/components/motion/animated-number'
+import { Secret } from '@/components/motion/secret'
 import { cn } from '@/lib/utils'
 
 // Three stacked copies of 0–9 let a digit keep spinning in the trend direction across the 9 → 0 wrap.
@@ -94,6 +95,7 @@ export function RollingNumber({
   goodWhen,
   delta = false,
   className,
+  masked = false,
 }: {
   value: number
   format?: NumberFormat
@@ -103,6 +105,8 @@ export function RollingNumber({
   /** Float a delta chip above the number after each significant change. */
   delta?: boolean
   className?: string
+  /** Show a placeholder instead: the partner's view of an owner-only number. */
+  masked?: boolean
 }) {
   const text = FORMATS[format](value)
   const change = useSignificantChange(value, minChange ?? MIN_CHANGE[format])
@@ -119,6 +123,8 @@ export function RollingNumber({
   useEffect(() => {
     setMounted(true)
   }, [])
+
+  if (masked) return <Secret format={format} className={className} />
 
   const up = (change?.diff ?? 0) > 0
   const tone = goodWhen ? (up === (goodWhen === 'up') ? 'success' : 'danger') : null

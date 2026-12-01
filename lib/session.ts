@@ -2,7 +2,7 @@ export const SESSION_COOKIE = 'dash_session'
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30
 const PARTNER_PREFIX = 'partner'
 
-/** owner sees the whole hub; partner (PARTNER_PASSWORD) sees only the profit split. */
+/** owner sees the whole hub; partner (PARTNER_PASSWORD) sees every page but gaji, with some business figures masked. */
 export type Role = 'owner' | 'partner'
 
 const encoder = new TextEncoder()
@@ -50,12 +50,7 @@ export async function readSessionRole(token: string | undefined): Promise<Role |
   return expected !== null && safeEqual(signature, expected) ? role : null
 }
 
-/** Owner or partner: for the operational routes both may watch. */
-export async function verifyViewerToken(token: string | undefined) {
-  return (await readSessionRole(token)) !== null
-}
-
-/** True only for the owner, so every existing owner-only route stays closed to partners. */
+/** True only for the owner, so every owner-only route (gaji) stays closed to partners. */
 export async function verifySessionToken(token: string | undefined) {
   return (await readSessionRole(token)) === 'owner'
 }

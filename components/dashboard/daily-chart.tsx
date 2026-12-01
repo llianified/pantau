@@ -39,15 +39,13 @@ export function DailyChart({ stats, partner = false }: { stats: Stats; partner?:
         </div>
       }
     >
-      {!partner && (
-        <p className="text-xs text-muted-foreground tabular-nums">
-          # rata-rata bersih 7 hari:{' '}
-          <span className="font-bold text-foreground">
-            <AnimatedNumber value={total.avgNetPerDay} />
-            /hari
-          </span>
-        </p>
-      )}
+      <p className="text-xs text-muted-foreground tabular-nums">
+        # rata-rata bersih 7 hari:{' '}
+        <span className="font-bold text-foreground">
+          <AnimatedNumber value={total.avgNetPerDay} masked={partner} />
+          /hari
+        </span>
+      </p>
 
       <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col gap-1">
         <div className="flex items-baseline justify-between gap-3 text-[11px] text-muted-foreground tabular-nums">

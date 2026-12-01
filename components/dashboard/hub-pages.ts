@@ -1,14 +1,20 @@
 export type HubPage = 'dashboard' | 'order' | 'topup' | 'saldo' | 'gaji' | 'investasi'
 
 /**
- * `partner` marks the pages a friend's account may open; everything else stays owner-only. `blurb` is the one-line
- * description the hub menu prints under each path.
+ * `partner` marks the pages a friend's account may open (each with its figures masked, see lib/partner-access.ts);
+ * everything else stays owner-only. `blurb` is the one-line description the hub menu prints under each path.
  */
 export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: string; path: string; blurb: string; partner?: boolean }[] = [
   { id: 'dashboard', label: 'hub', href: '/', devHref: '/dev', path: '~/hub', blurb: 'margin hari ini, proyek, grafik', partner: true },
   { id: 'order', label: 'order', href: '/orders', devHref: '/dev/orders', path: '~/order', blurb: 'order masuk, realtime', partner: true },
-  { id: 'topup', label: 'topup', href: '/topups', devHref: '/dev/topups', path: '~/topup', blurb: 'topup saldo user' },
-  { id: 'saldo', label: 'saldo', href: '/saldo', devHref: '/dev/saldo', path: '~/saldo', blurb: 'saldo dan umur dana user' },
+  {
+    id: 'topup', label: 'topup', href: '/topups', devHref: '/dev/topups', path: '~/topup', blurb: 'topup saldo user',
+    partner: true,
+  },
+  {
+    id: 'saldo', label: 'saldo', href: '/saldo', devHref: '/dev/saldo', path: '~/saldo', blurb: 'saldo dan umur dana user',
+    partner: true,
+  },
   { id: 'gaji', label: 'gaji', href: '/gaji', devHref: '/dev/gaji', path: '~/gaji', blurb: 'gaji dan pelunasan defisit' },
   {
     id: 'investasi', label: 'investasi', href: '/investasi', devHref: '/dev/investasi', path: '~/investasi',
@@ -25,7 +31,7 @@ export const HUB_TABS = [
 
 export type HubTabId = (typeof HUB_TABS)[number]['id']
 
-/** A friend sees every hub tab, but only per-day margin: the 7-day totals and stored user balances stay with the owner. */
+/** A friend sees every hub tab; the 7-day totals and user balance amounts in them show masked. */
 const PARTNER_TAB_IDS: readonly HubTabId[] = ['hari-ini', 'proyek', 'grafik', 'saldo']
 
 export function hubTabsFor(partner: boolean) {

@@ -1,4 +1,5 @@
 import { RollingNumber } from '@/components/motion/rolling-number'
+import { useIsPartner } from '@/components/viewer-context'
 import { type BalanceSummary, formatPercent, share, type Tally } from '@/lib/balance-summary'
 import { IDLE_AFTER_DAYS } from '@/lib/balance-types'
 import { cn } from '@/lib/utils'
@@ -48,6 +49,8 @@ const toneText = {
 }
 
 export function BalanceSummaryBar({ summary }: { summary: BalanceSummary }) {
+  // A partner's amounts are shares of the grand total, not rupiah; the user counts and percentages stay exact.
+  const partner = useIsPartner()
   return (
     <section aria-labelledby="balance-summary-title" className="shrink-0">
       <h2 id="balance-summary-title" className="sr-only">
@@ -70,7 +73,7 @@ export function BalanceSummaryBar({ summary }: { summary: BalanceSummary }) {
               {metric.label}
             </dt>
             <dd className="truncate text-lg font-bold tabular-nums sm:text-xl">
-              <RollingNumber value={metric.tally(summary).total} />
+              <RollingNumber value={metric.tally(summary).total} masked={partner} />
             </dd>
             <dd className={cn('truncate text-[11px] tabular-nums', metric.tone ? toneText[metric.tone] : 'text-muted-foreground')}>
               {metric.note(summary)}

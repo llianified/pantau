@@ -4,9 +4,11 @@ import { ArrowUpRight } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
+import { Secret } from '@/components/motion/secret'
 import { CopyId, formatDateTime, type Line, SIDES, SidePanel, SwipeSides } from '@/components/orders/order-detail'
 import { type RailStep, StepRail } from '@/components/orders/order-timeline'
 import { LINE_VARIANTS, PANEL_VARIANTS, useMediaQuery, useNow } from '@/components/orders/touch'
+import { useIsPartner } from '@/components/viewer-context'
 import { formatIDR } from '@/lib/format'
 import { formatClock, msBetween } from '@/lib/order-detail'
 import { ISSUE_TONE } from '@/lib/status-tones'
@@ -47,6 +49,8 @@ function topupSteps(topup: FeedTopup): RailStep[] {
 
 export function TopupDetail({ topup }: { topup: FeedTopup }) {
   const reduceMotion = useReducedMotion()
+  // A partner's feed zeroes every amount, so those lines show masked.
+  const partner = useIsPartner()
   const wide = useMediaQuery('(min-width: 1024px)')
   const nowMs = useNow()
   const progress = useScramble(true, 640)
@@ -58,13 +62,28 @@ export function TopupDetail({ topup }: { topup: FeedTopup }) {
 
   const userLines: Line[] = [
     { label: 'akun', value: typed(topup.user ?? '—', 7), caseSensitive: true },
-    { label: 'dibayar', value: formatIDR(topup.paid) },
-    { label: 'biaya + kode unik', value: fee > 0 ? formatIDR(fee) : '—', tone: fee > 0 ? undefined : 'muted' },
-    { label: 'saldo masuk', value: formatIDR(topup.credited), tone: topup.status === 'lunas' ? 'success' : 'muted' },
+    { label: 'dibayar', value: partner ? <Secret /> : formatIDR(topup.paid) },
+    {
+      label: 'biaya + kode unik',
+      value: partner ? <Secret /> : fee > 0 ? formatIDR(fee) : '—',
+      tone: partner || fee > 0 ? undefined : 'muted',
+    },
+    {
+      label: 'saldo masuk',
+      value: partner ? <Secret /> : formatIDR(topup.credited),
+      tone: topup.status === 'lunas' ? 'success' : 'muted',
+    },
     {
       label: 'bonus',
-      value: topup.bonus ? formatIDR(topup.bonus, { sign: true }) : '—',
-      tone: topup.bonus ? 'success' : 'muted',
+      value:
+        partner && topup.bonus !== null ? (
+          <Secret format="idr-signed" />
+        ) : topup.bonus ? (
+          formatIDR(topup.bonus, { sign: true })
+        ) : (
+          '—'
+        ),
+      tone: partner && topup.bonus !== null ? undefined : topup.bonus ? 'success' : 'muted',
     },
     {
       label: 'status',

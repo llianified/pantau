@@ -52,7 +52,8 @@ export function TopupFeedView({
     setDetailOpen(false)
   }
 
-  const { data, error, isValidating } = useSWR(`${endpoint}?${topupQueryString(query)}`, fetchFeed, {
+  const separator = endpoint.includes('?') ? '&' : '?'
+  const { data, error, isValidating } = useSWR(`${endpoint}${separator}${topupQueryString(query)}`, fetchFeed, {
     refreshInterval: REFRESH_MS,
     fallbackData: useInitial ? initial : undefined,
     revalidateOnMount: !useInitial,

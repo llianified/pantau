@@ -2,6 +2,7 @@
 
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { useEffect, useState } from 'react'
+import { Secret } from '@/components/motion/secret'
 import { formatIDR, formatUSD } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -56,6 +57,7 @@ export function AnimatedNumber({
   deltaTone = true,
   deltaClassName,
   className,
+  masked = false,
 }: {
   value: number
   format?: NumberFormat
@@ -64,6 +66,8 @@ export function AnimatedNumber({
   deltaTone?: boolean
   deltaClassName?: string
   className?: string
+  /** Show a placeholder instead: the partner's view of an owner-only number. */
+  masked?: boolean
 }) {
   const reduceMotion = useReducedMotion()
   const motionValue = useMotionValue(value)
@@ -78,6 +82,8 @@ export function AnimatedNumber({
     const controls = animate(motionValue, value, { duration: 0.9, ease: [0.16, 1, 0.3, 1] })
     return () => controls.stop()
   }, [value, reduceMotion, motionValue])
+
+  if (masked) return <Secret format={format} className={className} />
 
   const up = (change?.diff ?? 0) > 0
   const formatDelta = format === 'idr-signed' ? FORMATS.idr : FORMATS[format]
