@@ -26,6 +26,8 @@ type Allocation = {
   capitalCents?: number
   /** WIB day the deposit joined; older Ping deploys leave it out, so the start date stands in. */
   depositDate?: string
+  /** Provider account holding the deposit, only its orders spend it; null for the manager, absent on older Ping deploys. */
+  depositProvider?: string | null
   /** Commission rate in basis points. */
   shareBps: number
   /** The friend's money held outside the deposit account, in USD; older Ping deploys leave it out, which means none. */
@@ -43,14 +45,36 @@ type PingAnswer = {
   generated_at: string
   enabled: boolean
   start_date: string
+  /** The account a deposit without a provider sits in. */
+  provider?: string
+  /** Every account holding a deposit; older Ping deploys leave it out. */
+  providers?: string[]
   notes: string[]
   result: { allocations: Allocation[] } | null
 }
 
-/** Only orders bought through the accounts the deposits went into spend the friends' capital; other providers run on the manager's money. */
-const heldProviders = new Set(config.sharingProviders.map(providerKey))
-const heldLabels = config.sharingProviders.map(providerLabel)
-const NOTES = sharingNotes(heldLabels.join(' + '))
+/**
+ * Only orders bought through the accounts the deposits went into spend the friends' capital; other providers run on the
+ * manager's money. Ping names each friend's account; older deploys name none, so SHARING_PROVIDERS stands in as one shared pool.
+ */
+export function depositAccounts(ping: Pick<PingAnswer, 'provider' | 'providers'>) {
+  const perFriend = Array.isArray(ping.providers) && ping.providers.length > 0
+  const ids = perFriend ? (ping.providers as string[]) : config.sharingProviders
+  const fallback = ping.provider ?? ids[0] ?? ''
+  return {
+    perFriend,
+    ids,
+    labels: ids.map(providerLabel),
+    /** The pool and label of one friend's deposit; without per-friend accounts everyone shares the unnamed pool. */
+    of(depositProvider: string | null | undefined) {
+      if (!perFriend) return { provider: undefined, providerLabel: ids.length === 1 ? providerLabel(ids[0]) : undefined }
+      const id = depositProvider ?? fallback
+      return { provider: providerKey(id), providerLabel: providerLabel(id) }
+    },
+  }
+}
+
+type DepositAccounts = ReturnType<typeof depositAccounts>
 
 async function fetchPing(): Promise<PingAnswer> {
   const base = process.env.PING_ADMIN_URL
@@ -94,7 +118,7 @@ type PingCostRow = { at: string | Date; provider: string; cost_usd: string | nul
 type NokoslyCostRow = { at: string | Date; provider: string; cost_usd: string | null; fx_rate: string | null; price_idr: number; refunded: boolean }
 
 /** Completed deposit-account orders of both apps since `fromDate` 00:00 WIB. Ones without a cost are kept, to be counted as uncosted. */
-async function loadHeldOrders(fromDate: string): Promise<SharingOrder[]> {
+async function loadHeldOrders(fromDate: string, accounts: DepositAccounts, investors: readonly SharingInvestor[]): Promise<SharingOrder[]> {
   if (!process.env.PING_DATABASE_URL) throw new ProfitSharingSetupError('Isi PING_DATABASE_URL di Vars')
   if (!process.env.NOKOSLY_DATABASE_URL) throw new ProfitSharingSetupError('Isi NOKOSLY_DATABASE_URL di Vars')
   const from = new Date(wibStartMs(fromDate))
@@ -106,11 +130,14 @@ async function loadHeldOrders(fromDate: string): Promise<SharingOrder[]> {
       throw dbError('NOKOSLY', error)
     }),
   ])) as [PingCostRow[], NokoslyCostRow[]]
-  const held = (provider: string) => heldProviders.has(providerKey(provider))
+  const heldKeys = new Set([...accounts.ids.map(providerKey), ...investors.flatMap((investor) => investor.provider ?? [])])
+  const held = (provider: string) => heldKeys.has(providerKey(provider))
+  const pool = (provider: string) => (accounts.perFriend ? providerKey(provider) : undefined)
   return [
     ...pingRows.filter((row) => held(row.provider)).map((row): SharingOrder => ({
       at: new Date(row.at).getTime(),
       source: 'ping',
+      provider: pool(row.provider),
       costUsd: row.cost_usd,
       fxRate: row.fx_rate,
       priceIdr: Number(row.price_idr),
@@ -119,6 +146,7 @@ async function loadHeldOrders(fromDate: string): Promise<SharingOrder[]> {
     ...nokoslyRows.filter((row) => held(row.provider)).map((row): SharingOrder => ({
       at: new Date(row.at).getTime(),
       source: 'nokosly',
+      provider: pool(row.provider),
       costUsd: row.cost_usd,
       fxRate: row.fx_rate,
       priceIdr: Number(row.price_idr),
@@ -167,12 +195,14 @@ async function loadProfitSharing(now: Date): Promise<ProfitSharing> {
   }
 
   const fxRate = await loadFxRate()
+  const accounts = depositAccounts(ping)
   const investors: SharingInvestor[] = allocations.flatMap((allocation) =>
     allocation.role === 'manager'
       ? []
       : {
           id: allocation.id,
           name: allocation.name,
+          ...accounts.of(allocation.depositProvider),
           depositCents: Math.max(allocation.capitalCents ?? 0, 0),
           depositDate: allocation.depositDate ?? ping.start_date,
           bps: allocation.shareBps,
@@ -181,15 +211,15 @@ async function loadProfitSharing(now: Date): Promise<ProfitSharing> {
           heldIdr: Number(allocation.heldIdr ?? 0) || 0,
         },
   )
-  const orders = ping.enabled && investors.length > 0 ? await loadHeldOrders(ping.start_date) : []
+  const orders = ping.enabled && investors.length > 0 ? await loadHeldOrders(ping.start_date, accounts, investors) : []
   return computeProfitSharing({
     enabled: ping.enabled,
     startDate: ping.start_date,
     investors,
     orders,
     fxRate,
-    notes: NOTES,
-    sharedProviders: heldLabels,
+    notes: sharingNotes(accounts.labels.join(' + ')),
+    sharedProviders: accounts.labels,
     now,
   })
 }

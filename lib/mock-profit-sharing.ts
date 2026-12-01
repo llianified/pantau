@@ -70,6 +70,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
     return {
       id: friend.id,
       name: friend.name,
+      provider: 'VAK-SMS',
       depositUsd: friend.depositUsd,
       depositDate: addDays(firstWeek, friend.weekOffset * 7),
       returnPercent: friend.returnPercent,

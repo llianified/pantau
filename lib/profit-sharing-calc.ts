@@ -13,6 +13,11 @@ export type SharingSource = 'ping' | 'nokosly'
 export type SharingOrder = {
   at: number
   source: SharingSource
+  /**
+   * providerKey of the account it was bought through; only deposits in that account pay for it. Absent means the one shared
+   * pool Ping had before friends could pick a provider, like an investor without one.
+   */
+  provider?: string
   /** Provider cost in USD (numeric, 4 decimals); null when the app never learned it. */
   costUsd: string | null
   /** Rupiah per USD the order was priced at, before any buffer. */
@@ -24,10 +29,12 @@ export type SharingOrder = {
 
 /**
  * `heldUsd` is money held outside the deposit account and `heldIdr` the rupiah Ping values it at (its purchase rate). It never
- * enters the spend-down; `heldIdr` is added to what the friend is owed, without commission.
+ * enters the spend-down; `heldIdr` is added to what the friend is owed, without commission. `provider` is the providerKey of
+ * the account the deposit sits in (matched against SharingOrder.provider) and `providerLabel` how the page names it.
  */
 export type SharingInvestor = {
   id: string; name: string; depositCents: number; depositDate: string; bps: number; paid: number; heldUsd?: number; heldIdr?: number
+  provider?: string; providerLabel?: string
 }
 
 export type SharingInput = {
@@ -72,23 +79,26 @@ export function parseFixed(value: string | null, scale: bigint) {
   return BigInt(match[1]) * scale + BigInt((match[2] ?? '').slice(0, digits).padEnd(digits, '0') || '0')
 }
 
-type Tranche = { investor: number; at: number; units: bigint; left: bigint; bps: bigint }
+type Tranche = { investor: number; pool: string; at: number; units: bigint; left: bigint; bps: bigint }
 type Tally = { used: bigint; principal: bigint; commission: bigint; runningPrincipal: bigint; runningCommission: bigint }
 type WeekTally = { used: bigint; principal: bigint; commission: bigint; total: bigint; capital: bigint; ping: bigint; nokosly: bigint }
 
 const emptyWeek = (): WeekTally => ({ used: 0n, principal: 0n, commission: 0n, total: 0n, capital: 0n, ping: 0n, nokosly: 0n })
 
 /**
- * Pays each order's provider cost out of friends' deposits, earliest first. Every dollar spent from a deposit is owed back to its
- * friend at that order's rate with the fixed commission on top; whatever the order earned beyond that is the manager's. Once every
- * deposit is spent, orders run on the manager's money until a newer deposit lands.
+ * Pays each order's provider cost out of the friends' deposits in that provider's account, earliest first. Every dollar spent
+ * from a deposit is owed back to its friend at that order's rate with the fixed commission on top; whatever the order earned
+ * beyond that is the manager's. Once a provider's deposits are spent, its orders run on the manager's money there until a newer
+ * deposit lands in it.
  */
 function spendCapital(input: SharingInput) {
   const { investors, orders, startDate, now } = input
   const tranches: Tranche[] = investors
     .flatMap((investor, index) => {
       const units = BigInt(Math.max(investor.depositCents, 0)) * CENT_UNITS
-      return units > 0n ? [{ investor: index, at: wibStartMs(investor.depositDate), units, left: units, bps: BigInt(investor.bps) }] : []
+      return units > 0n
+        ? [{ investor: index, pool: investor.provider ?? '', at: wibStartMs(investor.depositDate), units, left: units, bps: BigInt(investor.bps) }]
+        : []
     })
     .sort((a, b) => a.at - b.at || a.investor - b.investor)
   const tallies: Tally[] = investors.map(() => ({ used: 0n, principal: 0n, commission: 0n, runningPrincipal: 0n, runningCommission: 0n }))
@@ -96,7 +106,9 @@ function spendCapital(input: SharingInput) {
   const startMs = wibStartMs(startDate)
   const nowMs = now.getTime()
   const currentWeek = mondayOf(wibDay(nowMs))
-  const open: Tranche[] = []
+  // Open deposits per provider account, earliest first; `openCount` spans every account, for when all capital is spent.
+  const open = new Map<string, Tranche[]>()
+  let openCount = 0
   let depositUnits = 0n
   let usedUnits = 0n
   let exhaustedAt: number | null = null
@@ -105,8 +117,12 @@ function spendCapital(input: SharingInput) {
   let next = 0
   const fund = (until: number) => {
     for (; next < tranches.length && tranches[next].at <= until; next += 1) {
-      open.push(tranches[next])
-      depositUnits += tranches[next].units
+      const tranche = tranches[next]
+      const pool = open.get(tranche.pool)
+      if (pool) pool.push(tranche)
+      else open.set(tranche.pool, [tranche])
+      openCount += 1
+      depositUnits += tranche.units
       exhaustedAt = null
     }
   }
@@ -125,10 +141,11 @@ function spendCapital(input: SharingInput) {
     weeks.set(week, tally)
     const refunded = Math.min(Math.max(order.refundedIdr, 0), order.priceIdr)
     const margin = BigInt(order.priceIdr - refunded) * MARGIN_SCALE - cost * fx
-    const hadCapital = open.length > 0
+    const pool = open.get(order.provider ?? '') ?? []
+    const hadCapital = pool.length > 0
     let paid = 0n
-    while (paid < cost && open.length > 0) {
-      const tranche = open[0]
+    while (paid < cost && pool.length > 0) {
+      const tranche = pool[0]
       const take = tranche.left < cost - paid ? tranche.left : cost - paid
       tranche.left -= take
       paid += take
@@ -145,13 +162,16 @@ function spendCapital(input: SharingInput) {
       tally.used += take
       tally.principal += principal
       tally.commission += commission
-      if (tranche.left === 0n) open.shift()
+      if (tranche.left === 0n) {
+        pool.shift()
+        openCount -= 1
+      }
     }
     tally.total += margin
     tally[order.source] += margin
     tally.capital += cost === 0n ? (hadCapital ? margin : 0n) : (margin * paid) / cost
     usedUnits += paid
-    if (paid > 0n && open.length === 0) exhaustedAt = order.at
+    if (paid > 0n && openCount === 0) exhaustedAt = order.at
     counted += 1
   }
   fund(nowMs)
@@ -214,6 +234,7 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
     return {
       id: investor.id,
       name: investor.name,
+      provider: investor.providerLabel ?? null,
       depositUsd,
       depositDate: investor.depositDate,
       returnPercent: investor.bps / 100,

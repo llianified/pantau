@@ -1,10 +1,12 @@
 /**
- * A friend who invested once. Their deposit pays the provider cost of orders through the deposit accounts first, and every
+ * A friend who invested once. Their deposit pays the provider cost of orders through the account it sits in first, and every
  * dollar spent comes back to them with a fixed commission on top, whatever those orders earned.
  */
 export type SharingPartner = {
   id: string
   name: string
+  /** Label of the provider account holding the deposit; null when an older Ping deploy does not say. */
+  provider: string | null
   depositUsd: number
   /** WIB day the deposit joined the capital (Ping's start date when Ping does not send one). */
   depositDate: string
@@ -69,7 +71,10 @@ export type ProfitSharing = {
   enabled: boolean
   startDate: string
   notes: string[]
-  /** Provider accounts holding the deposits (SHARING_PROVIDERS), as labels; only their orders spend the capital. */
+  /**
+   * Provider accounts holding the deposits, as labels: Ping's list, or SHARING_PROVIDERS on older Ping deploys. Each account's
+   * orders spend only the deposits in it.
+   */
   sharedProviders: string[]
   completedWeeks: number
   capital: SharingCapital
