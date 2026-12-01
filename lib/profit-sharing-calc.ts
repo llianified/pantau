@@ -10,6 +10,12 @@ import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sh
 export type SharingSource = 'ping' | 'nokosly'
 
 /**
+ * The pool of a deposit Ping counts against every provider's orders ("gabungan", Ping's PROFIT_SHARING_ALL_PROVIDERS): the
+ * money sits in one account, but any order may spend it.
+ */
+export const ALL_PROVIDERS_POOL = 'all'
+
+/**
  * How a deposit earns, as Ping's returnModel. `fixed`: bps × capital spent, whatever the orders earned. `margin`: bps × the
  * margin of the orders it paid for, netted over the whole deposit and never below Rp 0.
  */
@@ -221,10 +227,13 @@ function spendCapital(input: SharingInput) {
     weeks.set(week, tally)
     const refunded = Math.min(Math.max(order.refundedIdr, 0), order.priceIdr)
     const margin = BigInt(order.priceIdr - refunded) * MARGIN_SCALE - cost * fx
-    const pool = open.get(order.provider ?? '') ?? []
-    const hadCapital = pool.length > 0
+    // The order's own account and the all-provider deposits both pay, earliest deposit first across the two, as Ping does.
+    const pools = [open.get(order.provider ?? ''), open.get(ALL_PROVIDERS_POOL)]
+      .filter((candidate): candidate is Tranche[] => candidate !== undefined && candidate.length > 0)
+    const hadCapital = pools.length > 0
+    const earliest = () => pools.filter((candidate) => candidate.length > 0).sort((a, b) => byStart(a[0], b[0]))[0]
     let paid = 0n
-    while (paid < cost && pool.length > 0) {
+    for (let pool = earliest(); paid < cost && pool !== undefined; pool = earliest()) {
       const tranche = pool[0]
       const take = tranche.left < cost - paid ? tranche.left : cost - paid
       tranche.left -= take

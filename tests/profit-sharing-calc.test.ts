@@ -330,6 +330,26 @@ describe('parity with Ping for a deposit renewed daily', () => {
   })
 })
 
+describe('parity with Ping for an all-provider deposit', () => {
+  const onProvider = (time: string, provider: string, costUsd: string, source: SharingSource = 'ping') =>
+    ({ ...order(`2026-11-30T${time}:00+07:00`, costUsd, 40_000, '16000.000000', source), provider })
+
+  it("lets every provider's orders spend it, the manager paying once it is spent", () => {
+    const result = run([onProvider('08:00', 'grizzly', '0.6000', 'nokosly'), onProvider('09:00', 'vak', '0.6000')], [friend({ depositCents: 100, provider: 'all' })])
+    expect(partnerOf(result)).toMatchObject({ usedUsd: 1, remainingUsd: 0, principal: 16_000, commission: 4_000 })
+    expect(result.capital).toMatchObject({ depositUsd: 1, usedUsd: 1, exhausted: true })
+  })
+
+  it("is spent in start order together with the deposits in the order's own account", () => {
+    const result = run([onProvider('09:00', 'vak', '1.5000')], [
+      friend({ id: 'v', depositCents: 100, provider: 'vak' }),
+      friend({ id: 'a', depositCents: 100, provider: 'all', depositAt: '2026-11-30T01:00:00.000Z' }),
+    ])
+    expect(partnerOf(result, 'v')).toMatchObject({ usedUsd: 1, remainingUsd: 0 })
+    expect(partnerOf(result, 'a')).toMatchObject({ usedUsd: 0.5, remainingUsd: 0.5 })
+  })
+})
+
 describe('weekly transfer day', () => {
   it('is Monday in WIB: the day itself on a Monday, else the next one', () => {
     expect(nextTransferDay('2026-12-07T01:00:00.000Z')).toBe('2026-12-07')
