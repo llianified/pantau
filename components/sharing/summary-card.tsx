@@ -40,7 +40,7 @@ function OwnerProfit({ profit, source, since }: { profit: SharingProfit; source:
         />
         <Stat
           layout="row"
-          label={`Total profit ${source} sejak ${since}`}
+          label={`Total profit sejak ${since}`}
           value={<AnimatedNumber value={profit.total} delta="left" deltaTone={false} />}
         />
         <Stat layout="row" label="Dari Ping" value={<AnimatedNumber value={profit.ping} delta="left" deltaTone={false} />} />
@@ -76,8 +76,10 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         </p>
         <p className="text-xs opacity-70 text-pretty @md:text-sm">
           {'# '}
-          {totals.unpaid > 0 && totals.thisWeek > 0
-            ? `Termasuk ${formatIDR(totals.thisWeek)} dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
+          {totals.unpaid > 0 && totals.unpaidThisWeek >= totals.unpaid
+            ? `Semua dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
+            : totals.unpaid > 0 && totals.unpaidThisWeek > 0
+            ? `Termasuk ${formatIDR(totals.unpaidThisWeek)} dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
             : totals.unpaid > 0
               ? 'Semua dari minggu yang sudah selesai.'
               : totals.unpaid < 0
@@ -133,14 +135,16 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           <CapitalMeter label="Sisa modal teman" remainingUsd={capital.remainingUsd} depositUsd={capital.depositUsd} />
           {!capital.exhausted && (
             <dl className="flex flex-col gap-1.5">
-              <Stat layout="row" label="Hak teman kalau modal habis" value={`± ${formatIDR(totals.fullOwed)}`} />
+              <Stat layout="row" label="Total hak teman kalau modal habis" value={`± ${formatIDR(totals.fullOwed)}`} />
+              <Stat layout="row" label="− Sudah ditransfer" value={formatIDR(totals.paid)} />
+              <Stat layout="row" label="= Perlu ditransfer nanti" value={`± ${formatIDR(totals.fullUnpaid)}`} />
             </dl>
           )}
           <p className="text-[11px] opacity-70 text-pretty @md:text-xs">
             {'# '}
             {capital.exhausted
               ? `Modal sudah terpakai semua untuk order ${source} sejak ${since}.`
-              : `Modal teman membayar biaya provider order ${source} lebih dulu. Sisa ${formatUSD(capital.remainingUsd)} masih milik teman; perkiraan di atas pakai kurs ${formatIDR(sharing.fxRate)}/USD.`}
+              : `Modal teman membayar biaya provider order ${source} lebih dulu. Sisa ${formatUSD(capital.remainingUsd)} masih milik teman. Perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`}
           </p>
         </div>
       )}

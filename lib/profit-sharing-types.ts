@@ -91,7 +91,12 @@ export type ProfitSharing = {
     paid: number
     unpaid: number
     thisWeek: number
+    /** Part of `unpaid` from the running week; never more than `unpaid`. */
+    unpaidThisWeek: number
+    /** Total `owed` once every deposit is spent (includes what was already transferred). */
     fullOwed: number
+    /** `fullOwed` minus what each friend already received: what still has to be transferred by then. */
+    fullUnpaid: number
   }
   profit: SharingProfit | null
   /** Rupiah per USD from the dashboards (Nokosly's rate, else the configured fallback); only prices unspent capital. */

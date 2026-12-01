@@ -88,7 +88,7 @@ export function Stat({
         layout === 'row' ? 'items-baseline justify-between gap-3' : 'flex-col gap-0.5',
       )}
     >
-      <dt className="truncate text-[11px] opacity-70 @md:text-xs">{label}</dt>
+      <dt className={cn('text-[11px] opacity-70 @md:text-xs', layout === 'row' ? 'min-w-0 text-pretty' : 'truncate')}>{label}</dt>
       <dd className={cn('font-bold tabular-nums', layout === 'row' ? 'shrink-0 text-sm' : 'truncate text-xs @md:text-sm')}>
         {value}
       </dd>
