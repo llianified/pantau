@@ -15,8 +15,8 @@ const WEEKS = [
   { usedUsd: 0.55, ping: 284_600, nokosly: 23_339 },
 ]
 const FRIENDS = [
-  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 25, paid: 50_000, heldUsd: 0.5271 },
-  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 25, paid: 0, heldUsd: 0 },
+  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 25, paid: 50_000, heldUsd: 0.5271, held: 9_777 },
+  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 25, paid: 0, heldUsd: 0, held: 0 },
 ]
 /** Share of each week's margin earned on the friends' capital, for the owner-only profit lines. */
 const CAPITAL_MARGIN_PER_USD = 9_800
@@ -66,7 +66,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
     const rate = friend.returnPercent / 100
     const principal = Math.round(used[index] * ORDER_FX)
     const commission = Math.round(used[index] * ORDER_FX * rate)
-    const owed = principal + commission
+    const owed = principal + commission + friend.held
     return {
       id: friend.id,
       name: friend.name,
@@ -76,6 +76,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       usedUsd: used[index],
       remainingUsd: left[index],
       heldUsd: friend.heldUsd,
+      held: friend.held,
       principal,
       commission,
       owed,
@@ -105,6 +106,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       depositUsd,
       principal: sum(partners.map((partner) => partner.principal)),
       commission,
+      held: sum(partners.map((partner) => partner.held)),
       owed: sum(partners.map((partner) => partner.owed)),
       paid: sum(partners.map((partner) => partner.paid)),
       unpaid: sum(partners.map((partner) => Math.max(partner.unpaid, 0))),

@@ -22,8 +22,13 @@ export type SharingOrder = {
   refundedIdr: number
 }
 
-/** `heldUsd` is money held outside the deposit account; it only passes through to the partner, never into the spend-down. */
-export type SharingInvestor = { id: string; name: string; depositCents: number; depositDate: string; bps: number; paid: number; heldUsd?: number }
+/**
+ * `heldUsd` is money held outside the deposit account and `heldIdr` the rupiah Ping values it at (its purchase rate). It never
+ * enters the spend-down; `heldIdr` is added to what the friend is owed, without commission.
+ */
+export type SharingInvestor = {
+  id: string; name: string; depositCents: number; depositDate: string; bps: number; paid: number; heldUsd?: number; heldIdr?: number
+}
 
 export type SharingInput = {
   enabled: boolean
@@ -199,7 +204,9 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
     const tally = run.tallies[index]
     const principal = toRupiah(tally.principal)
     const commission = toCommission(tally.commission)
-    const owed = principal + commission
+    // Held money is the friend's own money waiting outside the deposit account: owed back as bought, never earning commission.
+    const held = Math.max(investor.heldIdr ?? 0, 0)
+    const owed = principal + commission + held
     const depositUsd = investor.depositDate <= today ? Math.max(investor.depositCents, 0) / 100 : 0
     const depositUnits = BigInt(Math.round(depositUsd * 100)) * CENT_UNITS
     const remainingUsd = toUsd(depositUnits > tally.used ? depositUnits - tally.used : 0n)
@@ -213,6 +220,7 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
       usedUsd: toUsd(tally.used),
       remainingUsd,
       heldUsd: Math.max(investor.heldUsd ?? 0, 0),
+      held,
       principal,
       commission,
       owed,
@@ -244,6 +252,7 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
       depositUsd: sum(partners.map((partner) => partner.depositUsd)),
       principal: sum(partners.map((partner) => partner.principal)),
       commission: commissionTotal,
+      held: sum(partners.map((partner) => partner.held)),
       owed: sum(partners.map((partner) => partner.owed)),
       paid: sum(partners.map((partner) => partner.paid)),
       unpaid,

@@ -29,9 +29,14 @@ function PartnerItem({ partner }: { partner: SharingPartner }) {
 
       <div>
         <Row label="modal terpakai" value={`${formatUSD(partner.usedUsd)} / ${formatUSD(partner.depositUsd)}`} />
-        {partner.heldUsd > 0 && <Row label="endapan (bukan modal)" value={`$${heldUsd.format(partner.heldUsd)}`} />}
         <Row label="modal kembali" value={formatIDR(partner.principal)} />
         <Row label={`+ komisi ${pct.format(partner.returnPercent)}%`} value={formatIDR(partner.commission)} />
+        {partner.heldUsd > 0 && (
+          <Row
+            label={`+ endapan $${heldUsd.format(partner.heldUsd)}`}
+            value={partner.held > 0 ? formatIDR(partner.held) : 'kurs belum diisi'}
+          />
+        )}
         <Row label="= hak teman" value={formatIDR(partner.owed)} />
         <Row label="sudah ditransfer" value={`− ${formatIDR(partner.paid)}`} />
         <Row
