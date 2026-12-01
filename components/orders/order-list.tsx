@@ -4,7 +4,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
-import { Secret } from '@/components/motion/secret'
 import { OrderDetail } from '@/components/orders/order-detail'
 import { ENTER_EASE, haptic, revealInScroller } from '@/components/orders/touch'
 import {
@@ -16,7 +15,6 @@ import {
   useArrivals,
   usePressScan,
 } from '@/components/touch/row-parts'
-import { useIsPartner } from '@/components/viewer-context'
 import { formatIDR, formatTime } from '@/lib/format'
 import type { FeedOrder } from '@/lib/order-types'
 import { ISSUE_TONE, ORDER_STATUS_TONE } from '@/lib/status-tones'
@@ -39,11 +37,7 @@ function rowOpacity(order: FeedOrder, now: number) {
   return Math.round((1 - faded * (1 - DIM_FLOOR)) * 100) / 100
 }
 
-/** A partner never receives margins, so every finished order shows the margin masked. */
-function Margin({ order, partner }: { order: FeedOrder; partner: boolean }) {
-  if (partner) {
-    return order.status === 'selesai' ? <Secret format="idr-signed" /> : <span className="text-muted-foreground">—</span>
-  }
+function Margin({ order }: { order: FeedOrder }) {
   if (order.margin === null) return <span className="text-muted-foreground">—</span>
   return (
     <span className={cn(order.margin < 0 && 'text-danger')}>{formatIDR(order.margin, { sign: true })}</span>
@@ -69,14 +63,12 @@ function StatusCell({ order, open }: { order: FeedOrder; open: boolean }) {
 
 function OrderRow({
   order,
-  partner,
   arrived,
   opacity,
   open,
   onToggle,
 }: {
   order: FeedOrder
-  partner: boolean
   arrived: boolean
   opacity: number
   open: boolean
@@ -154,9 +146,7 @@ function OrderRow({
             </span>
             <span className="flex shrink-0 gap-2 tabular-nums">
               <span>{formatIDR(order.price)}</span>
-              {(partner ? order.status === 'selesai' : order.margin !== null) && (
-                <Margin order={order} partner={partner} />
-              )}
+              {order.margin !== null && <Margin order={order} />}
             </span>
           </span>
 
@@ -175,7 +165,7 @@ function OrderRow({
           <span className="hidden truncate normal-case tabular-nums lg:block">{typed(order.phone ?? '—', 5)}</span>
           <span className="hidden text-right tabular-nums lg:block">{formatIDR(order.price)}</span>
           <span className="hidden text-right tabular-nums lg:block">
-            <Margin order={order} partner={partner} />
+            <Margin order={order} />
           </span>
           <span className="hidden lg:block">
             <StatusCell order={order} open={open} />
@@ -199,7 +189,7 @@ function OrderRow({
               if (open && itemRef.current) revealInScroller(itemRef.current, !reduceMotion)
             }}
           >
-            <OrderDetail order={order} partner={partner} />
+            <OrderDetail order={order} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -220,7 +210,6 @@ export function OrderList({
   filtered: boolean
   onOpenChange?: (open: boolean) => void
 }) {
-  const partner = useIsPartner()
   const arrivals = useArrivals(orders)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const nowMs = Date.parse(now)
@@ -294,7 +283,6 @@ export function OrderList({
               <OrderRow
                 key={key}
                 order={order}
-                partner={partner}
                 arrived={arrivals.keys.has(key)}
                 opacity={rowOpacity(order, nowMs)}
                 open={openKey === key}

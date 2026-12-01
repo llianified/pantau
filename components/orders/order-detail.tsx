@@ -5,7 +5,6 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { useEffect, useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
-import { Secret } from '@/components/motion/secret'
 import { OrderTimeline } from '@/components/orders/order-timeline'
 import {
   haptic,
@@ -237,7 +236,7 @@ export function SwipeSides({ panels, label = 'sisi order' }: { panels: [React.Re
   )
 }
 
-export function OrderDetail({ order, partner }: { order: FeedOrder; partner: boolean }) {
+export function OrderDetail({ order }: { order: FeedOrder }) {
   const reduceMotion = useReducedMotion()
   const wide = useMediaQuery('(min-width: 1024px)')
   const nowMs = useNow()
@@ -296,48 +295,29 @@ export function OrderDetail({ order, partner }: { order: FeedOrder; partner: boo
       value: order.closedAt ? formatDateTime(order.closedAt) : running ? 'masih jalan' : 'tidak tercatat',
       tone: order.closedAt ? undefined : 'muted',
     },
+    { label: 'modal', value: order.cost !== null ? formatIDR(order.cost) : '—', tone: order.cost === null ? 'muted' : undefined },
+    {
+      label: 'kurs',
+      value:
+        order.costUsd !== null && order.fxRate !== null
+          ? `${formatUSD(order.costUsd)} × ${formatIDR(order.fxRate)}`
+          : order.costUsd !== null
+            ? formatUSD(order.costUsd)
+            : '—',
+      tone: order.costUsd === null ? 'muted' : undefined,
+    },
+    {
+      label: 'margin',
+      value: order.margin !== null ? formatIDR(order.margin, { sign: true }) : running ? 'belum final' : 'tidak dihitung',
+      tone: order.margin === null ? 'muted' : order.margin < 0 ? 'danger' : 'success',
+    },
   ]
-
-  if (partner) {
-    // The feed carries none of these for a partner; the lines stay so the panel matches the owner's.
-    const finished = order.status === 'selesai'
-    adminLines.push(
-      { label: 'modal', value: <Secret /> },
-      { label: 'kurs', value: <Secret format="usd" /> },
-      {
-        label: 'margin',
-        value: finished ? <Secret format="idr-signed" /> : running ? 'belum final' : 'tidak dihitung',
-        tone: finished ? undefined : 'muted',
-      },
-    )
-    if (finished && order.refunded > 0) adminLines.push({ label: 'margin bersih', value: <Secret format="idr-signed" /> })
-  } else {
-    adminLines.push(
-      { label: 'modal', value: order.cost !== null ? formatIDR(order.cost) : '—', tone: order.cost === null ? 'muted' : undefined },
-      {
-        label: 'kurs',
-        value:
-          order.costUsd !== null && order.fxRate !== null
-            ? `${formatUSD(order.costUsd)} × ${formatIDR(order.fxRate)}`
-            : order.costUsd !== null
-              ? formatUSD(order.costUsd)
-              : '—',
-        tone: order.costUsd === null ? 'muted' : undefined,
-      },
-      {
-        label: 'margin',
-        value: order.margin !== null ? formatIDR(order.margin, { sign: true }) : running ? 'belum final' : 'tidak dihitung',
-        tone: order.margin === null ? 'muted' : order.margin < 0 ? 'danger' : 'success',
-      },
-    )
-    if (order.refunded > 0 && net !== null) {
-      adminLines.push({ label: 'margin bersih', value: formatIDR(net, { sign: true }), tone: net < 0 ? 'danger' : 'success' })
-    }
+  if (order.refunded > 0 && net !== null) {
+    adminLines.push({ label: 'margin bersih', value: formatIDR(net, { sign: true }), tone: net < 0 ? 'danger' : 'success' })
   }
 
-  const adminNote = partner ? 'modal, kurs, dan margin hanya terlihat oleh pengelola.' : undefined
   const userPanel = <SidePanel title={SIDES[0]} lines={userLines} heading={wide} />
-  const adminPanel = <SidePanel title={SIDES[1]} lines={adminLines} note={adminNote} heading={wide} />
+  const adminPanel = <SidePanel title={SIDES[1]} lines={adminLines} heading={wide} />
 
   return (
     <motion.div

@@ -7,17 +7,6 @@ export type PayoffSince = {
   nokoslyBonus: number
 }
 
-/** A payoff target: a share of the baseline deficit, whether it is reached, and the projected day it will be. */
-export type PayoffMilestone = {
-  share: number
-  /** Rupiah of the deficit this target covers. */
-  target: number
-  /** Rupiah still missing to reach it; 0 once reached. */
-  short: number
-  reached: boolean
-  eta: string | null
-}
-
 export type Payoff = {
   generatedAt: string
   today: string
@@ -32,9 +21,7 @@ export type Payoff = {
   remaining: number
   isPlus: boolean
   progress: number
-  milestones: PayoffMilestone[]
-  /** `ready`: yesterday left salary to take, i.e. `allowed` is above zero. */
-  salaryToday: { allowed: number; fromNet: number; running: number; runningNet: number; ready: boolean }
+  salaryToday: { allowed: number; fromNet: number; running: number; runningNet: number }
   projection: {
     avgNetPerDay: number
     payoffPerDay: number

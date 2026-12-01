@@ -87,14 +87,20 @@ describe('orderFeedForViewer', () => {
     expect(orderFeedForViewer(feed, 'owner')).toBe(feed)
   })
 
-  it('strips every cost field and admin link for a partner', () => {
+  it('keeps costs and margins but drops admin links for a partner', () => {
     const shared = orderFeedForViewer(feed, 'partner')
     expect(shared.orders.length).toBe(feed.orders.length)
-    for (const order of shared.orders) {
-      expect(order).toMatchObject({ margin: null, cost: null, costUsd: null, fxRate: null, href: null })
+    for (const [index, order] of shared.orders.entries()) {
+      const original = feed.orders[index]
+      expect(order.href).toBeNull()
+      expect(order).toMatchObject({
+        margin: original.margin,
+        cost: original.cost,
+        costUsd: original.costUsd,
+        fxRate: original.fxRate,
+      })
     }
-    expect(shared.summary.ping?.margin).toBe(0)
-    expect(shared.summary.nokosly?.margin).toBe(0)
+    expect(shared.summary).toEqual(feed.summary)
   })
 
   it('keeps what the customer saw for a partner', () => {

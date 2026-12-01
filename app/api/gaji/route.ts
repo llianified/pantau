@@ -1,15 +1,14 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { getPayoff } from '@/lib/payoff'
-import { payoffForViewer } from '@/lib/payoff-viewer'
-import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
+import { SESSION_COOKIE, verifySessionToken } from '@/lib/session'
 import { missingDatabaseEnv } from '@/lib/sources'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const role = await readSessionRole((await cookies()).get(SESSION_COOKIE)?.value)
-  if (!role) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value
+  if (!(await verifySessionToken(token))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -19,7 +18,7 @@ export async function GET() {
   }
 
   try {
-    const payoff = payoffForViewer(await getPayoff(), role)
+    const payoff = await getPayoff()
     return NextResponse.json(payoff, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('[gaji] failed:', error)

@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { share, summarizeBalances } from '@/lib/balance-summary'
 import { balancesForViewer } from '@/lib/balance-viewer'
-import { buildPayoff } from '@/lib/build-payoff'
 import { createMockBalanceAnalytics } from '@/lib/mock-balances'
-import { createMockPayoff } from '@/lib/mock-payoff'
 import { createMockProfitSharing } from '@/lib/mock-profit-sharing'
 import { createMockTopupFeed } from '@/lib/mock-topups'
 import { isPartnerPath } from '@/lib/partner-access'
-import { payoffForViewer } from '@/lib/payoff-viewer'
 import { sharingForViewer } from '@/lib/profit-sharing'
 import { DEFAULT_TOPUP_QUERY } from '@/lib/topup-types'
 import { maskReference, topupFeedForViewer } from '@/lib/topup-viewer'
@@ -15,12 +12,14 @@ import { maskReference, topupFeedForViewer } from '@/lib/topup-viewer'
 const NOW = new Date('2026-11-30T05:00:00Z')
 
 describe('partner access', () => {
-  it('opens every page and its API, each with a server-side filter', () => {
-    for (const path of ['/', '/orders', '/topups', '/saldo', '/gaji', '/investasi']) expect(isPartnerPath(path)).toBe(true)
-    for (const api of ['stats', 'orders', 'topups', 'saldo', 'gaji', 'investasi']) expect(isPartnerPath(`/api/${api}`)).toBe(true)
+  it('opens every page but gaji, each API with a server-side filter', () => {
+    for (const path of ['/', '/orders', '/topups', '/saldo', '/investasi']) expect(isPartnerPath(path)).toBe(true)
+    for (const api of ['stats', 'orders', 'topups', 'saldo', 'investasi']) expect(isPartnerPath(`/api/${api}`)).toBe(true)
   })
 
-  it('keeps anything not listed closed', () => {
+  it('keeps gaji and anything not listed closed', () => {
+    expect(isPartnerPath('/gaji')).toBe(false)
+    expect(isPartnerPath('/api/gaji')).toBe(false)
     expect(isPartnerPath('/api/dev/stats')).toBe(false)
     expect(isPartnerPath('/admin')).toBe(false)
   })
@@ -80,66 +79,6 @@ describe('balancesForViewer', () => {
       expect(bin.users).toBe(owner.ages[index].users)
       expect(bin.total).toBeCloseTo(owner.ages[index].total / owner.total, 9)
     }
-  })
-})
-
-describe('payoffForViewer', () => {
-  const payoff = createMockPayoff(NOW)
-
-  it('gives the owner everything', () => {
-    expect(payoffForViewer(payoff, 'owner')).toBe(payoff)
-  })
-
-  it('keeps salary, its share, deficit, cash and margins away from partners', () => {
-    const partner = payoffForViewer(payoff, 'partner')
-    expect(partner.salaryShare).toBe(0)
-    expect(partner.salaryToday).toMatchObject({ allowed: 0, fromNet: 0, running: 0, runningNet: 0 })
-    expect(partner.since).toMatchObject({ pingMargin: 0, nokoslyMargin: 0, netMargin: 0, salary: 0, payoff: 0 })
-    expect(partner.baseline).toMatchObject({ deficit: 0, cash: 0 })
-    expect(partner.remaining).toBe(0)
-    expect(partner.projection).toMatchObject({ avgNetPerDay: 0, payoffPerDay: 0, salaryPerMonth: 0 })
-    expect(partner.cash).toEqual({ liabilities: 0, providersIdr: 0, expected: 0 })
-    for (const milestone of partner.milestones) expect(milestone).toMatchObject({ target: 0, short: 0 })
-  })
-
-  it('keeps progress, targets reached, dates and order counts', () => {
-    const partner = payoffForViewer(payoff, 'partner')
-    expect(partner.progress).toBe(payoff.progress)
-    expect(partner.isPlus).toBe(payoff.isPlus)
-    expect(partner.salaryToday.ready).toBe(payoff.salaryToday.ready)
-    expect(partner.projection.daysLeft).toBe(payoff.projection.daysLeft)
-    expect(partner.projection.eta).toBe(payoff.projection.eta)
-    expect(partner.since.pingOrders).toBe(payoff.since.pingOrders)
-    expect(partner.milestones.map(({ share, reached, eta }) => ({ share, reached, eta }))).toEqual(
-      payoff.milestones.map(({ share, reached, eta }) => ({ share, reached, eta })),
-    )
-  })
-})
-
-describe('buildPayoff milestones', () => {
-  it('projects each target from the payoff pace', () => {
-    const payoff = buildPayoff({
-      now: NOW,
-      today: '2026-11-30',
-      baselineAt: new Date('2026-11-20T00:00:00+07:00'),
-      since: { pingMargin: 1_000_000, pingOrders: 10, nokoslyMargin: 0, nokoslyOrders: 0, pingBonus: 0, nokoslyBonus: 0 },
-      yesterdayNet: 100_000,
-      todayNet: 50_000,
-      avgNetPerDay: 100_000,
-      liabilities: 0,
-      providersIdr: 0,
-    })
-    const deficit = payoff.baseline.deficit
-    const paid = payoff.since.payoff
-    const perDay = payoff.projection.payoffPerDay
-    for (const milestone of payoff.milestones) {
-      const target = milestone.share * deficit
-      expect(milestone.target).toBe(target)
-      expect(milestone.reached).toBe(paid >= target)
-      expect(milestone.short).toBe(Math.max(0, target - paid))
-      if (!milestone.reached && perDay > 0) expect(milestone.eta).not.toBeNull()
-    }
-    expect(payoff.salaryToday.ready).toBe(payoff.salaryToday.allowed > 0)
   })
 })
 

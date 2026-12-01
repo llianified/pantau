@@ -2,8 +2,6 @@
 
 import { Swatch } from '@/components/dashboard/panel'
 import { RollingNumber } from '@/components/motion/rolling-number'
-import { Secret } from '@/components/motion/secret'
-import { useIsPartner } from '@/components/viewer-context'
 import { formatIDR } from '@/lib/format'
 import type { OrderFeed, OrderSource, SourceSummary } from '@/lib/order-types'
 import { cn } from '@/lib/utils'
@@ -32,8 +30,6 @@ function format(value: number, money?: boolean) {
 }
 
 export function OrderSummary({ summary }: { summary: OrderFeed['summary'] }) {
-  // A partner's feed carries no margin, so that metric shows masked.
-  const partner = useIsPartner()
   return (
     <section aria-labelledby="summary-title" className="shrink-0">
       <h2 id="summary-title" className="sr-only">
@@ -64,25 +60,14 @@ export function OrderSummary({ summary }: { summary: OrderFeed['summary'] }) {
                   metric.money ? 'text-lg sm:text-xl' : 'text-base sm:text-lg',
                 )}
               >
-                <RollingNumber
-                  value={total}
-                  format={metric.money ? 'idr' : 'count'}
-                  goodWhen={metric.goodWhen}
-                  masked={partner && metric.money}
-                />
+                <RollingNumber value={total} format={metric.money ? 'idr' : 'count'} goodWhen={metric.goodWhen} />
               </dd>
               <dd className="hidden flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums sm:flex">
                 {SOURCES.map((source) => (
                   <span key={source} className="flex items-center gap-1">
                     <Swatch source={source} className="size-2" />
                     <span className="sr-only">{source}:</span>
-                    {!summary[source] ? (
-                      '—'
-                    ) : partner && metric.money ? (
-                      <Secret />
-                    ) : (
-                      format(summary[source][metric.key], metric.money)
-                    )}
+                    {summary[source] ? format(summary[source][metric.key], metric.money) : '—'}
                   </span>
                 ))}
               </dd>

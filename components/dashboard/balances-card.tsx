@@ -13,7 +13,7 @@ export function BalancesCard({
 }: {
   stats: Stats
   saldoHref: string
-  /** Masks the user balance amounts and provider spend, which the server leaves out for a partner. */
+  /** Masks the user balance amounts, which the server leaves out for a partner. */
   partner?: boolean
 }) {
   const { liabilities, providers, providersIdr, providerHealth, fxRate } = stats
@@ -61,7 +61,6 @@ export function BalancesCard({
               provider={p}
               share={providersIdr > 0 ? Math.max(0, p.idr) / providersIdr : 0}
               health={providerHealth.find((h) => h.id === p.id)}
-              masked={partner}
             />
           ))}
           {providers.length === 0 && (
@@ -86,12 +85,10 @@ function ProviderItem({
   provider,
   share,
   health,
-  masked,
 }: {
   provider: ProviderBalance
   share: number
   health?: ProviderHealth
-  masked: boolean
 }) {
   const low = health?.lowRunway ?? false
 
@@ -128,7 +125,7 @@ function ProviderItem({
           </span>
         </div>
 
-        {health && <ProviderHealthStats health={health} masked={masked} />}
+        {health && <ProviderHealthStats health={health} />}
       </div>
     </li>
   )

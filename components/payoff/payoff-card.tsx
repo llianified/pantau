@@ -4,29 +4,26 @@ import { LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { useId, useState } from 'react'
 import { Panel, Stat, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
-import { secretText } from '@/components/motion/secret'
 import { haptic, SNAP_SPRING } from '@/components/orders/touch'
 import { ScrubReadout } from '@/components/touch/scrub-parts'
-import { useIsPartner } from '@/components/viewer-context'
-import { formatDay, formatIDR } from '@/lib/format'
+import { addDays, formatDay, formatIDR } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
 import { cn } from '@/lib/utils'
 
+const MILESTONES = [0.25, 0.5, 0.75, 1]
 const SEGMENTS = 32
 
 const shortDay = (iso: string) => formatDay(iso, { day: 'numeric', month: 'short' })
 
 export function PayoffCard({ payoff }: { payoff: Payoff }) {
-  const { remaining, isPlus, progress, baseline, since, projection, milestones } = payoff
+  const { remaining, isPlus, progress, baseline, since, projection, today } = payoff
   const reduceMotion = useReducedMotion()
-  // A partner's payoff carries no amounts: progress, reached targets and dates stay, the rupiah show masked.
-  const partner = useIsPartner()
-  const idr = (value: number) => (partner ? secretText() : formatIDR(value))
   const pct = Math.round(progress * 1000) / 10
   const filled = Math.min(SEGMENTS, Math.max(0, Math.floor((pct / 100) * SEGMENTS)))
   const uid = useId()
   const [picked, setPicked] = useState<number | null>(null)
-  const pickedMilestone = milestones.find((m) => m.share === picked)
+  const pickedTarget = picked !== null ? picked * baseline.deficit : 0
+  const pickedShort = Math.max(0, pickedTarget - since.payoff)
 
   function pick(milestone: number) {
     haptic(picked === milestone ? 5 : 6)
@@ -49,12 +46,11 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
             value={isPlus ? -remaining : remaining}
             format={isPlus ? 'idr-signed' : 'idr'}
             delta="right"
-            masked={partner}
           />
         </p>
         <p className="text-xs text-muted-foreground tabular-nums text-pretty @md:text-sm">
-          terbayar <AnimatedNumber value={Math.max(0, since.payoff)} className="text-foreground" masked={partner} /> /{' '}
-          <AnimatedNumber value={baseline.deficit} masked={partner} />
+          terbayar <AnimatedNumber value={Math.max(0, since.payoff)} className="text-foreground" /> /{' '}
+          <AnimatedNumber value={baseline.deficit} />
         </p>
       </div>
 
@@ -94,7 +90,11 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
 
         <LayoutGroup id={`${uid}-milestones`}>
         <ol className="-mx-1.5 grid grid-cols-4 gap-1 text-[11px]">
-          {milestones.map(({ share: m, reached, eta }) => {
+          {MILESTONES.map((m) => {
+            const target = m * baseline.deficit
+            const reached = since.payoff >= target
+            const days =
+              reached || projection.payoffPerDay <= 0 ? null : Math.ceil((target - since.payoff) / projection.payoffPerDay)
             return (
               <li key={m}>
                 <motion.button
@@ -120,7 +120,7 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
                     {m * 100}%
                   </span>
                   <span className={cn('tabular-nums', reached ? 'text-success' : 'text-muted-foreground')}>
-                    {reached ? 'tercapai' : eta === null ? '—' : `~${shortDay(eta)}`}
+                    {reached ? 'tercapai' : days === null ? '—' : `~${shortDay(addDays(today, days))}`}
                   </span>
                 </motion.button>
               </li>
@@ -131,12 +131,12 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
 
         <p className="flex">
           <ScrubReadout hint="ketuk target untuk rincian" align="start">
-            {pickedMilestone && (
+            {picked !== null && (
               <>
-                <span className="font-bold text-foreground">target {pickedMilestone.share * 100}%</span>
-                <span className="text-foreground">{idr(pickedMilestone.target)}</span>
-                {!pickedMilestone.reached ? (
-                  <span>kurang {idr(pickedMilestone.short)}</span>
+                <span className="font-bold text-foreground">target {picked * 100}%</span>
+                <span className="text-foreground">{formatIDR(pickedTarget)}</span>
+                {pickedShort > 0 ? (
+                  <span>kurang {formatIDR(pickedShort)}</span>
                 ) : (
                   <span className="text-success">sudah lewat</span>
                 )}
@@ -149,7 +149,7 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
       <dl className="grid grid-cols-3 gap-2">
         <Stat label="Estimasi plus" value={isPlus ? 'sudah' : projection.eta ? shortDay(projection.eta) : '—'} />
         <Stat label="Sisa hari" value={projection.daysLeft === null ? '—' : `${projection.daysLeft} hari`} />
-        <Stat label="Lunas / hari" value={<AnimatedNumber value={projection.payoffPerDay} masked={partner} />} />
+        <Stat label="Lunas / hari" value={<AnimatedNumber value={projection.payoffPerDay} />} />
       </dl>
     </Panel>
   )

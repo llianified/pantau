@@ -3,7 +3,7 @@ import { config } from '@/lib/config'
 import { startOfTodayInJakarta } from '@/lib/order-types'
 import { type DayRow, loadRawData, type NokoslyRaw, type PingRaw, type ProviderUsageRow } from '@/lib/sources'
 import type { Role } from '@/lib/session'
-import type { DailyPoint, Period, ProjectStats, ProviderBalance, ProviderHealth, Stats } from '@/lib/types'
+import type { DailyPoint, Period, ProjectStats, ProviderBalance, Stats } from '@/lib/types'
 
 const EMPTY_PERIOD: Period = { margin: 0, bonus: 0, net: 0, orders: 0 }
 const EMPTY_PROJECT: ProjectStats = { today: EMPTY_PERIOD, yesterday: EMPTY_PERIOD, week: EMPTY_PERIOD, wallets: { total: 0, users: 0 } }
@@ -16,16 +16,10 @@ function projectForPartner(project: ProjectStats): ProjectStats {
   return { ...EMPTY_PROJECT, today: project.today, wallets: { total: 0, users: project.wallets.users } }
 }
 
-/** A partner gets how each provider performs today and whether its balance runs low, never how much it spends. */
-function healthForPartner(health: ProviderHealth[]): ProviderHealth[] {
-  return health
-    .map(({ id, name, done, failed, lowRunway, lowSuccess }) => ({ id, name, done, failed, lowRunway, lowSuccess }))
-    .sort((a, b) => a.name.localeCompare(b.name))
-}
-
 /**
- * A partner sees margin one day at a time: today, yesterday and the daily chart. The 7-day totals and average, the
- * stored user balance amounts and provider spend never leave the server for them; the hub shows those as masked.
+ * A partner sees margin one day at a time: today, yesterday and the daily chart, plus provider balances, runway and
+ * spend. The 7-day totals and average and the stored user balance amounts never leave the server for them; the hub
+ * shows those as masked.
  */
 export function statsForViewer(stats: Stats, role: Role | null): Stats {
   if (role === 'owner') return stats
@@ -39,7 +33,6 @@ export function statsForViewer(stats: Stats, role: Role | null): Stats {
       nokosly: { total: 0, users: liabilities.nokosly.users },
       total: 0,
     },
-    providerHealth: healthForPartner(stats.providerHealth),
   }
 }
 

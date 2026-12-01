@@ -15,10 +15,7 @@ export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: str
     id: 'saldo', label: 'saldo', href: '/saldo', devHref: '/dev/saldo', path: '~/saldo', blurb: 'saldo dan umur dana user',
     partner: true,
   },
-  {
-    id: 'gaji', label: 'gaji', href: '/gaji', devHref: '/dev/gaji', path: '~/gaji', blurb: 'gaji dan pelunasan defisit',
-    partner: true,
-  },
+  { id: 'gaji', label: 'gaji', href: '/gaji', devHref: '/dev/gaji', path: '~/gaji', blurb: 'gaji dan pelunasan defisit' },
   {
     id: 'investasi', label: 'investasi', href: '/investasi', devHref: '/dev/investasi', path: '~/investasi',
     blurb: 'modal teman dan komisinya', partner: true,

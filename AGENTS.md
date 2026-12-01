@@ -24,12 +24,12 @@ pantau is a password-protected Next.js dashboard that watches ping! and nokosly 
 ## Data and access rules
 
 - pantau only reads. Every query in `lib/queries.mjs` is an aggregate against the ping and nokosly databases; never add writes, and never send user rows, usernames or provider secrets to the browser.
-- Owner sees everything; a partner opens only the paths allowed in `lib/partner-access.ts`, laid out like the owner's with the business figures masked. Each of those pages and APIs strips the figures on the server with its `*ForViewer` filter before they leave it; hiding them in the UI alone is not enough. Any new page or API route must be added to that allowlist on purpose, with its own filter, not by accident.
+- Owner sees everything; a partner opens only the paths allowed in `lib/partner-access.ts`, laid out like the owner's with some business figures masked, and gaji stays owner-only. Each of those pages and APIs strips the figures on the server with its `*ForViewer` filter before they leave it; hiding them in the UI alone is not enough. Any new page or API route must be added to that allowlist on purpose, with its own filter, not by accident.
 - Production runs on Vercel from `main`: merging a PR deploys it. Treat every merge as a release.
 
 ## UI review
 
-Review UI through `/dev` (`/dev/orders`, `/dev/topups`, `/dev/saldo`, `/dev/gaji`, `/dev/investasi`) in development. It renders the real components on `lib/mock-*.ts` data and needs no password or database. Add `?as=partner` to any of them for the partner's masked view. `/dev` is disabled outside `NODE_ENV=development` (`lib/dev-preview.ts`). Use the real routes only when the change touches sessions, roles or live queries, and say so.
+Review UI through `/dev` (`/dev/orders`, `/dev/topups`, `/dev/saldo`, `/dev/gaji`, `/dev/investasi`) in development. It renders the real components on `lib/mock-*.ts` data and needs no password or database. Add `?as=partner` to any of them but `/dev/gaji` (owner-only) for the partner's masked view. `/dev` is disabled outside `NODE_ENV=development` (`lib/dev-preview.ts`). Use the real routes only when the change touches sessions, roles or live queries, and say so.
 
 ## Git and PRs
 

@@ -10,13 +10,8 @@ describe('statsForViewer', () => {
     expect(statsForViewer(stats, 'owner')).toBe(stats)
   })
 
-  it('keeps provider spend and runway away from partners, but says when a balance runs low', () => {
-    const partner = statsForViewer(stats, 'partner')
-    expect(partner.providerHealth).toHaveLength(stats.providerHealth.length)
-    for (const health of partner.providerHealth) {
-      expect(Object.keys(health).sort()).toEqual(['done', 'failed', 'id', 'lowRunway', 'lowSuccess', 'name'])
-    }
-    expect(partner.providerHealth.find((h) => h.id === 'sms-hub')?.lowRunway).toBe(true)
+  it('gives partners provider runway and spend, as the owner chose', () => {
+    expect(statsForViewer(stats, 'partner').providerHealth).toEqual(stats.providerHealth)
   })
 
   it('gives partners both issue counts, now that they can open the topup page', () => {

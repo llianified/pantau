@@ -1,8 +1,6 @@
 import { config } from '@/lib/config'
 import { addDays } from '@/lib/format'
-import type { Payoff, PayoffMilestone, PayoffSince } from '@/lib/payoff-types'
-
-const MILESTONES = [0.25, 0.5, 0.75, 1]
+import type { Payoff, PayoffSince } from '@/lib/payoff-types'
 
 export function buildPayoff({
   now,
@@ -36,15 +34,6 @@ export function buildPayoff({
 
   const payoffPerDay = Math.max(0, avgNetPerDay) * (1 - share)
   const daysLeft = remaining <= 0 ? 0 : payoffPerDay > 0 ? Math.ceil(remaining / payoffPerDay) : null
-  const allowed = Math.max(0, yesterdayNet) * share
-
-  const milestones: PayoffMilestone[] = MILESTONES.map((m) => {
-    const target = m * deficit
-    const reached = payoff >= target
-    const days = reached || payoffPerDay <= 0 ? null : Math.ceil((target - payoff) / payoffPerDay)
-    const eta = days === null ? null : addDays(today, days)
-    return { share: m, target, short: Math.max(0, target - payoff), reached, eta }
-  })
 
   return {
     generatedAt: now.toISOString(),
@@ -55,13 +44,11 @@ export function buildPayoff({
     remaining,
     isPlus: remaining <= 0,
     progress: deficit > 0 ? Math.min(Math.max(payoff / deficit, 0), 1) : 1,
-    milestones,
     salaryToday: {
-      allowed,
+      allowed: Math.max(0, yesterdayNet) * share,
       fromNet: yesterdayNet,
       running: Math.max(0, todayNet) * share,
       runningNet: todayNet,
-      ready: allowed > 0,
     },
     projection: {
       avgNetPerDay,
