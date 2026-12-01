@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { RollingNumber } from '@/components/motion/rolling-number'
+import { SketchUnderline } from '@/components/motion/sketch-underline'
 import { LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
 import { CapitalMeter } from '@/components/sharing/capital-meter'
 import { returnLabel } from '@/components/sharing/return-label'
@@ -94,6 +95,26 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
   const finished = deposits - active.length
   // Per friend, a payout already made only offsets their own projection, so this is what is owed now on the running deposits.
   const owedNow = totals.fullUnpaid - totals.restOwed
+  // The card keeps only figures and alerts; what explains them today sits in "cara hitung", ahead of the standing rules.
+  const todayNotes = [
+    totals.unpaid > 0 && totals.unpaidThisWeek >= totals.unpaid
+      ? `Belum ditransfer: semua dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
+      : totals.unpaid > 0 && totals.unpaidThisWeek > 0
+        ? `Belum ditransfer: termasuk ${formatIDR(totals.unpaidThisWeek)} dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
+        : totals.unpaid > 0
+          ? 'Belum ditransfer: semua dari minggu yang sudah selesai.'
+          : totals.unpaid < 0
+            ? 'Transfer sudah melebihi hak teman; selisihnya terpotong dari hak berikutnya.'
+            : 'Semua hak teman sudah ditransfer.',
+    ...(capital.exhausted
+      ? [`Modal sudah terpakai semua untuk order ${source} sejak ${since}. Hak teman sudah final: modal kembali + ${commissionLabel}. Order setelahnya memakai modal pengelola.`]
+      : capital.depositUsd > 0
+        ? [`Tiap deposit dihitung sekali: modal kembali + ${commissionLabel} dari deposit itu. ${finished > 0 ? `${finished} deposit yang sudah habis tidak ikut lagi. ` : ''}${activeMargin > 0 ? 'Bagian margin belum masuk perkiraan, menyusul sesuai order. ' : ''}Perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`]
+        : []),
+    ...(sharing.orders.uncosted > 0
+      ? [`${sharing.orders.uncosted} order ${source} belum punya biaya provider atau kurs, jadi belum memakai modal teman sampai biayanya tercatat.`]
+      : []),
+  ]
 
   return (
     <section
@@ -118,18 +139,6 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           <p className="text-4xl font-bold tracking-tight tabular-nums @md:text-5xl">
             <RollingNumber value={Math.abs(totals.unpaid)} delta />
           </p>
-          <p className="text-[11px] opacity-70 text-pretty @md:text-xs">
-            {'# '}
-            {totals.unpaid > 0 && totals.unpaidThisWeek >= totals.unpaid
-              ? `Semua dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
-              : totals.unpaid > 0 && totals.unpaidThisWeek > 0
-                ? `Termasuk ${formatIDR(totals.unpaidThisWeek)} dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
-                : totals.unpaid > 0
-                  ? 'Semua dari minggu yang sudah selesai.'
-                  : totals.unpaid < 0
-                    ? 'Transfer sudah melebihi hak teman; selisihnya terpotong dari hak berikutnya.'
-                    : 'Semua hak teman sudah ditransfer.'}
-          </p>
         </motion.div>
 
         {capital.exhausted && (
@@ -139,7 +148,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             className="border border-current px-2.5 py-1.5 text-[11px] font-bold text-pretty @md:text-xs"
           >
             <span aria-hidden="true">[i] </span>
-            {`Modal teman ${formatUSD(capital.depositUsd)} sudah habis terpakai${capital.exhaustedAt ? ` (${formatDateTime(capital.exhaustedAt)} WIB)` : ''}. Hak teman sudah final: modal kembali + komisi. Order setelahnya memakai modal pengelola.`}
+            {`Modal teman ${formatUSD(capital.depositUsd)} habis${capital.exhaustedAt ? ` ${formatDateTime(capital.exhaustedAt)} WIB` : ''}; hak teman sudah final.`}
           </motion.p>
         )}
 
@@ -150,7 +159,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             className="border border-current px-2.5 py-1.5 text-[11px] font-bold text-pretty @md:text-xs"
           >
             <span aria-hidden="true">[!] </span>
-            {`${sharing.orders.uncosted} order ${source} belum punya biaya provider atau kurs, jadi belum memakai modal teman. Angka di bawah bisa naik setelah biayanya tercatat.`}
+            {`${sharing.orders.uncosted} order belum punya biaya provider; angka bisa naik.`}
           </motion.p>
         )}
 
@@ -167,7 +176,16 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           <Line
             total
             label={totals.unpaid < 0 ? '= lebih ditransfer' : '= belum ditransfer'}
-            value={<Money value={Math.abs(totals.unpaid)} />}
+            value={
+              // Once every deposit is spent this is the final transfer, so it is the one figure to underline.
+              capital.exhausted && totals.unpaid > 0 ? (
+                <SketchUnderline>
+                  <Money value={totals.unpaid} />
+                </SketchUnderline>
+              ) : (
+                <Money value={Math.abs(totals.unpaid)} />
+              )
+            }
           />
         </Ledger>
 
@@ -194,14 +212,14 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
                   label={owedNow < 0 ? '− lebih ditransfer' : '+ belum ditransfer sekarang'}
                   value={formatIDR(Math.abs(owedNow))}
                 />
-                <Line total label="= perlu ditransfer nanti" value={`± ${formatIDR(totals.fullUnpaid)}`} />
+                {/* What the owner will transfer once the running deposits are spent: the figure to look for. */}
+                <Line
+                  total
+                  label="= perlu ditransfer nanti"
+                  value={totals.fullUnpaid > 0 ? <SketchUnderline>{`± ${formatIDR(totals.fullUnpaid)}`}</SketchUnderline> : `± ${formatIDR(totals.fullUnpaid)}`}
+                />
               </Ledger>
             )}
-            <Note>
-              {capital.exhausted
-                ? `Modal sudah terpakai semua untuk order ${source} sejak ${since}.`
-                : `Tiap deposit dihitung sekali: modal kembali + ${commissionLabel} dari deposit itu. ${finished > 0 ? `${finished} deposit yang sudah habis tidak ikut lagi. ` : ''}${activeMargin > 0 ? 'Bagian margin belum masuk perkiraan, menyusul sesuai order. ' : ''}Perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`}
-            </Note>
           </motion.div>
         )}
 
@@ -215,7 +233,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             cara hitung
           </summary>
           <ul className="mt-2 flex flex-col gap-1.5 opacity-70">
-            {sharing.notes.map((note) => (
+            {[...todayNotes, ...sharing.notes].map((note) => (
               <li key={note} className="text-pretty">
                 {'# '}
                 {note}
