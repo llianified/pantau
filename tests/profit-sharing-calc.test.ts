@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeProfitSharing, type SharingInvestor, type SharingOrder, type SharingSource } from '@/lib/profit-sharing-calc'
+import { computeProfitSharing, nextTransferDay, transferDayLabel, type SharingInvestor, type SharingOrder, type SharingSource } from '@/lib/profit-sharing-calc'
 
 /*
   Parity with Ping: the first cases are Ping's tests/admin/profit-sharing.test.ts, same inputs and the numbers Ping asserts,
@@ -289,5 +289,20 @@ describe('one-time deposits', () => {
     expect(result.totals.restOwed).toBe(129_600)
     expect(result.totals.fullUnpaid).toBe(21_600 + 129_600)
     expect(result.totals.fullUnpaid - result.totals.restOwed).toBe(result.totals.unpaid)
+  })
+})
+
+describe('weekly transfer day', () => {
+  it('is Monday in WIB: the day itself on a Monday, else the next one', () => {
+    expect(nextTransferDay('2026-12-07T01:00:00.000Z')).toBe('2026-12-07')
+    expect(nextTransferDay('2026-12-01T21:57:00.000Z')).toBe('2026-12-07')
+    // Sunday 23:30 WIB is still Sunday; half an hour later it is Monday the 14th.
+    expect(nextTransferDay('2026-12-13T16:30:00.000Z')).toBe('2026-12-14')
+    expect(nextTransferDay('2026-12-13T17:00:00.000Z')).toBe('2026-12-14')
+  })
+
+  it('reads as "hari ini" on the day and as the weekday and date before it', () => {
+    expect(transferDayLabel('2026-12-07T01:00:00.000Z')).toBe('hari ini')
+    expect(transferDayLabel('2026-12-01T21:57:00.000Z')).toBe('Senin, 7 Des')
   })
 })

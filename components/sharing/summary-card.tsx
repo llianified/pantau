@@ -9,6 +9,7 @@ import { LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
 import { CapitalMeter } from '@/components/sharing/capital-meter'
 import { returnLabel } from '@/components/sharing/return-label'
 import { formatDateTime, formatDay, formatIDR, formatUSD } from '@/lib/format'
+import { transferDayLabel } from '@/lib/profit-sharing-calc'
 import type { ProfitSharing, SharingProfit } from '@/lib/profit-sharing-types'
 import { cn } from '@/lib/utils'
 
@@ -26,11 +27,11 @@ function Money({ value, masked }: { value: number; masked?: boolean }) {
 }
 
 /** A dotted-leader ledger line on the inverted card; lines print in one after another, like the order details. */
-function Line({ label, value, total }: { label: React.ReactNode; value: React.ReactNode; total?: boolean }) {
+function Line({ label, value, total, className }: { label: React.ReactNode; value: React.ReactNode; total?: boolean; className?: string }) {
   return (
     <motion.div
       variants={LINE_VARIANTS}
-      className={cn('flex items-baseline gap-2 py-0.5 text-xs @md:text-sm', total && 'mt-1 border-t border-current/60 pt-1.5 font-bold')}
+      className={cn('flex items-baseline gap-2 py-0.5 text-xs @md:text-sm', total && 'mt-1 border-t border-current/60 pt-1.5 font-bold', className)}
     >
       <dt className="flex min-w-0 flex-1 items-baseline gap-2">
         <span className={cn('min-w-0 text-pretty', !total && 'opacity-70')}>{label}</span>
@@ -95,6 +96,10 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
   const finished = deposits - active.length
   // Per friend, a payout already made only offsets their own projection, so this is what is owed now on the running deposits.
   const owedNow = totals.fullUnpaid - totals.restOwed
+  // Friends are paid weekly on Monday; finished deposits wait for it instead of rolling over the same day.
+  const transferDay = transferDayLabel(sharing.generatedAt)
+  // Clears the underline drawn under the amount above it.
+  const schedule = <Line label="jadwal transfer" value={transferDay} className="mt-2" />
   // The card keeps only figures and alerts; what explains them today sits in "cara hitung", ahead of the standing rules.
   const todayNotes = [
     totals.unpaid > 0 && totals.unpaidThisWeek >= totals.unpaid
@@ -148,7 +153,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             className="border border-current px-2.5 py-1.5 text-[11px] font-bold text-pretty @md:text-xs"
           >
             <span aria-hidden="true">[i] </span>
-            {`Modal teman ${formatUSD(capital.depositUsd)} habis${capital.exhaustedAt ? ` ${formatDateTime(capital.exhaustedAt)} WIB` : ''}; hak teman sudah final.`}
+            {`Modal teman ${formatUSD(capital.depositUsd)} selesai${capital.exhaustedAt ? ` ${formatDateTime(capital.exhaustedAt)} WIB` : ''}; hak teman sudah final${totals.unpaid > 0 ? `, ditransfer ${transferDay}` : ''}.`}
           </motion.p>
         )}
 
@@ -187,6 +192,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
               )
             }
           />
+          {capital.exhausted && totals.unpaid > 0 && schedule}
         </Ledger>
 
         {capital.depositUsd > 0 && (
@@ -218,6 +224,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
                   label="= perlu ditransfer nanti"
                   value={totals.fullUnpaid > 0 ? <SketchUnderline>{`± ${formatIDR(totals.fullUnpaid)}`}</SketchUnderline> : `± ${formatIDR(totals.fullUnpaid)}`}
                 />
+                {totals.fullUnpaid > 0 && schedule}
               </Ledger>
             )}
           </motion.div>

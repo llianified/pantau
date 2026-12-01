@@ -1,4 +1,4 @@
-import { addDays } from '@/lib/format'
+import { addDays, formatDay } from '@/lib/format'
 import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sharing-types'
 
 /*
@@ -79,6 +79,22 @@ export const wibDay = (ms: number) => new Date(ms + 7 * HOUR_MS).toISOString().s
 export function mondayOf(isoDay: string) {
   const weekday = new Date(`${isoDay}T00:00:00Z`).getUTCDay()
   return addDays(isoDay, -((weekday + 6) % 7))
+}
+
+/**
+ * The WIB day the owner transfers friends' money: every Monday, the start of the Monday–Sunday weeks used here. A Monday is its
+ * own transfer day; any other day waits for the next one.
+ */
+export function nextTransferDay(nowIso: string) {
+  const today = wibDay(Date.parse(nowIso))
+  const monday = mondayOf(today)
+  return monday === today ? today : addDays(monday, 7)
+}
+
+/** How the transfer day reads: "hari ini" on the day itself, else "Senin, 7 Des". */
+export function transferDayLabel(nowIso: string) {
+  const day = nextTransferDay(nowIso)
+  return day === wibDay(Date.parse(nowIso)) ? 'hari ini' : formatDay(day, { weekday: 'long', day: 'numeric', month: 'short' })
 }
 
 const roundDiv = (value: bigint, scale: bigint) => (value >= 0n ? (value + scale / 2n) / scale : -((-value + scale / 2n) / scale))

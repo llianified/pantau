@@ -8,6 +8,7 @@ import { AccordionItem, DetailLine, useAccordion } from '@/components/touch/acco
 import { SketchUnderline } from '@/components/motion/sketch-underline'
 import { rateText, returnText } from '@/components/sharing/return-label'
 import { formatDay, formatIDR, formatUSD } from '@/lib/format'
+import { transferDayLabel } from '@/lib/profit-sharing-calc'
 import type { ProfitSharing, SharingPartner } from '@/lib/profit-sharing-types'
 
 /** Held money keeps the stablecoin's decimals (0,5271), unlike deposits in whole cents. */
@@ -15,8 +16,12 @@ const heldUsd = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maxim
 
 const isSpent = (partner: SharingPartner) => partner.remainingUsd === 0 && partner.depositUsd > 0
 
-function PartnerTag({ partner }: { partner: SharingPartner }) {
+/** A spent deposit with money still owed waits for the weekly transfer, so both the owner and the friend see it is finished. */
+function PartnerTag({ partner, transferDay }: { partner: SharingPartner; transferDay: string }) {
   if (partner.unpaid < 0) return <Tag tone="info">lebih bayar</Tag>
+  if (partner.unpaid > 0 && isSpent(partner)) {
+    return <Tag tone="warning">{transferDay === 'hari ini' ? 'selesai · tf hari ini' : 'selesai · tunggu senin'}</Tag>
+  }
   if (partner.unpaid > 0) return <Tag tone="warning">belum lunas</Tag>
   return <Tag tone="success">{isSpent(partner) ? 'selesai' : 'lunas'}</Tag>
 }
@@ -33,7 +38,7 @@ function depositLabels(partners: SharingPartner[]) {
   })
 }
 
-function DepositHeader({ partner, label }: { partner: SharingPartner; label: string }) {
+function DepositHeader({ partner, label, transferDay }: { partner: SharingPartner; label: string; transferDay: string }) {
   const used = partner.depositUsd > 0 ? Math.min(partner.usedUsd / partner.depositUsd, 1) : 0
   const meta = [
     formatUSD(partner.depositUsd),
@@ -53,7 +58,7 @@ function DepositHeader({ partner, label }: { partner: SharingPartner; label: str
       </span>
       <span className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
         <span className="truncate tabular-nums">{meta.join(' · ')}</span>
-        <PartnerTag partner={partner} />
+        <PartnerTag partner={partner} transferDay={transferDay} />
       </span>
       <span aria-hidden="true" className="relative block h-1 bg-border">
         <motion.span
@@ -112,6 +117,7 @@ export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
   const labels = depositLabels(sharing.partners)
   const running = sharing.partners.filter((partner) => partner.remainingUsd > 0)
   const finished = sharing.partners.filter(isSpent).length
+  const transferDay = transferDayLabel(sharing.generatedAt)
   // The running deposit is the one still moving, so it starts open.
   const accordion = useAccordion<string>(running[0]?.id ?? null)
 
@@ -141,7 +147,7 @@ export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
               onToggle={() => accordion.toggle(partner.id)}
               className="border-b border-dashed border-border last:border-b-0"
               headerClassName="px-3 py-2.5 pointer-coarse:py-3 sm:px-4"
-              header={<DepositHeader partner={partner} label={labels[index]} />}
+              header={<DepositHeader partner={partner} label={labels[index]} transferDay={transferDay} />}
             >
               <DepositDetails partner={partner} />
             </AccordionItem>
