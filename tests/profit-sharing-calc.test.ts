@@ -181,6 +181,20 @@ describe('transfers', () => {
     // a is owed Rp 20.000 and got Rp 50.000; c is owed Rp 20.000 and got nothing.
     expect(result.totals.unpaid).toBe(20_000)
   })
+
+  it('counts only unpaid running-week money and nets transfers out of the full-deposit projection', () => {
+    const result = run(
+      [order('2026-11-30T08:00:00+07:00', '2.0000', 40_000)],
+      // a spends its whole $1 and is paid in full; c spends $1 of $4 and has received nothing.
+      [friend({ id: 'a', depositCents: 100, paid: 20_000 }), friend({ id: 'c', depositCents: 400, paid: 0 })],
+    )
+    expect(result.totals.thisWeek).toBe(40_000)
+    expect(result.totals.unpaid).toBe(20_000)
+    expect(result.totals.unpaidThisWeek).toBe(20_000)
+    // c's remaining $3 at Rp 16.000 + 25% = Rp 60.000 more; a has nothing left to receive.
+    expect(result.totals.fullOwed).toBe(20_000 + 80_000)
+    expect(result.totals.fullUnpaid).toBe(80_000)
+  })
 })
 
 describe('held money', () => {

@@ -203,6 +203,16 @@ function spendCapital(input: SharingInput) {
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 const sumBig = (values: bigint[]) => values.reduce((total, value) => total + value, 0n)
 
+/** Running-week money still waiting for a transfer: a friend already paid in full contributes nothing, however much they earned. */
+export function unpaidThisWeek(partners: Pick<SharingPartner, 'thisWeek' | 'unpaid'>[]) {
+  return sum(partners.map((partner) => Math.max(Math.min(partner.thisWeek, partner.unpaid), 0)))
+}
+
+/** What is left to transfer once every remaining deposit is spent, net of what each friend already received. */
+export function fullUnpaid(partners: Pick<SharingPartner, 'fullOwed' | 'paid'>[]) {
+  return sum(partners.map((partner) => Math.max(partner.fullOwed - partner.paid, 0)))
+}
+
 export function computeProfitSharing(input: SharingInput): ProfitSharing {
   const { now, investors, enabled, startDate, fxRate } = input
   const run = spendCapital(input)
@@ -285,7 +295,9 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
       paid: sum(partners.map((partner) => partner.paid)),
       unpaid,
       thisWeek: sum(partners.map((partner) => partner.thisWeek)),
+      unpaidThisWeek: unpaidThisWeek(partners),
       fullOwed: sum(partners.map((partner) => partner.fullOwed)),
+      fullUnpaid: fullUnpaid(partners),
     },
     profit: {
       total: toRupiah(sumBig(allWeeks.map((week) => week.total))),

@@ -1,5 +1,6 @@
 import { config } from '@/lib/config'
 import { addDays } from '@/lib/format'
+import { fullUnpaid, unpaidThisWeek } from '@/lib/profit-sharing-calc'
 import { sharingNotes } from '@/lib/profit-sharing-notes'
 import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sharing-types'
 
@@ -112,7 +113,9 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       paid: sum(partners.map((partner) => partner.paid)),
       unpaid: sum(partners.map((partner) => Math.max(partner.unpaid, 0))),
       thisWeek: sum(partners.map((partner) => partner.thisWeek)),
+      unpaidThisWeek: unpaidThisWeek(partners),
       fullOwed: sum(partners.map((partner) => partner.fullOwed)),
+      fullUnpaid: fullUnpaid(partners),
     },
     profit: {
       total: sum(WEEKS.map((week) => week.ping + week.nokosly)),
