@@ -131,13 +131,20 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
   )
 }
 
+const SETTLED = 'settled'
+
+/** Spent and paid in full: kept as a record, but folded away so the friend only sees what still moves or is owed. */
+const isSettled = (partner: SharingPartner) => isSpent(partner) && partner.unpaid === 0
+
 export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
   const labels = depositLabels(sharing.partners)
-  const running = sharing.partners.filter((partner) => partner.remainingUsd > 0)
-  const finished = sharing.partners.filter(isSpent).length
+  const deposits = sharing.partners.map((partner, index) => ({ partner, label: labels[index] }))
+  const current = deposits.filter(({ partner }) => !isSettled(partner))
+  const settled = deposits.filter(({ partner }) => isSettled(partner))
   const transferDay = transferDayLabel(sharing.generatedAt)
-  // The running deposit is the one still moving, so it starts open.
-  const accordion = useAccordion<string>(running[0]?.id ?? null)
+  // The deposit still moving starts open; a finished one still owed comes next.
+  const first = current.find(({ partner }) => partner.remainingUsd > 0 || partner.renewing) ?? current[0]
+  const accordion = useAccordion<string>(first?.partner.id ?? null)
 
   return (
     <Panel
@@ -149,7 +156,7 @@ export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
       action={
         sharing.partners.length > 0 && (
           <span className="text-[11px] text-muted-foreground tabular-nums">
-            {`${running.length} aktif${finished > 0 ? ` · ${finished} selesai` : ''}`}
+            {`${current.length} berjalan${settled.length > 0 ? ` · ${settled.length} lunas` : ''}`}
           </span>
         )
       }
@@ -158,18 +165,42 @@ export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
         <p className="text-xs text-muted-foreground"># belum ada teman yang investasi. Tambahkan di admin Ping.</p>
       ) : (
         <ul className="-mx-3 -my-3 flex flex-col sm:-mx-4 sm:-my-4" aria-label="Deposit teman">
-          {sharing.partners.map((partner, index) => (
+          {current.map(({ partner, label }) => (
             <AccordionItem
               key={partner.id}
               open={accordion.openKey === partner.id}
               onToggle={() => accordion.toggle(partner.id)}
               className="border-b border-dashed border-border last:border-b-0"
               headerClassName="px-3 py-2.5 pointer-coarse:py-3 sm:px-4"
-              header={<DepositHeader partner={partner} label={labels[index]} transferDay={transferDay} />}
+              header={<DepositHeader partner={partner} label={label} transferDay={transferDay} />}
             >
               <DepositDetails partner={partner} />
             </AccordionItem>
           ))}
+          {settled.length > 0 && (
+            <AccordionItem
+              open={accordion.openKey === SETTLED}
+              onToggle={() => accordion.toggle(SETTLED)}
+              className="border-b border-dashed border-border last:border-b-0"
+              headerClassName="px-3 py-2.5 pointer-coarse:py-3 sm:px-4"
+              header={
+                <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="truncate font-bold">{`${settled.length} deposit lunas`}</span>
+                  <span className="shrink-0 tabular-nums">{`untung ${formatIDR(settled.reduce((total, { partner }) => total + partner.commission, 0))}`}</span>
+                </span>
+              }
+            >
+              {settled.map(({ partner, label }) => (
+                <DetailLine
+                  key={partner.id}
+                  // Short enough for one line at phone width; the date is in the deposit's own record.
+                  label={`${label} · ${formatUSD(partner.depositUsd)}`}
+                  // The fold's header already says these are profits.
+                  value={formatIDR(partner.commission)}
+                />
+              ))}
+            </AccordionItem>
+          )}
         </ul>
       )}
     </Panel>
