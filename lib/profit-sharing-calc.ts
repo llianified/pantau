@@ -22,7 +22,8 @@ export type SharingOrder = {
   refundedIdr: number
 }
 
-export type SharingInvestor = { id: string; name: string; depositCents: number; depositDate: string; bps: number; paid: number }
+/** `heldUsd` is money held outside the deposit account; it only passes through to the partner, never into the spend-down. */
+export type SharingInvestor = { id: string; name: string; depositCents: number; depositDate: string; bps: number; paid: number; heldUsd?: number }
 
 export type SharingInput = {
   enabled: boolean
@@ -211,6 +212,7 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
       returnPercent: investor.bps / 100,
       usedUsd: toUsd(tally.used),
       remainingUsd,
+      heldUsd: Math.max(investor.heldUsd ?? 0, 0),
       principal,
       commission,
       owed,

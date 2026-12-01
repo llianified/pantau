@@ -3,6 +3,8 @@ import { formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing, SharingPartner } from '@/lib/profit-sharing-types'
 
 const pct = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
+/** Held money keeps the stablecoin's decimals (0,5271), unlike deposits in whole cents. */
+const heldUsd = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 
 function PartnerTag({ partner }: { partner: SharingPartner }) {
   if (partner.unpaid < 0) return <Tag tone="info">lebih bayar</Tag>
@@ -27,6 +29,7 @@ function PartnerItem({ partner }: { partner: SharingPartner }) {
 
       <div>
         <Row label="modal terpakai" value={`${formatUSD(partner.usedUsd)} / ${formatUSD(partner.depositUsd)}`} />
+        {partner.heldUsd > 0 && <Row label="endapan (bukan modal)" value={`$${heldUsd.format(partner.heldUsd)}`} />}
         <Row label="modal kembali" value={formatIDR(partner.principal)} />
         <Row label={`+ komisi ${pct.format(partner.returnPercent)}%`} value={formatIDR(partner.commission)} />
         <Row label="= hak teman" value={formatIDR(partner.owed)} />

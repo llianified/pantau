@@ -136,3 +136,16 @@ describe('transfers', () => {
     expect(result.totals.unpaid).toBe(20_000)
   })
 })
+
+describe('held money', () => {
+  it('passes through to the partner without touching capital, commission or what is owed', () => {
+    const orders = [order('2026-11-30T08:00:00+07:00', '1.0000', 20_000)]
+    const withHeld = run(orders, [friend({ heldUsd: 0.5271 })])
+    const without = run(orders)
+    expect(partnerOf(withHeld)?.heldUsd).toBe(0.5271)
+    expect(partnerOf(without)?.heldUsd).toBe(0)
+    expect({ ...partnerOf(withHeld), heldUsd: 0 }).toEqual(partnerOf(without))
+    expect(withHeld.capital).toEqual(without.capital)
+    expect(withHeld.totals).toEqual(without.totals)
+  })
+})

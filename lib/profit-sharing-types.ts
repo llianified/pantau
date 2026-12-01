@@ -11,6 +11,11 @@ export type SharingPartner = {
   returnPercent: number
   usedUsd: number
   remainingUsd: number
+  /**
+   * The friend's money the manager still holds outside the deposit account (the account takes whole dollars, so a leftover
+   * such as 0.5271 waits here). A record only: it is not capital, earns no commission and is not part of `owed`.
+   */
+  heldUsd: number
   /** Capital already spent, back in rupiah at the rate of the orders that used it (before any pricing buffer). */
   principal: number
   commission: number

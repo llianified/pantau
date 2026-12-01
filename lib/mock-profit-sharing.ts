@@ -15,8 +15,8 @@ const WEEKS = [
   { usedUsd: 0.55, ping: 284_600, nokosly: 23_339 },
 ]
 const FRIENDS = [
-  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 25, paid: 50_000 },
-  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 25, paid: 0 },
+  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 25, paid: 50_000, heldUsd: 0.5271 },
+  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 25, paid: 0, heldUsd: 0 },
 ]
 /** Share of each week's margin earned on the friends' capital, for the owner-only profit lines. */
 const CAPITAL_MARGIN_PER_USD = 9_800
@@ -75,6 +75,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       returnPercent: friend.returnPercent,
       usedUsd: used[index],
       remainingUsd: left[index],
+      heldUsd: friend.heldUsd,
       principal,
       commission,
       owed,
