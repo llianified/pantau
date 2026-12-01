@@ -35,6 +35,13 @@ export type SharingOrder = {
 export type SharingInvestor = {
   id: string; name: string; depositCents: number; depositDate: string; bps: number; paid: number; heldUsd?: number; heldIdr?: number
   provider?: string; providerLabel?: string
+  /** When the deposit starts spending (ISO), as Ping reports it; without one it starts at 00:00 WIB of `depositDate`. */
+  depositAt?: string
+}
+
+const depositStartMs = (investor: SharingInvestor) => {
+  const at = investor.depositAt === undefined ? NaN : Date.parse(investor.depositAt)
+  return Number.isFinite(at) ? at : wibStartMs(investor.depositDate)
 }
 
 export type SharingInput = {
@@ -97,7 +104,7 @@ function spendCapital(input: SharingInput) {
     .flatMap((investor, index) => {
       const units = BigInt(Math.max(investor.depositCents, 0)) * CENT_UNITS
       return units > 0n
-        ? [{ investor: index, pool: investor.provider ?? '', at: wibStartMs(investor.depositDate), units, left: units, bps: BigInt(investor.bps) }]
+        ? [{ investor: index, pool: investor.provider ?? '', at: depositStartMs(investor), units, left: units, bps: BigInt(investor.bps) }]
         : []
     })
     .sort((a, b) => a.at - b.at || a.investor - b.investor)

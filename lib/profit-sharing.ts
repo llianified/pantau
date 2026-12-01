@@ -26,6 +26,8 @@ type Allocation = {
   capitalCents?: number
   /** WIB day the deposit joined; older Ping deploys leave it out, so the start date stands in. */
   depositDate?: string
+  /** Instant (ISO) the deposit starts spending: when it was saved on its own date, else 00:00 WIB. Absent on older Ping deploys. */
+  depositAt?: string | null
   /** Provider account holding the deposit, only its orders spend it; null for the manager, absent on older Ping deploys. */
   depositProvider?: string | null
   /** Commission rate in basis points. */
@@ -205,6 +207,7 @@ async function loadProfitSharing(now: Date): Promise<ProfitSharing> {
           ...accounts.of(allocation.depositProvider),
           depositCents: Math.max(allocation.capitalCents ?? 0, 0),
           depositDate: allocation.depositDate ?? ping.start_date,
+          ...(allocation.depositAt ? { depositAt: allocation.depositAt } : {}),
           bps: allocation.shareBps,
           paid: Number(allocation.paidIdr),
           heldUsd: Number.isFinite(allocation.heldUsd) ? allocation.heldUsd : 0,

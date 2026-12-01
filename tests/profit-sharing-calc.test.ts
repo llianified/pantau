@@ -59,6 +59,19 @@ describe('parity with Ping', () => {
     expect(result.capital).toEqual({ depositUsd: 3, usedUsd: 2, remainingUsd: 1, exhausted: false, exhaustedAt: null })
   })
 
+  it('spends a deposit saved on its date only from the moment it was saved', () => {
+    const result = run(
+      [order('2026-11-30T09:00:00+07:00', '1.0000', 20_000), order('2026-11-30T11:00:00+07:00', '1.0000', 20_000)],
+      [friend({ depositAt: '2026-11-30T03:30:00.000Z' })],
+    )
+    expect(partnerOf(result)).toMatchObject({ usedUsd: 1, remainingUsd: 4, principal: 16_000 })
+  })
+
+  it('falls back to 00:00 WIB when the saved time is unreadable', () => {
+    const result = run([order('2026-11-30T09:00:00+07:00', '1.0000', 20_000)], [friend({ depositAt: 'kemarin' })])
+    expect(partnerOf(result)).toMatchObject({ usedUsd: 1, remainingUsd: 4 })
+  })
+
   it('does not count a deposit dated after today', () => {
     const result = run([order('2026-11-30T08:00:00+07:00', '1.0000', 20_000)], [friend({ depositDate: '2026-12-05' })])
     expect(result.capital.depositUsd).toBe(0)
