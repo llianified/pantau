@@ -1,13 +1,19 @@
 export type HubPage = 'dashboard' | 'order' | 'topup' | 'saldo' | 'gaji' | 'investasi'
 
-/** `partner` marks the pages a friend's account may open; everything else stays owner-only. */
-export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: string; path: string; partner?: boolean }[] = [
-  { id: 'dashboard', label: 'hub', href: '/', devHref: '/dev', path: '~/hub', partner: true },
-  { id: 'order', label: 'order', href: '/orders', devHref: '/dev/orders', path: '~/order', partner: true },
-  { id: 'topup', label: 'topup', href: '/topups', devHref: '/dev/topups', path: '~/topup' },
-  { id: 'saldo', label: 'saldo', href: '/saldo', devHref: '/dev/saldo', path: '~/saldo' },
-  { id: 'gaji', label: 'gaji', href: '/gaji', devHref: '/dev/gaji', path: '~/gaji' },
-  { id: 'investasi', label: 'investasi', href: '/investasi', devHref: '/dev/investasi', path: '~/investasi', partner: true },
+/**
+ * `partner` marks the pages a friend's account may open; everything else stays owner-only. `blurb` is the one-line
+ * description the hub menu prints under each path.
+ */
+export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: string; path: string; blurb: string; partner?: boolean }[] = [
+  { id: 'dashboard', label: 'hub', href: '/', devHref: '/dev', path: '~/hub', blurb: 'margin hari ini, proyek, grafik', partner: true },
+  { id: 'order', label: 'order', href: '/orders', devHref: '/dev/orders', path: '~/order', blurb: 'order masuk, realtime', partner: true },
+  { id: 'topup', label: 'topup', href: '/topups', devHref: '/dev/topups', path: '~/topup', blurb: 'topup saldo user' },
+  { id: 'saldo', label: 'saldo', href: '/saldo', devHref: '/dev/saldo', path: '~/saldo', blurb: 'saldo dan umur dana user' },
+  { id: 'gaji', label: 'gaji', href: '/gaji', devHref: '/dev/gaji', path: '~/gaji', blurb: 'gaji dan pelunasan defisit' },
+  {
+    id: 'investasi', label: 'investasi', href: '/investasi', devHref: '/dev/investasi', path: '~/investasi',
+    blurb: 'modal teman dan komisinya', partner: true,
+  },
 ]
 
 export const HUB_TABS = [

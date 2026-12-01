@@ -1,6 +1,6 @@
 import { config } from '@/lib/config'
 import { addDays } from '@/lib/format'
-import { fullUnpaid, unpaidThisWeek } from '@/lib/profit-sharing-calc'
+import { activeDepositUsd, fullUnpaid, restOwed, unpaidThisWeek } from '@/lib/profit-sharing-calc'
 import { sharingNotes } from '@/lib/profit-sharing-notes'
 import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sharing-types'
 
@@ -15,9 +15,11 @@ const WEEKS = [
   { usedUsd: 0.9, ping: 655_800, nokosly: 453_832 },
   { usedUsd: 0.55, ping: 284_600, nokosly: 23_339 },
 ]
+/** Teman A's first $5 is spent and paid out by rolling it into a second deposit; Teman B's one deposit is still running. */
 const FRIENDS = [
-  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 25, paid: 50_000, heldUsd: 0.5271, held: 9_777 },
-  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 25, paid: 0, heldUsd: 0, held: 0 },
+  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 35, paid: 120_612, heldUsd: 0.5271, held: 9_777 },
+  { id: 'partner-3', name: 'Teman A', depositUsd: 7.29, weekOffset: 4, returnPercent: 35, paid: 0, heldUsd: 0, held: 0 },
+  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 35, paid: 0, heldUsd: 0, held: 0 },
 ]
 /** Share of each week's margin earned on the friends' capital, for the owner-only profit lines. */
 const CAPITAL_MARGIN_PER_USD = 9_800
@@ -115,6 +117,8 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       thisWeek: sum(partners.map((partner) => partner.thisWeek)),
       unpaidThisWeek: unpaidThisWeek(partners),
       fullOwed: sum(partners.map((partner) => partner.fullOwed)),
+      activeDepositUsd: activeDepositUsd(partners),
+      restOwed: restOwed(partners),
       fullUnpaid: fullUnpaid(partners),
     },
     profit: {

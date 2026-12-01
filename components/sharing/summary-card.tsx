@@ -1,8 +1,14 @@
-import { Stat, Tag } from '@/components/dashboard/panel'
+'use client'
+
+import { motion, useReducedMotion } from 'motion/react'
+import { Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
+import { RollingNumber } from '@/components/motion/rolling-number'
+import { LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
 import { CapitalMeter } from '@/components/sharing/capital-meter'
 import { formatDateTime, formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing, SharingProfit } from '@/lib/profit-sharing-types'
+import { cn } from '@/lib/utils'
 
 const pct = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
 
@@ -18,155 +24,204 @@ function sharedRate(sharing: ProfitSharing) {
   return rates.size === 1 ? [...rates][0] : null
 }
 
-function OwnerProfit({ profit, source, since }: { profit: SharingProfit; source: string; since: string }) {
+/** Rupiah that rolls to each new value; the delta sits over the dotted leader, so it masks the dots with the card colour. */
+function Money({ value }: { value: number }) {
+  return <AnimatedNumber value={value} delta="left" deltaTone={false} deltaClassName="bg-foreground px-1" />
+}
+
+/** A dotted-leader ledger line on the inverted card; lines print in one after another, like the order details. */
+function Line({ label, value, total }: { label: React.ReactNode; value: React.ReactNode; total?: boolean }) {
   return (
-    <div className="flex flex-col gap-1.5 border-t border-dashed border-background/30 pt-3">
-      <p className="text-[11px] opacity-70 text-pretty @md:text-xs"># hanya terlihat oleh pengelola, tidak dikirim ke akun teman.</p>
-      <dl className="flex flex-col gap-1.5">
-        <Stat
-          layout="row"
-          label="Profit dari modal teman"
-          value={<AnimatedNumber value={profit.capital} delta="left" deltaTone={false} />}
-        />
-        <Stat
-          layout="row"
-          label="− Komisi teman"
-          value={<AnimatedNumber value={profit.capital - profit.managerNet} delta="left" deltaTone={false} />}
-        />
-        <Stat
-          layout="row"
-          label="= Untung Anda"
-          value={<AnimatedNumber value={profit.managerNet} delta="left" deltaTone={false} />}
-        />
-        <Stat
-          layout="row"
-          label={`Total profit sejak ${since}`}
-          value={<AnimatedNumber value={profit.total} delta="left" deltaTone={false} />}
-        />
-        <Stat layout="row" label="Dari Ping" value={<AnimatedNumber value={profit.ping} delta="left" deltaTone={false} />} />
-        <Stat layout="row" label="Dari Nokosly" value={<AnimatedNumber value={profit.nokosly} delta="left" deltaTone={false} />} />
-      </dl>
-    </div>
+    <motion.div
+      variants={LINE_VARIANTS}
+      className={cn('flex items-baseline gap-2 py-0.5 text-xs @md:text-sm', total && 'mt-1 border-t border-current/60 pt-1.5 font-bold')}
+    >
+      <dt className="flex min-w-0 flex-1 items-baseline gap-2">
+        <span className={cn('min-w-0 text-pretty', !total && 'opacity-70')}>{label}</span>
+        <span aria-hidden="true" className="min-w-3 flex-1 translate-y-[-0.25em] border-b border-dotted border-current/30" />
+      </dt>
+      <dd className="shrink-0 tabular-nums">{value}</dd>
+    </motion.div>
+  )
+}
+
+function Ledger({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <motion.dl variants={PANEL_VARIANTS} className={cn('flex flex-col', className)}>
+      {children}
+    </motion.dl>
+  )
+}
+
+function Note({ children }: { children: React.ReactNode }) {
+  return (
+    <motion.p variants={LINE_VARIANTS} className="text-[11px] opacity-70 text-pretty @md:text-xs">
+      {'# '}
+      {children}
+    </motion.p>
+  )
+}
+
+function OwnerProfit({ profit, since }: { profit: SharingProfit; since: string }) {
+  return (
+    <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-1.5 border-t border-dashed border-current/30 pt-3">
+      <Note>hanya terlihat oleh pengelola, tidak dikirim ke akun teman.</Note>
+      <Ledger>
+        <Line label="profit dari modal teman" value={<Money value={profit.capital} />} />
+        <Line label="− komisi teman" value={<Money value={profit.capital - profit.managerNet} />} />
+        <Line total label="= untung anda" value={<Money value={profit.managerNet} />} />
+        <Line label={`total profit sejak ${since}`} value={<Money value={profit.total} />} />
+        <Line label="dari ping" value={<Money value={profit.ping} />} />
+        <Line label="dari nokosly" value={<Money value={profit.nokosly} />} />
+      </Ledger>
+    </motion.div>
   )
 }
 
 export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
+  const reduceMotion = useReducedMotion()
   const { totals, capital, profit } = sharing
   const since = formatDay(sharing.startDate, { day: 'numeric', month: 'short' })
   const source = sharing.sharedProviders.join(' + ')
   const state = transferState(totals.unpaid)
   const rate = sharedRate(sharing)
+  const commissionLabel = rate === null ? 'komisi' : `komisi ${pct.format(rate)}%`
+  const funded = sharing.partners.filter((partner) => partner.depositUsd > 0)
+  const active = funded.filter((partner) => partner.remainingUsd > 0)
+  const deposits = funded.length
+  const finished = deposits - active.length
+  // Per friend, a payout already made only offsets their own projection, so this is what is owed now on the running deposits.
+  const owedNow = totals.fullUnpaid - totals.restOwed
 
   return (
     <section
       aria-labelledby="sharing-summary-title"
-      className="@container flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto bg-foreground p-4 text-background sm:p-5"
+      className="@container flex min-h-0 flex-1 flex-col overflow-y-auto bg-foreground p-3 text-background sm:p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <h2 id="sharing-summary-title" className="font-bold">
-          <span aria-hidden="true">$ </span>transfer --teman
-        </h2>
-        {state.tag}
-      </div>
+      <motion.div
+        variants={PANEL_VARIANTS}
+        initial={reduceMotion ? false : 'hidden'}
+        animate="show"
+        className="flex flex-col gap-3"
+      >
+        <motion.div variants={LINE_VARIANTS} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <h2 id="sharing-summary-title" className="font-bold">
+            <span aria-hidden="true">$ </span>transfer --teman
+          </h2>
+          {state.tag}
+        </motion.div>
 
-      <div className="flex flex-col gap-1.5">
-        <p className="text-xs font-bold opacity-70 @md:text-sm">{state.label}</p>
-        <p className="text-4xl font-bold tracking-tight tabular-nums @md:text-5xl">
-          <AnimatedNumber value={Math.abs(totals.unpaid)} delta="right" deltaTone={false} />
-        </p>
-        <p className="text-xs opacity-70 text-pretty @md:text-sm">
-          {'# '}
-          {totals.unpaid > 0 && totals.unpaidThisWeek >= totals.unpaid
-            ? `Semua dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
-            : totals.unpaid > 0 && totals.unpaidThisWeek > 0
-            ? `Termasuk ${formatIDR(totals.unpaidThisWeek)} dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
-            : totals.unpaid > 0
-              ? 'Semua dari minggu yang sudah selesai.'
-              : totals.unpaid < 0
-                ? 'Transfer sudah melebihi hak teman; selisihnya terpotong dari hak berikutnya.'
-                : 'Semua hak teman sudah ditransfer.'}
-        </p>
-      </div>
-
-      {capital.exhausted && (
-        <p role="status" className="border border-current px-2.5 py-2 text-xs font-bold text-pretty @md:text-sm">
-          <span aria-hidden="true">[i] </span>
-          {`Modal teman ${formatUSD(capital.depositUsd)} sudah habis terpakai${capital.exhaustedAt ? ` (${formatDateTime(capital.exhaustedAt)} WIB)` : ''}. Hak teman sudah final: modal kembali + komisi. Order setelahnya memakai modal pengelola.`}
-        </p>
-      )}
-
-      {sharing.orders.uncosted > 0 && (
-        <p role="status" className="border border-current px-2.5 py-2 text-xs font-bold text-pretty @md:text-sm">
-          <span aria-hidden="true">[!] </span>
-          {`${sharing.orders.uncosted} order ${source} belum punya biaya provider atau kurs, jadi belum memakai modal teman. Angka di bawah bisa naik setelah biayanya tercatat.`}
-        </p>
-      )}
-
-      <dl className="flex flex-col gap-1.5">
-        <Stat
-          layout="row"
-          label="Modal teman terpakai"
-          value={`${formatUSD(capital.usedUsd)} / ${formatUSD(capital.depositUsd)}`}
-        />
-        <Stat layout="row" label="Modal kembali" value={<AnimatedNumber value={totals.principal} delta="left" deltaTone={false} />} />
-        <Stat
-          layout="row"
-          label={rate === null ? '+ Komisi' : `+ Komisi ${pct.format(rate)}%`}
-          value={<AnimatedNumber value={totals.commission} delta="left" deltaTone={false} />}
-        />
-        {totals.held > 0 && (
-          <Stat layout="row" label="+ Endapan" value={<AnimatedNumber value={totals.held} delta="left" deltaTone={false} />} />
-        )}
-        <Stat layout="row" label="= Hak teman" value={<AnimatedNumber value={totals.owed} delta="left" deltaTone={false} />} />
-        <Stat
-          layout="row"
-          label="− Sudah ditransfer"
-          value={<AnimatedNumber value={totals.paid} delta="left" deltaTone={false} />}
-        />
-        <Stat
-          layout="row"
-          label={totals.unpaid < 0 ? '= Lebih ditransfer' : '= Belum ditransfer'}
-          value={<AnimatedNumber value={Math.abs(totals.unpaid)} delta="left" deltaTone={false} />}
-        />
-      </dl>
-
-      {capital.depositUsd > 0 && (
-        <div className="flex flex-col gap-2 border-t border-dashed border-background/30 pt-3">
-          <CapitalMeter label="Sisa modal teman" remainingUsd={capital.remainingUsd} depositUsd={capital.depositUsd} />
-          {!capital.exhausted && (
-            <dl className="flex flex-col gap-1.5">
-              <Stat layout="row" label="Total hak teman kalau modal habis" value={`± ${formatIDR(totals.fullOwed)}`} />
-              <Stat layout="row" label="− Sudah ditransfer" value={formatIDR(totals.paid)} />
-              <Stat layout="row" label="= Perlu ditransfer nanti" value={`± ${formatIDR(totals.fullUnpaid)}`} />
-            </dl>
-          )}
+        <motion.div variants={LINE_VARIANTS} className="flex flex-col gap-1">
+          <p className="text-xs font-bold opacity-70">{state.label}</p>
+          <p className="text-4xl font-bold tracking-tight tabular-nums @md:text-5xl">
+            <RollingNumber value={Math.abs(totals.unpaid)} delta />
+          </p>
           <p className="text-[11px] opacity-70 text-pretty @md:text-xs">
             {'# '}
-            {capital.exhausted
-              ? `Modal sudah terpakai semua untuk order ${source} sejak ${since}.`
-              : `Modal teman membayar biaya provider order ${source} lebih dulu. Sisa ${formatUSD(capital.remainingUsd)} masih milik teman. Perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`}
+            {totals.unpaid > 0 && totals.unpaidThisWeek >= totals.unpaid
+              ? `Semua dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
+              : totals.unpaid > 0 && totals.unpaidThisWeek > 0
+                ? `Termasuk ${formatIDR(totals.unpaidThisWeek)} dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
+                : totals.unpaid > 0
+                  ? 'Semua dari minggu yang sudah selesai.'
+                  : totals.unpaid < 0
+                    ? 'Transfer sudah melebihi hak teman; selisihnya terpotong dari hak berikutnya.'
+                    : 'Semua hak teman sudah ditransfer.'}
           </p>
-        </div>
-      )}
+        </motion.div>
 
-      {profit && <OwnerProfit profit={profit} source={source} since={since} />}
+        {capital.exhausted && (
+          <motion.p
+            variants={LINE_VARIANTS}
+            role="status"
+            className="border border-current px-2.5 py-1.5 text-[11px] font-bold text-pretty @md:text-xs"
+          >
+            <span aria-hidden="true">[i] </span>
+            {`Modal teman ${formatUSD(capital.depositUsd)} sudah habis terpakai${capital.exhaustedAt ? ` (${formatDateTime(capital.exhaustedAt)} WIB)` : ''}. Hak teman sudah final: modal kembali + komisi. Order setelahnya memakai modal pengelola.`}
+          </motion.p>
+        )}
 
-      <details className="group text-[11px] @md:text-xs">
-        <summary className="cursor-pointer list-none font-bold opacity-80 outline-offset-2 hover:opacity-100 [&::-webkit-details-marker]:hidden">
-          <span aria-hidden="true" className="mr-1.5 inline-block transition-transform group-open:rotate-90">
-            {'>'}
-          </span>
-          cara hitung
-        </summary>
-        <ul className="mt-2 flex flex-col gap-1.5 opacity-70">
-          {sharing.notes.map((note) => (
-            <li key={note} className="text-pretty">
-              {'# '}
-              {note}
-            </li>
-          ))}
-        </ul>
-      </details>
+        {sharing.orders.uncosted > 0 && (
+          <motion.p
+            variants={LINE_VARIANTS}
+            role="status"
+            className="border border-current px-2.5 py-1.5 text-[11px] font-bold text-pretty @md:text-xs"
+          >
+            <span aria-hidden="true">[!] </span>
+            {`${sharing.orders.uncosted} order ${source} belum punya biaya provider atau kurs, jadi belum memakai modal teman. Angka di bawah bisa naik setelah biayanya tercatat.`}
+          </motion.p>
+        )}
+
+        <Ledger>
+          <Line
+            label={deposits > 1 ? `modal terpakai · ${deposits} deposit` : 'modal terpakai'}
+            value={`${formatUSD(capital.usedUsd)} / ${formatUSD(capital.depositUsd)}`}
+          />
+          <Line label="modal kembali" value={<Money value={totals.principal} />} />
+          <Line label={`+ ${commissionLabel}`} value={<Money value={totals.commission} />} />
+          {totals.held > 0 && <Line label="+ endapan" value={<Money value={totals.held} />} />}
+          <Line total label="= hak teman" value={<Money value={totals.owed} />} />
+          <Line label="− sudah ditransfer" value={<Money value={totals.paid} />} />
+          <Line
+            total
+            label={totals.unpaid < 0 ? '= lebih ditransfer' : '= belum ditransfer'}
+            value={<Money value={Math.abs(totals.unpaid)} />}
+          />
+        </Ledger>
+
+        {capital.depositUsd > 0 && (
+          <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-2 border-t border-dashed border-current/30 pt-3">
+            <motion.div variants={LINE_VARIANTS}>
+              {capital.exhausted ? (
+                <CapitalMeter label="sisa modal teman" remainingUsd={0} depositUsd={capital.depositUsd} />
+              ) : (
+                <CapitalMeter
+                  label={active.length > 1 ? `sisa modal · ${active.length} deposit aktif` : 'sisa modal deposit aktif'}
+                  remainingUsd={capital.remainingUsd}
+                  depositUsd={totals.activeDepositUsd}
+                />
+              )}
+            </motion.div>
+            {!capital.exhausted && (
+              <Ledger>
+                <Line
+                  label={`sisa ${formatUSD(capital.remainingUsd)} + ${commissionLabel} saat habis`}
+                  value={`± ${formatIDR(totals.restOwed)}`}
+                />
+                <Line
+                  label={owedNow < 0 ? '− lebih ditransfer' : '+ belum ditransfer sekarang'}
+                  value={formatIDR(Math.abs(owedNow))}
+                />
+                <Line total label="= perlu ditransfer nanti" value={`± ${formatIDR(totals.fullUnpaid)}`} />
+              </Ledger>
+            )}
+            <Note>
+              {capital.exhausted
+                ? `Modal sudah terpakai semua untuk order ${source} sejak ${since}.`
+                : `Tiap deposit dihitung sekali: modal kembali + ${commissionLabel} dari nominal deposit itu. ${finished > 0 ? `${finished} deposit yang sudah habis tidak ikut lagi. ` : ''}Perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`}
+            </Note>
+          </motion.div>
+        )}
+
+        {profit && <OwnerProfit profit={profit} since={since} />}
+
+        <motion.details variants={LINE_VARIANTS} className="group text-[11px] @md:text-xs">
+          <summary className="cursor-pointer list-none font-bold opacity-80 outline-offset-2 hover:opacity-100 [&::-webkit-details-marker]:hidden">
+            <span aria-hidden="true" className="mr-1.5 inline-block transition-transform group-open:rotate-90">
+              {'>'}
+            </span>
+            cara hitung
+          </summary>
+          <ul className="mt-2 flex flex-col gap-1.5 opacity-70">
+            {sharing.notes.map((note) => (
+              <li key={note} className="text-pretty">
+                {'# '}
+                {note}
+              </li>
+            ))}
+          </ul>
+        </motion.details>
+      </motion.div>
     </section>
   )
 }

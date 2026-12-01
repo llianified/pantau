@@ -213,6 +213,16 @@ export function fullUnpaid(partners: Pick<SharingPartner, 'fullOwed' | 'paid'>[]
   return sum(partners.map((partner) => Math.max(partner.fullOwed - partner.paid, 0)))
 }
 
+/** Each deposit is a one-time investment; one already spent is finished and drops out of the running capital. */
+export function activeDepositUsd(partners: Pick<SharingPartner, 'depositUsd' | 'remainingUsd'>[]) {
+  return sum(partners.filter((partner) => partner.remainingUsd > 0).map((partner) => partner.depositUsd))
+}
+
+/** Rupiah the unspent capital still adds once spent (capital + commission); finished deposits add nothing. */
+export function restOwed(partners: Pick<SharingPartner, 'fullOwed' | 'owed'>[]) {
+  return sum(partners.map((partner) => partner.fullOwed - partner.owed))
+}
+
 export function computeProfitSharing(input: SharingInput): ProfitSharing {
   const { now, investors, enabled, startDate, fxRate } = input
   const run = spendCapital(input)
@@ -297,6 +307,8 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
       thisWeek: sum(partners.map((partner) => partner.thisWeek)),
       unpaidThisWeek: unpaidThisWeek(partners),
       fullOwed: sum(partners.map((partner) => partner.fullOwed)),
+      activeDepositUsd: activeDepositUsd(partners),
+      restOwed: restOwed(partners),
       fullUnpaid: fullUnpaid(partners),
     },
     profit: {
