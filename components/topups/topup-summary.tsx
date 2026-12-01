@@ -1,4 +1,7 @@
+'use client'
+
 import { Swatch } from '@/components/dashboard/panel'
+import { RollingNumber } from '@/components/motion/rolling-number'
 import { formatIDR } from '@/lib/format'
 import type { OrderSource } from '@/lib/order-types'
 import type { TopupFeed, TopupSummary } from '@/lib/topup-types'
@@ -6,13 +9,20 @@ import { cn } from '@/lib/utils'
 
 type Metric = keyof TopupSummary
 
-const METRICS: { key: Metric; label: string; money?: boolean; alert?: boolean; className?: string }[] = [
-  { key: 'amount', label: 'masuk hari ini', money: true, className: 'col-span-2 lg:col-span-1' },
+const METRICS: {
+  key: Metric
+  label: string
+  money?: boolean
+  alert?: boolean
+  goodWhen?: 'up' | 'down'
+  className?: string
+}[] = [
+  { key: 'amount', label: 'masuk hari ini', money: true, goodWhen: 'up', className: 'col-span-2 lg:col-span-1' },
   { key: 'bonus', label: 'bonus topup', money: true, className: 'col-span-2 lg:col-span-1' },
-  { key: 'created', label: 'topup' },
-  { key: 'paid', label: 'lunas' },
+  { key: 'created', label: 'topup', goodWhen: 'up' },
+  { key: 'paid', label: 'lunas', goodWhen: 'up' },
   { key: 'pending', label: 'menunggu' },
-  { key: 'issues', label: 'masalah', alert: true },
+  { key: 'issues', label: 'masalah', alert: true, goodWhen: 'down' },
 ]
 
 const SOURCES: OrderSource[] = ['ping', 'nokosly']
@@ -61,7 +71,7 @@ export function TopupSummaryBar({ summary }: { summary: TopupFeed['summary'] }) 
                   metric.money ? 'text-lg sm:text-xl' : 'text-base sm:text-lg',
                 )}
               >
-                {format(total, metric.money)}
+                <RollingNumber value={total} format={metric.money ? 'idr' : 'count'} goodWhen={metric.goodWhen} />
                 {metric.key === 'paid' && rate !== null && (
                   <span className="ml-1.5 text-[11px] font-normal text-muted-foreground sm:text-xs">
                     <span className="sr-only">konversi </span>

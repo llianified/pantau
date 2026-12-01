@@ -10,7 +10,7 @@ import { BalanceMatrix } from '@/components/balances/balance-matrix'
 import { BalanceSummaryBar } from '@/components/balances/balance-summary-bar'
 import { SourceToggle } from '@/components/balances/source-toggle'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
-import { DashboardTabs, TabPane } from '@/components/dashboard/dashboard-tabs'
+import { DashboardTabs, SwipePanes, TabPane } from '@/components/dashboard/dashboard-tabs'
 import { selectedSources, summarizeBalances } from '@/lib/balance-summary'
 import type { BalanceAnalytics } from '@/lib/balance-types'
 import type { SourceFilter } from '@/lib/order-types'
@@ -95,7 +95,12 @@ export function BalanceView({
           <>
             <SourceToggle value={source} onChange={setSource} />
             <BalanceSummaryBar summary={summaries.summary} />
-            <div className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3">
+            <SwipePanes
+              tabs={TABS}
+              active={tab}
+              onChange={setTab}
+              className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3"
+            >
               <TabPane id="aktivitas" order={0} active={tab} className="lg:col-span-7 lg:row-start-1">
                 <ActivityBars summary={summaries.summary} />
               </TabPane>
@@ -111,7 +116,7 @@ export function BalanceView({
                 <BalanceMatrix summary={summaries.summary} />
                 <BalanceInsights summary={summaries.summary} perSource={summaries.perSource} />
               </TabPane>
-            </div>
+            </SwipePanes>
             <DashboardTabs tabs={TABS} active={tab} onChange={setTab} label="Bagian analitik saldo" />
           </>
         ) : (

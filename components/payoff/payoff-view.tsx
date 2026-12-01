@@ -4,7 +4,7 @@ import { MotionConfig } from 'motion/react'
 import { useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
-import { DashboardTabs, TabPane } from '@/components/dashboard/dashboard-tabs'
+import { DashboardTabs, SwipePanes, TabPane } from '@/components/dashboard/dashboard-tabs'
 import { CashCard } from '@/components/payoff/cash-card'
 import { FlowCard } from '@/components/payoff/flow-card'
 import { PayoffCard } from '@/components/payoff/payoff-card'
@@ -79,7 +79,12 @@ export function PayoffView({
 
         {data ? (
           <>
-            <div className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3">
+            <SwipePanes
+              tabs={TABS}
+              active={tab}
+              onChange={setTab}
+              className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3"
+            >
               <TabPane id="gaji" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-1">
                 <SalaryCard payoff={data} />
               </TabPane>
@@ -92,7 +97,7 @@ export function PayoffView({
               <TabPane id="kas" order={3} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-2">
                 <CashCard payoff={data} />
               </TabPane>
-            </div>
+            </SwipePanes>
             <DashboardTabs tabs={TABS} active={tab} onChange={setTab} label="Bagian gaji & pelunasan" />
           </>
         ) : (

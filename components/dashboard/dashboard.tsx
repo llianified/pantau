@@ -6,7 +6,7 @@ import useSWR from 'swr'
 import { BalancesCard } from '@/components/dashboard/balances-card'
 import { DailyChart } from '@/components/dashboard/daily-chart'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
-import { DashboardTabs, TabPane } from '@/components/dashboard/dashboard-tabs'
+import { DashboardTabs, SwipePanes, TabPane } from '@/components/dashboard/dashboard-tabs'
 import { type HubTabId, hubTabsFor } from '@/components/dashboard/hub-pages'
 import { ProjectsCard } from '@/components/dashboard/projects-card'
 import { TodayCard } from '@/components/dashboard/today-card'
@@ -76,7 +76,12 @@ export function Dashboard({
 
         {data ? (
           <>
-            <div className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3">
+            <SwipePanes
+              tabs={tabs}
+              active={tab}
+              onChange={setTab}
+              className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3"
+            >
               <TabPane id="hari-ini" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-1">
                 <TodayCard stats={data} partner={partner} />
               </TabPane>
@@ -94,7 +99,7 @@ export function Dashboard({
               >
                 <BalancesCard stats={data} saldoHref={preview ? '/dev/saldo' : '/saldo'} showUserBalances={!partner} />
               </TabPane>
-            </div>
+            </SwipePanes>
             <DashboardTabs tabs={tabs} active={tab} onChange={setTab} />
           </>
         ) : (

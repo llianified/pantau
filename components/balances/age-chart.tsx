@@ -1,7 +1,10 @@
 'use client'
 
-import { motion } from 'motion/react'
+import { LayoutGroup, motion } from 'motion/react'
+import { useId } from 'react'
 import { Panel } from '@/components/dashboard/panel'
+import { useScrub } from '@/components/touch/scrub'
+import { ScrubCursor, ScrubReadout } from '@/components/touch/scrub-parts'
 import { type BalanceSummary, formatCompactIDR, formatPercent, share } from '@/lib/balance-summary'
 import { AGE_WEEKS, IDLE_AFTER_DAYS } from '@/lib/balance-types'
 import { formatIDR } from '@/lib/format'
@@ -19,6 +22,9 @@ function weekLabel(week: number) {
 export function AgeChart({ summary }: { summary: BalanceSummary }) {
   const { ages } = summary
   const max = Math.max(1, ...ages.map((bin) => bin.total))
+  const uid = useId()
+  const scrub = useScrub(ages.length)
+  const picked = scrub.index !== null ? ages[scrub.index] : null
 
   return (
     <Panel
@@ -44,23 +50,43 @@ export function AgeChart({ summary }: { summary: BalanceSummary }) {
       </p>
 
       <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col gap-1">
-        <div className="text-[11px] text-muted-foreground tabular-nums">{formatCompactIDR(max)}</div>
-        <div className="relative flex min-h-28 flex-1 items-end gap-1 border-b border-l border-foreground pl-1">
+        <div className="flex items-baseline justify-between gap-3 text-[11px] text-muted-foreground tabular-nums">
+          <span>{formatCompactIDR(max)}</span>
+          <ScrubReadout hint="ketuk atau geser bar untuk rincian">
+            {picked && (
+              <>
+                <span className={cn('font-bold', picked.week >= FIRST_IDLE_WEEK ? 'text-danger' : 'text-foreground')}>
+                  minggu {weekLabel(picked.week)}
+                </span>
+                <span className="text-foreground">{formatIDR(picked.total)}</span>
+                <span>{picked.users.toLocaleString('id-ID')} user</span>
+                <span className="text-warning">{'< 5rb '}{formatCompactIDR(picked.small)}</span>
+              </>
+            )}
+          </ScrubReadout>
+        </div>
+        <LayoutGroup id={`${uid}-scrub`}>
+        <div
+          {...scrub.bind}
+          className="relative flex min-h-28 flex-1 cursor-crosshair items-end gap-1 border-b border-l border-foreground pl-1 select-none"
+        >
           <span className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-border" />
           <span className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-border" />
           {ages.map((bin, i) => {
             const idle = bin.week >= FIRST_IDLE_WEEK
             const big = Math.max(0, bin.total - bin.small)
+            const dim = scrub.index !== null && scrub.index !== i
             return (
               <div
                 key={bin.week}
                 className={cn(
-                  'relative flex h-full flex-1 flex-col justify-end',
+                  'relative flex h-full flex-1 flex-col justify-end transition-opacity duration-150',
+                  dim && 'opacity-40',
                   idle && 'bg-danger/[0.07]',
                   bin.week === FIRST_IDLE_WEEK && 'border-l border-dashed border-danger/70',
                 )}
-                title={`minggu ${weekLabel(bin.week)}: ${formatIDR(bin.total)} · ${bin.users} user · < 5rb ${formatIDR(bin.small)}`}
               >
+                {scrub.index === i && <ScrubCursor />}
                 {big > 0 && (
                   <motion.div
                     className={idle ? 'bg-danger/70' : 'bg-foreground/70'}
@@ -81,6 +107,7 @@ export function AgeChart({ summary }: { summary: BalanceSummary }) {
             )
           })}
         </div>
+        </LayoutGroup>
         <div className="flex gap-1 pl-1 text-center text-[11px] text-muted-foreground tabular-nums">
           {ages.map((bin) => (
             <span key={bin.week} className={cn('flex-1', bin.week >= FIRST_IDLE_WEEK && 'text-danger')}>

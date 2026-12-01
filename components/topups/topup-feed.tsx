@@ -1,8 +1,10 @@
 'use client'
 
+import { MotionConfig, motion } from 'motion/react'
 import { useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
+import { useMediaQuery } from '@/components/orders/touch'
 import { TopupFilters } from '@/components/topups/topup-filters'
 import { TopupList } from '@/components/topups/topup-list'
 import { TopupSummaryBar } from '@/components/topups/topup-summary'
@@ -39,7 +41,16 @@ export function TopupFeedView({
   preview?: boolean
 }) {
   const [query, setQuery] = useState<TopupQuery>(DEFAULT_TOPUP_QUERY)
+  const [detailOpen, setDetailOpen] = useState(false)
+  const cramped = useMediaQuery('(max-width: 1023px), (max-height: 760px)')
+  const foldSummary = detailOpen && cramped
   const useInitial = isDefaultTopupQuery(query) && initial !== null
+
+  function changeQuery(next: TopupQuery) {
+    setQuery(next)
+    // The list remounts for a new filter, which closes any open top-up.
+    setDetailOpen(false)
+  }
 
   const { data, error, isValidating } = useSWR(`${endpoint}?${topupQueryString(query)}`, fetchFeed, {
     refreshInterval: REFRESH_MS,
@@ -53,41 +64,62 @@ export function TopupFeedView({
   const stale = data !== undefined && (data.query.status !== query.status || data.query.source !== query.source)
 
   return (
-    <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
-      <DashboardHeader
-        generatedAt={data?.generatedAt}
-        refreshing={isValidating}
-        hasError={Boolean(error) || sourceErrors.length > 0}
-        refreshSeconds={REFRESH_MS / 1000}
-        preview={preview}
-        page="topup"
-        title="Topup Live"
-      />
+    <MotionConfig reducedMotion="user">
+      <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
+        <DashboardHeader
+          generatedAt={data?.generatedAt}
+          refreshing={isValidating}
+          hasError={Boolean(error) || sourceErrors.length > 0}
+          refreshSeconds={REFRESH_MS / 1000}
+          preview={preview}
+          page="topup"
+          title="Topup Live"
+        />
 
-      {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (
-        <p key={message} role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">
-          <span className="shrink-0 bg-danger px-1.5 py-0.5 font-bold text-background">err</span>
-          <span className="line-clamp-2 text-pretty">
-            {message}
-            {error && data && ' — menampilkan data terakhir yang berhasil.'}
-          </span>
-        </p>
-      ))}
-
-      {data ? (
-        <>
-          <TopupSummaryBar summary={data.summary} />
-          <TopupFilters query={query} onChange={setQuery} summary={data.summary} />
-          <TopupList topups={data.topups} loading={stale} filtered={!isDefaultTopupQuery(query)} />
-        </>
-      ) : (
-        !errorMessage && (
-          <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            <span aria-hidden="true">{'> '}</span>memuat topup
-            <span aria-hidden="true" className="terminal-cursor ml-1" />
+        {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (
+          <p key={message} role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">
+            <span className="shrink-0 bg-danger px-1.5 py-0.5 font-bold text-background">err</span>
+            <span className="line-clamp-2 text-pretty">
+              {message}
+              {error && data && ' — menampilkan data terakhir yang berhasil.'}
+            </span>
           </p>
-        )
-      )}
-    </main>
+        ))}
+
+        {data ? (
+          <>
+            {/* On small screens the summary folds away while a top-up is open, handing its height to the details. */}
+            <motion.div
+              className="shrink-0 overflow-hidden"
+              initial={false}
+              animate={
+                foldSummary ? { height: 0, opacity: 0, marginBottom: -12 } : { height: 'auto', opacity: 1, marginBottom: 0 }
+              }
+              transition={{ type: 'spring', duration: 0.5, bounce: 0 }}
+              inert={foldSummary}
+            >
+              <TopupSummaryBar summary={data.summary} />
+            </motion.div>
+            <TopupFilters query={query} onChange={changeQuery} summary={data.summary} />
+            {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
+            <TopupList
+              key={topupQueryString(data.query)}
+              topups={data.topups}
+              now={data.generatedAt}
+              loading={stale}
+              filtered={!isDefaultTopupQuery(query)}
+              onOpenChange={setDetailOpen}
+            />
+          </>
+        ) : (
+          !errorMessage && (
+            <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+              <span aria-hidden="true">{'> '}</span>memuat topup
+              <span aria-hidden="true" className="terminal-cursor ml-1" />
+            </p>
+          )
+        )}
+      </main>
+    </MotionConfig>
   )
 }

@@ -20,12 +20,17 @@ const STATE_TEXT: Record<StepState, string> = {
   failed: 'gagal',
 }
 
-function nodeClass(state: StepState, live: 'info' | 'highlight') {
+type LiveTone = 'info' | 'highlight' | 'warning'
+
+const LIVE_FILL: Record<LiveTone, string> = { info: 'bg-info', highlight: 'bg-highlight', warning: 'bg-warning' }
+const LIVE_RING: Record<LiveTone, string> = { info: 'border-info', highlight: 'border-highlight', warning: 'border-warning' }
+
+function nodeClass(state: StepState, live: LiveTone) {
   switch (state) {
     case 'done':
       return 'bg-foreground'
     case 'current':
-      return live === 'info' ? 'bg-info' : 'bg-highlight'
+      return LIVE_FILL[live]
     case 'pending':
       return 'border border-dashed border-muted-foreground'
     case 'skipped':
@@ -69,21 +74,36 @@ function Countdown({ order, nowMs }: { order: FeedOrder; nowMs: number }) {
   )
 }
 
-export function OrderTimeline({ order, nowMs }: { order: FeedOrder; nowMs: number }) {
+export type RailStep = { key: string; label: string; at: string | null; state: StepState }
+
+/** Steps on a rail drawn like a plotter; each node lights up as the line reaches it. */
+export function StepRail({
+  steps,
+  label,
+  live = 'info',
+  railColor = 'bg-foreground',
+}: {
+  steps: RailStep[]
+  label: string
+  live?: LiveTone
+  railColor?: string
+}) {
   const reduceMotion = useReducedMotion()
-  const steps = orderTimeline(order)
   const reach = timelineReach(steps)
-  const live = order.status === 'kode' ? 'highlight' : 'info'
-  const railColor = order.status === 'gagal' ? 'bg-danger' : order.status === 'batal' ? 'bg-muted-foreground' : 'bg-foreground'
+  const column = 100 / steps.length
+  const inset = `${column / 2}%`
 
   return (
-    <motion.div variants={LINE_VARIANTS} className="flex flex-col gap-3 py-1">
-      <ol aria-label="perjalanan order" className="relative grid grid-cols-4">
-        <span aria-hidden="true" className="absolute top-[5px] right-[12.5%] left-[12.5%] h-px bg-border" />
-        <motion.span
-          aria-hidden="true"
-          className={cn('absolute top-[5px] left-[12.5%] h-px origin-left', railColor)}
-          style={{ width: `${reach * 25}%` }}
+    <ol
+      aria-label={label}
+      className="relative grid"
+      style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+    >
+      <span aria-hidden="true" className="absolute top-[5px] h-px bg-border" style={{ left: inset, right: inset }} />
+      <motion.span
+        aria-hidden="true"
+        className={cn('absolute top-[5px] h-px origin-left', railColor)}
+        style={{ left: inset, width: `${reach * column}%` }}
           initial={reduceMotion ? false : { scaleX: 0 }}
           animate={{ scaleX: 1 }}
           transition={{ duration: reach * SECONDS_PER_STEP, ease: 'linear', delay: RAIL_DELAY }}
@@ -108,7 +128,7 @@ export function OrderTimeline({ order, nowMs }: { order: FeedOrder; nowMs: numbe
                 {step.state === 'current' && !reduceMotion && (
                   <motion.span
                     aria-hidden="true"
-                    className={cn('absolute inset-0 border', live === 'info' ? 'border-info' : 'border-highlight')}
+                    className={cn('absolute inset-0 border', LIVE_RING[live])}
                     initial={{ scale: 1, opacity: 0 }}
                     animate={{ scale: [1, 2.8], opacity: [0.9, 0] }}
                     transition={{ duration: 1.3, ease: 'easeOut', repeat: Number.POSITIVE_INFINITY, delay }}
@@ -135,8 +155,17 @@ export function OrderTimeline({ order, nowMs }: { order: FeedOrder; nowMs: numbe
             </li>
           )
         })}
-      </ol>
+    </ol>
+  )
+}
 
+export function OrderTimeline({ order, nowMs }: { order: FeedOrder; nowMs: number }) {
+  const live = order.status === 'kode' ? 'highlight' : 'info'
+  const railColor = order.status === 'gagal' ? 'bg-danger' : order.status === 'batal' ? 'bg-muted-foreground' : 'bg-foreground'
+
+  return (
+    <motion.div variants={LINE_VARIANTS} className="flex flex-col gap-3 py-1">
+      <StepRail steps={orderTimeline(order)} label="perjalanan order" live={live} railColor={railColor} />
       {order.status === 'aktif' && <Countdown order={order} nowMs={nowMs} />}
     </motion.div>
   )

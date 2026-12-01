@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 
 type Tone = 'danger' | 'success' | 'warning' | 'muted'
 
-type Line = { label: string; value: React.ReactNode; tone?: Tone; caseSensitive?: boolean }
+export type Line = { label: string; value: React.ReactNode; tone?: Tone; caseSensitive?: boolean }
 
 const toneText: Record<Tone, string> = {
   danger: 'text-danger',
@@ -31,7 +31,7 @@ const toneText: Record<Tone, string> = {
   muted: 'text-muted-foreground',
 }
 
-const SIDES = ['sisi user', 'sisi admin'] as const
+export const SIDES = ['sisi user', 'sisi admin'] as const
 
 // Tabs swap when a flick is this fast (px/s), regardless of how far the finger travelled.
 const FLICK_VELOCITY = 380
@@ -39,7 +39,7 @@ const FLICK_VELOCITY = 380
 // Shown once per page load on touch screens, so the swipe between sides is discoverable without a tooltip.
 let swipeHintShown = false
 
-function formatDateTime(iso: string) {
+export function formatDateTime(iso: string) {
   return new Date(iso).toLocaleString('id-ID', {
     day: '2-digit',
     month: 'short',
@@ -50,7 +50,7 @@ function formatDateTime(iso: string) {
   })
 }
 
-function Lines({ lines }: { lines: Line[] }) {
+export function Lines({ lines }: { lines: Line[] }) {
   return (
     <dl className="flex flex-col">
       {lines.map((line) => (
@@ -74,7 +74,7 @@ function Lines({ lines }: { lines: Line[] }) {
   )
 }
 
-function CopyId({ id }: { id: string }) {
+export function CopyId({ id, what = 'id order' }: { id: string; what?: string }) {
   const [copied, setCopied] = useState(false)
   const progress = useScramble(copied, 420)
 
@@ -99,7 +99,7 @@ function CopyId({ id }: { id: string }) {
       type="button"
       onClick={copy}
       whileTap={{ scale: 0.95 }}
-      aria-label={`salin id order ${id}`}
+      aria-label={`salin ${what} ${id}`}
       className="inline-flex h-7 max-w-full items-center gap-1.5 border border-dashed border-border px-2 text-[11px] transition-colors hover:border-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground pointer-coarse:h-9"
     >
       <span className="text-muted-foreground">#</span>
@@ -111,7 +111,7 @@ function CopyId({ id }: { id: string }) {
   )
 }
 
-function SidePanel({ title, lines, note, heading }: { title: string; lines: Line[]; note?: string; heading: boolean }) {
+export function SidePanel({ title, lines, note, heading }: { title: string; lines: Line[]; note?: string; heading: boolean }) {
   return (
     <section aria-label={title} className="flex min-w-0 flex-col">
       {heading && (
@@ -131,7 +131,7 @@ function SidePanel({ title, lines, note, heading }: { title: string; lines: Line
 }
 
 /** Below lg the two sides share one slot: a tab strip whose indicator tracks the finger, over a draggable track. */
-function SwipeSides({ panels }: { panels: [React.ReactNode, React.ReactNode] }) {
+export function SwipeSides({ panels, label = 'sisi order' }: { panels: [React.ReactNode, React.ReactNode]; label?: string }) {
   const uid = useId()
   const reduceMotion = useReducedMotion()
   const coarse = useMediaQuery('(pointer: coarse)')
@@ -175,7 +175,7 @@ function SwipeSides({ panels }: { panels: [React.ReactNode, React.ReactNode] }) 
 
   return (
     <motion.div variants={LINE_VARIANTS} className="flex flex-col gap-2">
-      <div role="tablist" aria-label="sisi order" className="relative isolate grid grid-cols-2 border border-border">
+      <div role="tablist" aria-label={label} className="relative isolate grid grid-cols-2 border border-border">
         <motion.span aria-hidden="true" className="absolute inset-y-0 left-0 w-1/2 bg-foreground" style={{ x: indicatorX }} />
         {SIDES.map((label, index) => (
           <button

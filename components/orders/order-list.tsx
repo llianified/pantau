@@ -6,6 +6,15 @@ import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
 import { OrderDetail } from '@/components/orders/order-detail'
 import { ENTER_EASE, haptic, revealInScroller } from '@/components/orders/touch'
+import {
+  ArrivalGlow,
+  feedKey,
+  OPEN_TRANSITION,
+  OpenRail,
+  ToggleGlyph,
+  useArrivals,
+  usePressScan,
+} from '@/components/touch/row-parts'
 import { useIsPartner } from '@/components/viewer-context'
 import { formatIDR, formatTime } from '@/lib/format'
 import type { FeedOrder } from '@/lib/order-types'
@@ -22,8 +31,6 @@ const PARTNER_GRID =
 const COLUMNS = ['waktu', 'layanan · negara', 'provider', 'user', 'nomor', 'harga', 'margin', 'status']
 const PARTNER_COLUMNS = COLUMNS.filter((column) => column !== 'margin')
 
-const OPEN_TRANSITION = { type: 'spring', duration: 0.5, bounce: 0 } as const
-
 // Finished orders fade toward this floor over two hours; 0.7 keeps muted text above WCAG AA contrast on black.
 const DIM_FLOOR = 0.7
 const DIM_FROM_MS = 5 * 60_000
@@ -36,53 +43,10 @@ function rowOpacity(order: FeedOrder, now: number) {
   return Math.round((1 - faded * (1 - DIM_FLOOR)) * 100) / 100
 }
 
-const orderKey = (order: FeedOrder) => `${order.source}:${order.id}`
-
-type Arrivals = { batch: number; keys: ReadonlySet<string> }
-
-const NO_ARRIVALS: Arrivals = { batch: 0, keys: new Set() }
-
-/** Orders that were not in the previous snapshot. The snapshot present at mount never counts. */
-function useArrivals(orders: FeedOrder[]) {
-  const [snapshot, setSnapshot] = useState(orders)
-  const [arrivals, setArrivals] = useState(NO_ARRIVALS)
-
-  if (orders !== snapshot) {
-    const known = new Set(snapshot.map(orderKey))
-    const keys = new Set(orders.map(orderKey).filter((key) => !known.has(key)))
-    setSnapshot(orders)
-    setArrivals({ batch: arrivals.batch + (keys.size > 0 ? 1 : 0), keys })
-  }
-
-  return arrivals
-}
-
 function Margin({ order }: { order: FeedOrder }) {
   if (order.margin === null) return <span className="text-muted-foreground">—</span>
   return (
     <span className={cn(order.margin < 0 && 'text-danger')}>{formatIDR(order.margin, { sign: true })}</span>
-  )
-}
-
-/** A plus that turns into a cross; the frame stays square so the column edge never wobbles. */
-function ToggleGlyph({ open }: { open: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'flex size-5 shrink-0 items-center justify-center border transition-colors pointer-coarse:size-6',
-        open ? 'border-foreground bg-foreground text-background' : 'border-border text-muted-foreground group-hover:border-foreground group-hover:text-foreground',
-      )}
-    >
-      <motion.span
-        className="block text-[13px] leading-none font-bold"
-        initial={false}
-        animate={{ rotate: open ? 135 : 0 }}
-        transition={{ type: 'spring', stiffness: 520, damping: 26 }}
-      >
-        +
-      </motion.span>
-    </span>
   )
 }
 
@@ -102,30 +66,6 @@ function StatusCell({ order, open }: { order: FeedOrder; open: boolean }) {
     </span>
   )
 }
-
-function ArrivalGlow() {
-  const fade = { delay: 1.6, duration: 2.4, ease: 'easeOut' } as const
-  return (
-    <>
-      <motion.span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-foreground/10"
-        initial={{ opacity: 1 }}
-        animate={{ opacity: 0 }}
-        transition={fade}
-      />
-      <motion.span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 w-0.5 bg-foreground"
-        initial={{ opacity: 1 }}
-        animate={{ opacity: 0 }}
-        transition={fade}
-      />
-    </>
-  )
-}
-
-type Scan = { x: number; key: number }
 
 function OrderRow({
   order,
@@ -147,7 +87,7 @@ function OrderRow({
   const id = useId()
   const itemRef = useRef<HTMLLIElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const [scan, setScan] = useState<Scan | null>(null)
+  const press = usePressScan()
   const typed = (text: string, salt: number) => <Scrambled text={text} progress={progress} salt={salt} />
   const time = formatTime(order.createdAt)
   const headerId = `${id}-header`
@@ -182,11 +122,7 @@ function OrderRow({
           aria-expanded={open}
           aria-controls={panelId}
           onClick={onToggle}
-          onPointerDown={(event) => {
-            if (reduceMotion) return
-            const rect = event.currentTarget.getBoundingClientRect()
-            setScan({ x: event.clientX - rect.left, key: event.timeStamp })
-          }}
+          onPointerDown={press.onPointerDown}
           style={{ '--row-opacity': open ? 1 : opacity } as React.CSSProperties}
           className={cn(
             'group relative isolate flex w-full flex-col gap-1 px-3 py-2 text-left text-xs lowercase opacity-(--row-opacity) transition-[background-color,opacity] select-none hover:bg-secondary hover:opacity-100 focus-visible:bg-secondary focus-visible:opacity-100 focus-visible:outline-none pointer-coarse:gap-1.5 pointer-coarse:py-3 sm:px-4',
@@ -196,27 +132,9 @@ function OrderRow({
         >
           {order.issue && <span aria-hidden="true" className="absolute inset-0 -z-20 bg-danger/5" />}
 
-          {/* The press answers from the exact spot touched: a scan line opens out sideways from the finger. */}
-          {scan && (
-            <motion.span
-              key={scan.key}
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 -z-10 bg-foreground/15"
-              style={{ transformOrigin: `${scan.x}px 50%` }}
-              initial={{ scaleX: 0, opacity: 1 }}
-              animate={{ scaleX: 1, opacity: 0 }}
-              transition={{ scaleX: { duration: 0.42, ease: ENTER_EASE }, opacity: { duration: 0.55, delay: 0.12 } }}
-              onAnimationComplete={() => setScan((current) => (current?.key === scan.key ? null : current))}
-            />
-          )}
+          {press.scan}
 
-          <motion.span
-            aria-hidden="true"
-            className="absolute inset-y-0 left-0 w-0.5 origin-top bg-foreground"
-            initial={false}
-            animate={{ scaleY: open ? 1 : 0 }}
-            transition={OPEN_TRANSITION}
-          />
+          <OpenRail open={open} />
 
           {/* mobile: two stacked lines */}
           <span className="flex items-center justify-between gap-2 lg:hidden">
@@ -372,7 +290,7 @@ export function OrderList({
           )}
         >
           {orders.map((order) => {
-            const key = orderKey(order)
+            const key = feedKey(order)
             return (
               <OrderRow
                 key={key}

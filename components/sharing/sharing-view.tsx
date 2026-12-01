@@ -4,7 +4,7 @@ import { MotionConfig } from 'motion/react'
 import { useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
-import { DashboardTabs, TabPane } from '@/components/dashboard/dashboard-tabs'
+import { DashboardTabs, SwipePanes, TabPane } from '@/components/dashboard/dashboard-tabs'
 import { PartnersCard } from '@/components/sharing/partners-card'
 import { SummaryCard } from '@/components/sharing/summary-card'
 import { WeeksCard } from '@/components/sharing/weeks-card'
@@ -103,7 +103,12 @@ export function SharingView({
           </p>
         ) : data ? (
           <>
-            <div className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3">
+            <SwipePanes
+              tabs={TABS}
+              active={tab}
+              onChange={setTab}
+              className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3"
+            >
               <TabPane id="ringkas" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-span-2">
                 <SummaryCard sharing={data} />
               </TabPane>
@@ -113,7 +118,7 @@ export function SharingView({
               <TabPane id="minggu" order={2} active={tab} className="lg:col-span-8 lg:col-start-5 lg:row-start-2">
                 <WeeksCard sharing={data} />
               </TabPane>
-            </div>
+            </SwipePanes>
             <DashboardTabs tabs={TABS} active={tab} onChange={setTab} label="Bagian investasi" />
           </>
         ) : (

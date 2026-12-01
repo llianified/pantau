@@ -1,9 +1,12 @@
 'use client'
 
-import { motion, useReducedMotion } from 'motion/react'
+import { LayoutGroup, motion, useReducedMotion } from 'motion/react'
+import { useId, useState } from 'react'
 import { Panel, Stat, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
-import { addDays, formatDay } from '@/lib/format'
+import { haptic, SNAP_SPRING } from '@/components/orders/touch'
+import { ScrubReadout } from '@/components/touch/scrub-parts'
+import { addDays, formatDay, formatIDR } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
 import { cn } from '@/lib/utils'
 
@@ -17,6 +20,15 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
   const reduceMotion = useReducedMotion()
   const pct = Math.round(progress * 1000) / 10
   const filled = Math.min(SEGMENTS, Math.max(0, Math.floor((pct / 100) * SEGMENTS)))
+  const uid = useId()
+  const [picked, setPicked] = useState<number | null>(null)
+  const pickedTarget = picked !== null ? picked * baseline.deficit : 0
+  const pickedShort = Math.max(0, pickedTarget - since.payoff)
+
+  function pick(milestone: number) {
+    haptic(picked === milestone ? 5 : 6)
+    setPicked(picked === milestone ? null : milestone)
+  }
 
   return (
     <Panel
@@ -76,25 +88,62 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
           </span>
         </div>
 
-        <ol className="grid grid-cols-4 gap-2 text-[11px]">
+        <LayoutGroup id={`${uid}-milestones`}>
+        <ol className="-mx-1.5 grid grid-cols-4 gap-1 text-[11px]">
           {MILESTONES.map((m) => {
             const target = m * baseline.deficit
             const reached = since.payoff >= target
             const days =
               reached || projection.payoffPerDay <= 0 ? null : Math.ceil((target - since.payoff) / projection.payoffPerDay)
             return (
-              <li key={m} className={cn('flex flex-col gap-0.5', m === 1 && 'items-end text-right')}>
-                <span className="font-bold">
-                  <span aria-hidden="true">{reached ? '[x] ' : '[ ] '}</span>
-                  {m * 100}%
-                </span>
-                <span className={cn('tabular-nums', reached ? 'text-success' : 'text-muted-foreground')}>
-                  {reached ? 'tercapai' : days === null ? '—' : `~${shortDay(addDays(today, days))}`}
-                </span>
+              <li key={m}>
+                <motion.button
+                  type="button"
+                  aria-pressed={picked === m}
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => pick(m)}
+                  className={cn(
+                    'relative isolate flex w-full flex-col gap-0.5 px-1.5 py-1 text-left lowercase select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground pointer-coarse:py-2',
+                    m === 1 && 'items-end text-right',
+                  )}
+                >
+                  {picked === m && (
+                    <motion.span
+                      layoutId="milestone"
+                      aria-hidden="true"
+                      className="absolute inset-0 -z-10 border border-dashed border-foreground bg-secondary"
+                      transition={SNAP_SPRING}
+                    />
+                  )}
+                  <span className="font-bold">
+                    <span aria-hidden="true">{reached ? '[x] ' : '[ ] '}</span>
+                    {m * 100}%
+                  </span>
+                  <span className={cn('tabular-nums', reached ? 'text-success' : 'text-muted-foreground')}>
+                    {reached ? 'tercapai' : days === null ? '—' : `~${shortDay(addDays(today, days))}`}
+                  </span>
+                </motion.button>
               </li>
             )
           })}
         </ol>
+        </LayoutGroup>
+
+        <p className="flex">
+          <ScrubReadout hint="ketuk target untuk rincian" align="start">
+            {picked !== null && (
+              <>
+                <span className="font-bold text-foreground">target {picked * 100}%</span>
+                <span className="text-foreground">{formatIDR(pickedTarget)}</span>
+                {pickedShort > 0 ? (
+                  <span>kurang {formatIDR(pickedShort)}</span>
+                ) : (
+                  <span className="text-success">sudah lewat</span>
+                )}
+              </>
+            )}
+          </ScrubReadout>
+        </p>
       </div>
 
       <dl className="grid grid-cols-3 gap-2">

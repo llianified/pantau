@@ -1,3 +1,7 @@
+'use client'
+
+import { motion, useReducedMotion } from 'motion/react'
+import { LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
 import { cn } from '@/lib/utils'
 
 export type Source = 'ping' | 'nokosly'
@@ -8,6 +12,7 @@ export function Panel({
   action,
   className,
   bodyClassName,
+  scroller = false,
   children,
 }: {
   title: string
@@ -15,8 +20,11 @@ export function Panel({
   action?: React.ReactNode
   className?: string
   bodyClassName?: string
+  /** The body scrolls on its own; opened rows inside it scroll into view within it. */
+  scroller?: boolean
   children: React.ReactNode
 }) {
+  const reduceMotion = useReducedMotion()
   return (
     <section aria-labelledby={id} className={cn('@container flex min-h-0 flex-col border border-border', className)}>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-dashed border-border px-3 py-2 sm:px-4">
@@ -28,7 +36,16 @@ export function Panel({
         </h2>
         {action}
       </div>
-      <div className={cn('flex min-h-0 flex-1 flex-col gap-3 p-3 sm:p-4', bodyClassName)}>{children}</div>
+      {/* Rows inside print in one after another, like the order details. */}
+      <motion.div
+        data-scroller={scroller || undefined}
+        variants={PANEL_VARIANTS}
+        initial={reduceMotion ? false : 'hidden'}
+        animate="show"
+        className={cn('flex min-h-0 flex-1 flex-col gap-3 p-3 sm:p-4', bodyClassName)}
+      >
+        {children}
+      </motion.div>
     </section>
   )
 }
@@ -58,7 +75,8 @@ export function Row({
   total?: boolean
 }) {
   return (
-    <div
+    <motion.div
+      variants={LINE_VARIANTS}
       className={cn(
         'flex items-baseline gap-2 py-1 text-xs @md:text-sm',
         total && 'mt-1 border-t border-foreground pt-2 font-bold',
@@ -68,7 +86,7 @@ export function Row({
       <span className={cn('min-w-0', !total && 'text-muted-foreground')}>{label}</span>
       <span aria-hidden="true" className="min-w-4 flex-1 translate-y-[-0.25em] border-b border-dotted border-border" />
       <span className="shrink-0 tabular-nums">{value}</span>
-    </div>
+    </motion.div>
   )
 }
 
