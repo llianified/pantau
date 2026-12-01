@@ -12,7 +12,10 @@ export const config = {
   baselineCash: numberFromEnv(process.env.BASELINE_CASH, 11_199_569),
   salaryShare: Math.min(Math.max(salaryPercent, 0), 100) / 100,
   excludedProviders: ['smscode'],
-  /** Provider accounts holding the profit-sharing deposits; other providers carry only the manager's money. */
+  /**
+   * Provider accounts holding the profit-sharing deposits, only for Ping deploys that do not name each friend's account yet;
+   * newer Ping sends the list itself. Other providers carry only the manager's money.
+   */
   sharingProviders: (process.env.SHARING_PROVIDERS || 'vak-sms').split(',').map((id) => id.trim()).filter(Boolean),
   staleProviderHours: 72,
   /** A provider balance that lasts fewer days than this at the last 7 days' pace is flagged on the hub. */

@@ -21,7 +21,7 @@ function PartnerItem({ partner }: { partner: SharingPartner }) {
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="truncate text-sm font-bold">{partner.name}</p>
           <p className="text-[11px] text-muted-foreground @md:text-xs">
-            {`modal ${formatUSD(partner.depositUsd)} · komisi ${pct.format(partner.returnPercent)}% · sejak ${formatDay(partner.depositDate, { day: 'numeric', month: 'short' })}`}
+            {`modal ${formatUSD(partner.depositUsd)}${partner.provider ? ` di ${partner.provider}` : ''} · komisi ${pct.format(partner.returnPercent)}% · sejak ${formatDay(partner.depositDate, { day: 'numeric', month: 'short' })}`}
           </p>
         </div>
         <PartnerTag partner={partner} />

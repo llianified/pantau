@@ -98,6 +98,39 @@ describe('parity with Ping', () => {
   })
 })
 
+describe('deposits in different provider accounts', () => {
+  const on = (provider: string, hour: string, costUsd: string, priceIdr: number, source: SharingSource = 'ping') => ({
+    ...order(`2026-11-30T${hour}:00:00+07:00`, costUsd, priceIdr, '16000.000000', source),
+    provider,
+  })
+  const split = (sCents: number) => [
+    friend({ id: 'v', name: 'V', depositCents: 100, paid: 0, provider: 'vak', providerLabel: 'VAK-SMS' }),
+    friend({ id: 's', name: 'S', depositCents: sCents, paid: 0, provider: 'smsbower', providerLabel: 'SMSBower' }),
+  ]
+
+  it("spend each provider's orders only from the deposits in that provider's account", () => {
+    // Ping's case: two dollars through the default account, V's one dollar pays half and the manager the rest; S is untouched.
+    const result = run([on('vak', '08', '2.0000', 40_000), on('smsbower', '09', '1.0000', 40_000)], split(300))
+    expect(partnerOf(result, 'v')).toMatchObject({ provider: 'VAK-SMS', usedUsd: 1, remainingUsd: 0, principal: 16_000, commission: 4_000 })
+    expect(partnerOf(result, 's')).toMatchObject({ provider: 'SMSBower', usedUsd: 1, remainingUsd: 2, principal: 16_000, commission: 4_000 })
+    expect(result.capital).toEqual({ depositUsd: 4, usedUsd: 2, remainingUsd: 2, exhausted: false, exhaustedAt: null })
+    expect(result.profit).toMatchObject({ total: 32_000, capital: 28_000, managerNet: 20_000 })
+  })
+
+  it('let Nokosly orders spend the deposit in their own provider account', () => {
+    const result = run([on('smsbower', '08', '1.0000', 20_000, 'nokosly')], split(300))
+    expect(partnerOf(result, 'v')).toMatchObject({ usedUsd: 0 })
+    expect(partnerOf(result, 's')).toMatchObject({ usedUsd: 1, principal: 16_000 })
+  })
+
+  it('are exhausted only when every provider account is spent', () => {
+    expect(run([on('vak', '08', '1.0000', 20_000)], split(100)).capital.exhausted).toBe(false)
+    expect(run([on('vak', '08', '1.0000', 20_000), on('smsbower', '09', '1.0000', 20_000)], split(100)).capital).toEqual({
+      depositUsd: 2, usedUsd: 2, remainingUsd: 0, exhausted: true, exhaustedAt: '2026-11-30T02:00:00.000Z',
+    })
+  })
+})
+
 describe('Nokosly orders', () => {
   it('spend the same deposits in time order, at the rate each order was priced at', () => {
     const result = run([
