@@ -25,8 +25,10 @@ function sharedRate(sharing: ProfitSharing) {
 }
 
 /** Rupiah that rolls to each new value; the delta sits over the dotted leader, so it masks the dots with the card colour. */
-function Money({ value }: { value: number }) {
-  return <AnimatedNumber value={value} delta="left" deltaTone={false} deltaClassName="bg-foreground px-1" />
+function Money({ value, masked }: { value: number; masked?: boolean }) {
+  return (
+    <AnimatedNumber value={value} delta="left" deltaTone={false} deltaClassName="bg-foreground px-1" masked={masked} />
+  )
 }
 
 /** A dotted-leader ledger line on the inverted card; lines print in one after another, like the order details. */
@@ -62,17 +64,22 @@ function Note({ children }: { children: React.ReactNode }) {
   )
 }
 
-function OwnerProfit({ profit, since }: { profit: SharingProfit; since: string }) {
+/** The manager's earnings; a partner receives `null` and sees the same ledger masked. */
+function OwnerProfit({ profit, since }: { profit: SharingProfit | null; since: string }) {
+  const masked = profit === null
+  const value = (pick: (p: SharingProfit) => number) => <Money value={profit ? pick(profit) : 0} masked={masked} />
   return (
     <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-1.5 border-t border-dashed border-current/30 pt-3">
-      <Note>hanya terlihat oleh pengelola, tidak dikirim ke akun teman.</Note>
+      <Note>
+        {masked ? 'hanya terlihat oleh pengelola.' : 'hanya terlihat oleh pengelola, tidak dikirim ke akun teman.'}
+      </Note>
       <Ledger>
-        <Line label="profit dari modal teman" value={<Money value={profit.capital} />} />
-        <Line label="− komisi teman" value={<Money value={profit.capital - profit.managerNet} />} />
-        <Line total label="= untung anda" value={<Money value={profit.managerNet} />} />
-        <Line label={`total profit sejak ${since}`} value={<Money value={profit.total} />} />
-        <Line label="dari ping" value={<Money value={profit.ping} />} />
-        <Line label="dari nokosly" value={<Money value={profit.nokosly} />} />
+        <Line label="profit dari modal teman" value={value((p) => p.capital)} />
+        <Line label="− komisi teman" value={value((p) => p.capital - p.managerNet)} />
+        <Line total label={masked ? '= untung pengelola' : '= untung anda'} value={value((p) => p.managerNet)} />
+        <Line label={`total profit sejak ${since}`} value={value((p) => p.total)} />
+        <Line label="dari ping" value={value((p) => p.ping)} />
+        <Line label="dari nokosly" value={value((p) => p.nokosly)} />
       </Ledger>
     </motion.div>
   )
@@ -203,7 +210,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           </motion.div>
         )}
 
-        {profit && <OwnerProfit profit={profit} since={since} />}
+        <OwnerProfit profit={profit} since={since} />
 
         <motion.details variants={LINE_VARIANTS} className="group text-[11px] @md:text-xs">
           <summary className="cursor-pointer list-none font-bold opacity-80 outline-offset-2 hover:opacity-100 [&::-webkit-details-marker]:hidden">

@@ -2,6 +2,7 @@
 
 import { Swatch } from '@/components/dashboard/panel'
 import { RollingNumber } from '@/components/motion/rolling-number'
+import { Secret } from '@/components/motion/secret'
 import { useIsPartner } from '@/components/viewer-context'
 import { formatIDR } from '@/lib/format'
 import type { OrderFeed, OrderSource, SourceSummary } from '@/lib/order-types'
@@ -24,8 +25,6 @@ const METRICS: {
   { key: 'issues', label: 'masalah', alert: true, goodWhen: 'down' },
 ]
 
-const PARTNER_METRICS = METRICS.filter((metric) => metric.key !== 'margin')
-
 const SOURCES: OrderSource[] = ['ping', 'nokosly']
 
 function format(value: number, money?: boolean) {
@@ -33,23 +32,19 @@ function format(value: number, money?: boolean) {
 }
 
 export function OrderSummary({ summary }: { summary: OrderFeed['summary'] }) {
-  const metrics = useIsPartner() ? PARTNER_METRICS : METRICS
+  // A partner's feed carries no margin, so that metric shows masked.
+  const partner = useIsPartner()
   return (
     <section aria-labelledby="summary-title" className="shrink-0">
       <h2 id="summary-title" className="sr-only">
         Ringkasan order hari ini
       </h2>
       {/* Mobile merges the metrics into one divided block; from sm up each metric gets its own box. */}
-      <dl
-        className={cn(
-          'grid grid-cols-4 border border-dashed border-border sm:gap-2 sm:border-0',
-          metrics.length > 4 && 'lg:grid-cols-5',
-        )}
-      >
-        {metrics.map((metric, index) => {
+      <dl className="grid grid-cols-4 border border-dashed border-border sm:gap-2 sm:border-0 lg:grid-cols-5">
+        {METRICS.map((metric, index) => {
           const total = SOURCES.reduce((sum, s) => sum + (summary[s]?.[metric.key] ?? 0), 0)
           const flagged = metric.alert && total > 0
-          const isLast = index === metrics.length - 1
+          const isLast = index === METRICS.length - 1
           return (
             <div
               key={metric.key}
@@ -69,14 +64,25 @@ export function OrderSummary({ summary }: { summary: OrderFeed['summary'] }) {
                   metric.money ? 'text-lg sm:text-xl' : 'text-base sm:text-lg',
                 )}
               >
-                <RollingNumber value={total} format={metric.money ? 'idr' : 'count'} goodWhen={metric.goodWhen} />
+                <RollingNumber
+                  value={total}
+                  format={metric.money ? 'idr' : 'count'}
+                  goodWhen={metric.goodWhen}
+                  masked={partner && metric.money}
+                />
               </dd>
               <dd className="hidden flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums sm:flex">
                 {SOURCES.map((source) => (
                   <span key={source} className="flex items-center gap-1">
                     <Swatch source={source} className="size-2" />
                     <span className="sr-only">{source}:</span>
-                    {summary[source] ? format(summary[source][metric.key], metric.money) : '—'}
+                    {!summary[source] ? (
+                      '—'
+                    ) : partner && metric.money ? (
+                      <Secret />
+                    ) : (
+                      format(summary[source][metric.key], metric.money)
+                    )}
                   </span>
                 ))}
               </dd>

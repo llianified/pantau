@@ -29,7 +29,6 @@ export type ProviderHealth = {
 /** Counts behind the "masalah" filters of the order and topup pages; null when the count could not be read. */
 export type HubAlerts = {
   orderIssues: number | null
-  /** Left out for partners, who cannot open the topup page. */
   topupIssues?: number | null
 }
 

@@ -1,3 +1,4 @@
+import { Secret } from '@/components/motion/secret'
 import { formatUSD } from '@/lib/format'
 import type { ProviderHealth } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -20,29 +21,27 @@ function Cell({ label, children, warn }: { label: string; children: React.ReactN
   )
 }
 
-/** Under a provider's balance: how long it lasts at the last 7 days' pace, and how today's orders through it ended. */
-export function ProviderHealthStats({ health }: { health: ProviderHealth }) {
+/**
+ * Under a provider's balance: how long it lasts at the last 7 days' pace, and how today's orders through it ended.
+ * A partner's stats carry no runway or spend, only whether it is low, so `masked` shows those two as hidden.
+ */
+export function ProviderHealthStats({ health, masked = false }: { health: ProviderHealth; masked?: boolean }) {
   const ended = health.done + health.failed
-  // A partner's stats carry no runway or spend, only whether it is low (shown as a tag on the provider).
-  const showRunway = health.runwayDays !== undefined
 
   return (
-    <dl
-      className={cn(
-        'grid divide-x divide-dashed divide-border border border-dashed border-border text-[11px] tabular-nums',
-        showRunway ? 'grid-cols-3' : 'grid-cols-1',
-      )}
-    >
-      {showRunway && (
-        <>
-          <Cell label="habis" warn={health.lowRunway}>
-            {health.runwayDays === null || health.runwayDays === undefined
-              ? 'belum terpakai'
-              : formatRunway(health.runwayDays)}
-          </Cell>
-          <Cell label="pakai/hari">{health.burnUsdPerDay ? formatUSD(health.burnUsdPerDay) : '—'}</Cell>
-        </>
-      )}
+    <dl className="grid grid-cols-3 divide-x divide-dashed divide-border border border-dashed border-border text-[11px] tabular-nums">
+      <Cell label="habis" warn={health.lowRunway}>
+        {masked ? (
+          <Secret text="± ••• hari" />
+        ) : health.runwayDays === null || health.runwayDays === undefined ? (
+          'belum terpakai'
+        ) : (
+          formatRunway(health.runwayDays)
+        )}
+      </Cell>
+      <Cell label="pakai/hari">
+        {masked ? <Secret format="usd" /> : health.burnUsdPerDay ? formatUSD(health.burnUsdPerDay) : '—'}
+      </Cell>
       <Cell label="sukses" warn={health.lowSuccess}>
         {ended > 0 ? (
           <>

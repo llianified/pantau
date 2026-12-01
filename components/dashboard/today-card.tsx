@@ -67,7 +67,7 @@ export function TodayCard({ stats, partner = false }: { stats: Stats; partner?: 
           }
         />
         <Stat layout="row" label="Kemarin penuh" value={<AnimatedNumber value={yesterday.net} />} />
-        {!partner && <Stat layout="row" label="Rata-rata 7 hari" value={<AnimatedNumber value={avgNetPerDay} />} />}
+        <Stat layout="row" label="Rata-rata 7 hari" value={<AnimatedNumber value={avgNetPerDay} masked={partner} />} />
         <Stat
           layout="row"
           label="Perkiraan s/d 24:00"

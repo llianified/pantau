@@ -3,8 +3,10 @@
 import { LayoutGroup, motion } from 'motion/react'
 import { useId, useState } from 'react'
 import { Panel } from '@/components/dashboard/panel'
+import { secretText } from '@/components/motion/secret'
 import { haptic, SNAP_SPRING } from '@/components/orders/touch'
 import { ScrubReadout } from '@/components/touch/scrub-parts'
+import { useIsPartner } from '@/components/viewer-context'
 import { type BalanceSummary, formatCompactIDR, formatPercent, share } from '@/lib/balance-summary'
 import { type ActivityId, IDLE_ACTIVITIES, SIZE_BUCKETS, type SizeId, SMALL_SIZES } from '@/lib/balance-types'
 import { formatIDR } from '@/lib/format'
@@ -20,6 +22,10 @@ export function BalanceMatrix({ summary }: { summary: BalanceSummary }) {
   const pickedRow = picked ? activities.find((row) => row.id === picked.activity) : undefined
   const pickedSize = picked ? SIZE_BUCKETS.find((size) => size.id === picked.size) : undefined
   const pickedCell = pickedRow && picked ? pickedRow.sizes[picked.size] : undefined
+  // A partner's amounts are shares of the grand total, not rupiah: the heat stays right, the amounts show masked.
+  const partner = useIsPartner()
+  const idr = (value: number) => (partner ? secretText() : formatIDR(value))
+  const compact = (value: number) => (partner ? secretText('count') : formatCompactIDR(value))
 
   function pick(activity: ActivityId, size: SizeId) {
     const same = picked?.activity === activity && picked.size === size
@@ -85,7 +91,7 @@ export function BalanceMatrix({ summary }: { summary: BalanceSummary }) {
                         <motion.button
                           type="button"
                           aria-pressed={selected}
-                          aria-label={`${row.label} · ${size.label}: ${formatIDR(cell.total)} dari ${cell.users} user`}
+                          aria-label={`${row.label} · ${size.label}: ${idr(cell.total)} dari ${cell.users} user`}
                           disabled={cell.users === 0}
                           whileTap={{ scale: 0.92 }}
                           onClick={() => pick(row.id, size.id)}
@@ -109,7 +115,7 @@ export function BalanceMatrix({ summary }: { summary: BalanceSummary }) {
                               transition={SNAP_SPRING}
                             />
                           )}
-                          <span className="font-bold">{cell.users === 0 ? '·' : formatCompactIDR(cell.total)}</span>
+                          <span className="font-bold">{cell.users === 0 ? '·' : compact(cell.total)}</span>
                           <span className="hidden text-[10px] text-muted-foreground @md:block">
                             {cell.users > 0 ? `${cell.users.toLocaleString('id-ID')}u` : ''}
                           </span>
@@ -117,7 +123,7 @@ export function BalanceMatrix({ summary }: { summary: BalanceSummary }) {
                       </td>
                     )
                   })}
-                  <td className="py-1 pl-1 text-right font-bold">{formatCompactIDR(row.total)}</td>
+                  <td className="py-1 pl-1 text-right font-bold">{compact(row.total)}</td>
                 </tr>
               )
             })}
@@ -127,13 +133,13 @@ export function BalanceMatrix({ summary }: { summary: BalanceSummary }) {
               </th>
               {sizes.map((size) => (
                 <td key={size.id} className="px-1 py-1 text-right font-bold">
-                  <span className="block">{formatCompactIDR(size.total)}</span>
+                  <span className="block">{compact(size.total)}</span>
                   <span className="block text-[10px] font-normal text-muted-foreground">
                     {formatPercent(share(size.total, summary.total))}
                   </span>
                 </td>
               ))}
-              <td className="py-1 pl-1 text-right font-bold">{formatCompactIDR(summary.total)}</td>
+              <td className="py-1 pl-1 text-right font-bold">{compact(summary.total)}</td>
             </tr>
           </tbody>
         </table>
@@ -147,7 +153,7 @@ export function BalanceMatrix({ summary }: { summary: BalanceSummary }) {
               <span className="font-bold text-foreground">
                 {pickedRow.label} · {pickedSize.label}
               </span>
-              <span className="text-foreground">{formatIDR(pickedCell.total)}</span>
+              <span className="text-foreground">{idr(pickedCell.total)}</span>
               <span>{pickedCell.users.toLocaleString('id-ID')} user</span>
               <span>{formatPercent(share(pickedCell.total, summary.total))} saldo</span>
             </>

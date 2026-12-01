@@ -8,9 +8,12 @@ import type { DailyPoint, Period, ProjectStats, ProviderBalance, ProviderHealth,
 const EMPTY_PERIOD: Period = { margin: 0, bonus: 0, net: 0, orders: 0 }
 const EMPTY_PROJECT: ProjectStats = { today: EMPTY_PERIOD, yesterday: EMPTY_PERIOD, week: EMPTY_PERIOD, wallets: { total: 0, users: 0 } }
 
-/** What a partner may see of one project: today's numbers only, never the 7-day totals or the stored user balances. */
+/**
+ * What a partner may see of one project: today's numbers and how many users hold a balance, never the 7-day totals or
+ * the balance amounts.
+ */
 function projectForPartner(project: ProjectStats): ProjectStats {
-  return { ...EMPTY_PROJECT, today: project.today }
+  return { ...EMPTY_PROJECT, today: project.today, wallets: { total: 0, users: project.wallets.users } }
 }
 
 /** A partner gets how each provider performs today and whether its balance runs low, never how much it spends. */
@@ -22,17 +25,21 @@ function healthForPartner(health: ProviderHealth[]): ProviderHealth[] {
 
 /**
  * A partner sees margin one day at a time: today, yesterday and the daily chart. The 7-day totals and average, the
- * stored user balances, provider spend and topup issues never leave the server for them.
+ * stored user balance amounts and provider spend never leave the server for them; the hub shows those as masked.
  */
 export function statsForViewer(stats: Stats, role: Role | null): Stats {
   if (role === 'owner') return stats
+  const { liabilities } = stats
   return {
     ...stats,
     projects: { ping: projectForPartner(stats.projects.ping), nokosly: projectForPartner(stats.projects.nokosly) },
     total: { ...stats.total, week: EMPTY_PERIOD, avgNetPerDay: 0 },
-    liabilities: { ping: { total: 0, users: 0 }, nokosly: { total: 0, users: 0 }, total: 0 },
+    liabilities: {
+      ping: { total: 0, users: liabilities.ping.users },
+      nokosly: { total: 0, users: liabilities.nokosly.users },
+      total: 0,
+    },
     providerHealth: healthForPartner(stats.providerHealth),
-    alerts: stats.alerts && { orderIssues: stats.alerts.orderIssues },
   }
 }
 

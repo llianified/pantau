@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
+import { Secret } from '@/components/motion/secret'
 import { OrderDetail } from '@/components/orders/order-detail'
 import { ENTER_EASE, haptic, revealInScroller } from '@/components/orders/touch'
 import {
@@ -24,12 +25,7 @@ import { cn } from '@/lib/utils'
 const GRID =
   'lg:grid lg:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_6rem_6.5rem_8.5rem] lg:items-center lg:gap-3 xl:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1fr)_6rem_6.5rem_15rem]'
 
-/** Same grid without the margin column, for partners who never receive margins. */
-const PARTNER_GRID =
-  'lg:grid lg:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_6rem_8.5rem] lg:items-center lg:gap-3 xl:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1fr)_6rem_15rem]'
-
 const COLUMNS = ['waktu', 'layanan · negara', 'provider', 'user', 'nomor', 'harga', 'margin', 'status']
-const PARTNER_COLUMNS = COLUMNS.filter((column) => column !== 'margin')
 
 // Finished orders fade toward this floor over two hours; 0.7 keeps muted text above WCAG AA contrast on black.
 const DIM_FLOOR = 0.7
@@ -43,7 +39,11 @@ function rowOpacity(order: FeedOrder, now: number) {
   return Math.round((1 - faded * (1 - DIM_FLOOR)) * 100) / 100
 }
 
-function Margin({ order }: { order: FeedOrder }) {
+/** A partner never receives margins, so every finished order shows the margin masked. */
+function Margin({ order, partner }: { order: FeedOrder; partner: boolean }) {
+  if (partner) {
+    return order.status === 'selesai' ? <Secret format="idr-signed" /> : <span className="text-muted-foreground">—</span>
+  }
   if (order.margin === null) return <span className="text-muted-foreground">—</span>
   return (
     <span className={cn(order.margin < 0 && 'text-danger')}>{formatIDR(order.margin, { sign: true })}</span>
@@ -126,7 +126,7 @@ function OrderRow({
           style={{ '--row-opacity': open ? 1 : opacity } as React.CSSProperties}
           className={cn(
             'group relative isolate flex w-full flex-col gap-1 px-3 py-2 text-left text-xs lowercase opacity-(--row-opacity) transition-[background-color,opacity] select-none hover:bg-secondary hover:opacity-100 focus-visible:bg-secondary focus-visible:opacity-100 focus-visible:outline-none pointer-coarse:gap-1.5 pointer-coarse:py-3 sm:px-4',
-            partner ? PARTNER_GRID : GRID,
+            GRID,
             open && 'bg-secondary/70',
           )}
         >
@@ -154,7 +154,9 @@ function OrderRow({
             </span>
             <span className="flex shrink-0 gap-2 tabular-nums">
               <span>{formatIDR(order.price)}</span>
-              {!partner && order.margin !== null && <Margin order={order} />}
+              {(partner ? order.status === 'selesai' : order.margin !== null) && (
+                <Margin order={order} partner={partner} />
+              )}
             </span>
           </span>
 
@@ -172,11 +174,9 @@ function OrderRow({
           <span className="hidden truncate normal-case text-muted-foreground lg:block">{typed(order.user ?? '—', 7)}</span>
           <span className="hidden truncate normal-case tabular-nums lg:block">{typed(order.phone ?? '—', 5)}</span>
           <span className="hidden text-right tabular-nums lg:block">{formatIDR(order.price)}</span>
-          {!partner && (
-            <span className="hidden text-right tabular-nums lg:block">
-              <Margin order={order} />
-            </span>
-          )}
+          <span className="hidden text-right tabular-nums lg:block">
+            <Margin order={order} partner={partner} />
+          </span>
           <span className="hidden lg:block">
             <StatusCell order={order} open={open} />
           </span>
@@ -221,7 +221,6 @@ export function OrderList({
   onOpenChange?: (open: boolean) => void
 }) {
   const partner = useIsPartner()
-  const columns = partner ? PARTNER_COLUMNS : COLUMNS
   const arrivals = useArrivals(orders)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const nowMs = Date.parse(now)
@@ -271,10 +270,10 @@ export function OrderList({
         aria-hidden="true"
         className={cn(
           'hidden shrink-0 border-b border-border px-3 py-1.5 text-[11px] text-muted-foreground sm:px-4',
-          partner ? PARTNER_GRID : GRID,
+          GRID,
         )}
       >
-        {columns.map((column, index) => (
+        {COLUMNS.map((column, index) => (
           <span key={column} className={cn(index >= 5 && 'text-right', column === 'status' && 'pr-7')}>
             {column}
           </span>

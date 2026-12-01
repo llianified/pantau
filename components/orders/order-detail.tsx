@@ -5,6 +5,7 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { useEffect, useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
+import { Secret } from '@/components/motion/secret'
 import { OrderTimeline } from '@/components/orders/order-timeline'
 import {
   haptic,
@@ -297,7 +298,20 @@ export function OrderDetail({ order, partner }: { order: FeedOrder; partner: boo
     },
   ]
 
-  if (!partner) {
+  if (partner) {
+    // The feed carries none of these for a partner; the lines stay so the panel matches the owner's.
+    const finished = order.status === 'selesai'
+    adminLines.push(
+      { label: 'modal', value: <Secret /> },
+      { label: 'kurs', value: <Secret format="usd" /> },
+      {
+        label: 'margin',
+        value: finished ? <Secret format="idr-signed" /> : running ? 'belum final' : 'tidak dihitung',
+        tone: finished ? undefined : 'muted',
+      },
+    )
+    if (finished && order.refunded > 0) adminLines.push({ label: 'margin bersih', value: <Secret format="idr-signed" /> })
+  } else {
     adminLines.push(
       { label: 'modal', value: order.cost !== null ? formatIDR(order.cost) : '—', tone: order.cost === null ? 'muted' : undefined },
       {

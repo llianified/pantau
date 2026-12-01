@@ -1,14 +1,15 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
+import { balancesForViewer } from '@/lib/balance-viewer'
 import { getBalanceAnalytics } from '@/lib/balances'
-import { SESSION_COOKIE, verifyViewerToken } from '@/lib/session'
+import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 import { missingDatabaseEnv } from '@/lib/sources'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value
-  if (!(await verifyViewerToken(token))) {
+  const role = await readSessionRole((await cookies()).get(SESSION_COOKIE)?.value)
+  if (!role) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -18,7 +19,7 @@ export async function GET() {
   }
 
   try {
-    const analytics = await getBalanceAnalytics()
+    const analytics = balancesForViewer(await getBalanceAnalytics(), role)
     return NextResponse.json(analytics, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('[saldo] failed:', error)

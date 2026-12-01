@@ -1,15 +1,16 @@
 import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
-import { SESSION_COOKIE, verifyViewerToken } from '@/lib/session'
+import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 import { missingDatabaseEnv } from '@/lib/sources'
 import { parseTopupQuery } from '@/lib/topup-types'
+import { topupFeedForViewer } from '@/lib/topup-viewer'
 import { getTopupFeed } from '@/lib/topups'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest) {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value
-  if (!(await verifyViewerToken(token))) {
+  const role = await readSessionRole((await cookies()).get(SESSION_COOKIE)?.value)
+  if (!role) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const feed = await getTopupFeed(parseTopupQuery(request.nextUrl.searchParams))
+    const feed = topupFeedForViewer(await getTopupFeed(parseTopupQuery(request.nextUrl.searchParams)), role)
     return NextResponse.json(feed, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('[topups] failed:', error)
