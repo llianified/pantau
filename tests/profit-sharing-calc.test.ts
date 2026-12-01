@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeProfitSharing, type SharingInvestor, type SharingOrder, type SharingSource } from '@/lib/profit-sharing-calc'
+import { computeProfitSharing, nextTransferDay, transferDayLabel, type SharingInvestor, type SharingOrder, type SharingSource } from '@/lib/profit-sharing-calc'
 
 /*
   Parity with Ping: the first cases are Ping's tests/admin/profit-sharing.test.ts, same inputs and the numbers Ping asserts,
@@ -289,5 +289,58 @@ describe('one-time deposits', () => {
     expect(result.totals.restOwed).toBe(129_600)
     expect(result.totals.fullUnpaid).toBe(21_600 + 129_600)
     expect(result.totals.fullUnpaid - result.totals.restOwed).toBe(result.totals.unpaid)
+  })
+})
+
+describe('parity with Ping for a deposit renewed daily', () => {
+  /** $1 at a 50% commission, opening again each day once spent; no transfers yet. Ping's inputs and numbers. */
+  const daily = (patch: Partial<SharingInvestor> = {}) => [friend({ id: 'd', depositCents: 100, bps: 5_000, paid: 0, renewDaily: true, ...patch })]
+  const orders = [
+    order('2026-11-30T08:00:00+07:00', '1.0000', 20_000),
+    order('2026-11-30T09:00:00+07:00', '1.0000', 20_000),
+    order('2026-12-01T08:00:00+07:00', '0.5000', 10_000, '16000.000000', 'nokosly'),
+    order('2026-12-01T09:00:00+07:00', '0.5000', 10_000),
+    order('2026-12-01T10:00:00+07:00', '1.0000', 20_000),
+    order('2026-12-02T08:00:00+07:00', '0.2500', 5_000),
+  ]
+  const at = new Date('2026-12-02T20:00:00+07:00')
+
+  it('opens the same amount again the next day, earns on every round and keeps the principal reinvested', () => {
+    const result = run(orders, daily(), at)
+    expect(partnerOf(result, 'd')).toMatchObject({
+      renewDaily: true, renewing: true, renewUntil: null, rounds: 3, usedUsd: 2.25, remainingUsd: 0.75, principal: 0, commission: 18_000, owed: 18_000,
+    })
+    // Nothing is projected while it renews, and weeks list only its returns.
+    expect(partnerOf(result, 'd')?.fullOwed).toBe(18_000)
+    expect(result.capital.exhausted).toBe(false)
+    expect(result.weeks.map((week) => [week.principal, week.commission])).toEqual([[0, 18_000]])
+  })
+
+  it("owes the last round's principal back once it stops renewing", () => {
+    expect(partnerOf(run(orders, daily({ renewUntil: '2026-12-02' }), at), 'd'))
+      .toMatchObject({ renewing: false, rounds: 3, principal: 4_000, commission: 18_000, owed: 22_000 })
+    const stopped = run(orders, daily({ renewUntil: '2026-12-01' }), at)
+    expect(partnerOf(stopped, 'd')).toMatchObject({ renewing: false, rounds: 2, usedUsd: 2, remainingUsd: 0, principal: 16_000, commission: 16_000, owed: 32_000 })
+    expect(stopped.capital).toMatchObject({ exhausted: true, exhaustedAt: '2026-12-01T02:00:00.000Z' })
+  })
+
+  it('leaves a one-round deposit as it was', () => {
+    expect(partnerOf(run(orders, daily({ renewDaily: false }), at), 'd'))
+      .toMatchObject({ renewDaily: false, renewing: false, rounds: 1, usedUsd: 1, remainingUsd: 0, principal: 16_000, commission: 8_000 })
+  })
+})
+
+describe('weekly transfer day', () => {
+  it('is Monday in WIB: the day itself on a Monday, else the next one', () => {
+    expect(nextTransferDay('2026-12-07T01:00:00.000Z')).toBe('2026-12-07')
+    expect(nextTransferDay('2026-12-01T21:57:00.000Z')).toBe('2026-12-07')
+    // Sunday 23:30 WIB is still Sunday; half an hour later it is Monday the 14th.
+    expect(nextTransferDay('2026-12-13T16:30:00.000Z')).toBe('2026-12-14')
+    expect(nextTransferDay('2026-12-13T17:00:00.000Z')).toBe('2026-12-14')
+  })
+
+  it('reads as "hari ini" on the day and as the weekday and date before it', () => {
+    expect(transferDayLabel('2026-12-07T01:00:00.000Z')).toBe('hari ini')
+    expect(transferDayLabel('2026-12-01T21:57:00.000Z')).toBe('Senin, 7 Des')
   })
 })

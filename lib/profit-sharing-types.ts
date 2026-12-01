@@ -19,7 +19,17 @@ export type SharingPartner = {
    * it is what their share is taken from; on `fixed` deposits it is the manager's figure and null for them.
    */
   capitalProfit: number | null
+  /** Ping's daily renewal: the same amount opens again each day once spent, and only the returns pile up. */
+  renewDaily: boolean
+  /** A daily deposit still renewing: its principal stays invested, so `principal` is 0 and nothing is projected. */
+  renewing: boolean
+  /** Last WIB day a round may open; null while it keeps renewing, and for one-round deposits. */
+  renewUntil: string | null
+  /** Rounds opened so far (1 for a one-round deposit that started). */
+  rounds: number
+  /** Spent across every round. */
   usedUsd: number
+  /** Left in the deposit, or in a daily deposit's current round (0 while it waits for tomorrow's). */
   remainingUsd: number
   /**
    * The friend's money the manager still holds outside the deposit account (the account takes whole dollars, so a leftover

@@ -34,6 +34,10 @@ type Allocation = {
   shareBps: number
   /** How the deposit earns; older Ping deploys leave it out, which means the fixed commission. */
   returnModel?: 'fixed' | 'margin'
+  /** The deposit opens again each day once spent; older Ping deploys leave it out, which means one round. */
+  renewDaily?: boolean
+  /** Last WIB day a daily deposit may open a round; null or absent keeps renewing. */
+  renewUntil?: string | null
   /** The friend's money held outside the deposit account, in USD; older Ping deploys leave it out, which means none. */
   heldUsd?: number
   /** `heldUsd` in rupiah at its purchase rate, owed back without commission; absent on older Ping deploys. */
@@ -221,6 +225,8 @@ async function loadProfitSharing(now: Date): Promise<ProfitSharing> {
           ...(allocation.depositAt ? { depositAt: allocation.depositAt } : {}),
           bps: allocation.shareBps,
           model: allocation.returnModel === 'margin' ? 'margin' : 'fixed',
+          renewDaily: allocation.renewDaily === true,
+          ...(allocation.renewDaily === true && allocation.renewUntil ? { renewUntil: allocation.renewUntil } : {}),
           paid: Number(allocation.paidIdr),
           heldUsd: Number.isFinite(allocation.heldUsd) ? allocation.heldUsd : 0,
           heldIdr: Number(allocation.heldIdr ?? 0) || 0,

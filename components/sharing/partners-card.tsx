@@ -8,15 +8,26 @@ import { AccordionItem, DetailLine, useAccordion } from '@/components/touch/acco
 import { SketchUnderline } from '@/components/motion/sketch-underline'
 import { rateText, returnText } from '@/components/sharing/return-label'
 import { formatDay, formatIDR, formatUSD } from '@/lib/format'
+import { transferDayLabel } from '@/lib/profit-sharing-calc'
 import type { ProfitSharing, SharingPartner } from '@/lib/profit-sharing-types'
 
 /** Held money keeps the stablecoin's decimals (0,5271), unlike deposits in whole cents. */
 const heldUsd = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 
-const isSpent = (partner: SharingPartner) => partner.remainingUsd === 0 && partner.depositUsd > 0
+/** Spent for good: a daily deposit still renewing opens again tomorrow, so it is never finished. */
+const isSpent = (partner: SharingPartner) => partner.remainingUsd === 0 && partner.depositUsd > 0 && !partner.renewing
 
-function PartnerTag({ partner }: { partner: SharingPartner }) {
+/** Used of the deposit, or of a daily deposit's current round. */
+const usedNow = (partner: SharingPartner) => (partner.renewDaily ? partner.depositUsd - partner.remainingUsd : partner.usedUsd)
+
+/** A spent deposit with money still owed waits for the weekly transfer, so both the owner and the friend see it is finished. */
+function PartnerTag({ partner, transferDay }: { partner: SharingPartner; transferDay: string }) {
   if (partner.unpaid < 0) return <Tag tone="info">lebih bayar</Tag>
+  // Its returns go out every Monday while the principal keeps working.
+  if (partner.renewing) return <Tag tone="info">putar harian</Tag>
+  if (partner.unpaid > 0 && isSpent(partner)) {
+    return <Tag tone="warning">{transferDay === 'hari ini' ? 'selesai · tf hari ini' : 'selesai · tunggu senin'}</Tag>
+  }
   if (partner.unpaid > 0) return <Tag tone="warning">belum lunas</Tag>
   return <Tag tone="success">{isSpent(partner) ? 'selesai' : 'lunas'}</Tag>
 }
@@ -33,10 +44,10 @@ function depositLabels(partners: SharingPartner[]) {
   })
 }
 
-function DepositHeader({ partner, label }: { partner: SharingPartner; label: string }) {
-  const used = partner.depositUsd > 0 ? Math.min(partner.usedUsd / partner.depositUsd, 1) : 0
+function DepositHeader({ partner, label, transferDay }: { partner: SharingPartner; label: string; transferDay: string }) {
+  const used = partner.depositUsd > 0 ? Math.min(usedNow(partner) / partner.depositUsd, 1) : 0
   const meta = [
-    formatUSD(partner.depositUsd),
+    partner.renewDaily ? `${formatUSD(partner.depositUsd)}/hari` : formatUSD(partner.depositUsd),
     partner.provider,
     rateText(partner),
     formatDay(partner.depositDate, { day: 'numeric', month: 'short' }),
@@ -53,7 +64,7 @@ function DepositHeader({ partner, label }: { partner: SharingPartner; label: str
       </span>
       <span className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
         <span className="truncate tabular-nums">{meta.join(' · ')}</span>
-        <PartnerTag partner={partner} />
+        <PartnerTag partner={partner} transferDay={transferDay} />
       </span>
       <span aria-hidden="true" className="relative block h-1 bg-border">
         <motion.span
@@ -71,8 +82,16 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
   const toTransfer = Math.max(partner.fullOwed - partner.paid, 0)
   return (
     <>
-      <DetailLine label="modal terpakai" value={`${formatUSD(partner.usedUsd)} / ${formatUSD(partner.depositUsd)}`} />
-      <DetailLine label="modal kembali" value={formatIDR(partner.principal)} />
+      <DetailLine
+        label={partner.renewDaily ? `modal terpakai · putaran ${partner.rounds}` : 'modal terpakai'}
+        value={`${formatUSD(usedNow(partner))} / ${formatUSD(partner.depositUsd)}`}
+      />
+      {partner.renewing ? (
+        // Reinvested every round; it comes back once, from the last round, after a stop day is set in Ping.
+        <DetailLine label="modal tetap diputar" value={formatUSD(partner.depositUsd)} tone="muted" />
+      ) : (
+        <DetailLine label="modal kembali" value={formatIDR(partner.principal)} />
+      )}
       {partner.capitalProfit !== null && (
         <DetailLine
           label="margin order deposit ini"
@@ -80,7 +99,10 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
           tone={partner.capitalProfit < 0 ? 'danger' : 'muted'}
         />
       )}
-      <DetailLine label={`+ ${returnText(partner)}`} value={formatIDR(partner.commission)} />
+      <DetailLine
+        label={`+ ${returnText(partner)}${partner.renewDaily ? ` · ${partner.rounds} putaran` : ''}`}
+        value={formatIDR(partner.commission)}
+      />
       {partner.heldUsd > 0 && (
         <DetailLine
           label={`+ endapan $${heldUsd.format(partner.heldUsd)}`}
@@ -96,7 +118,7 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
         strong
       />
       {/* Notes moved to "cara hitung"; a running deposit keeps one figure: what is left to transfer once it is spent. */}
-      {!isSpent(partner) && partner.remainingUsd > 0 && (
+      {!isSpent(partner) && !partner.renewing && partner.remainingUsd > 0 && (
         <DetailLine
           // Short enough to stay on one line at phone width; a margin deposit's share of later orders comes on top.
           label={partner.returnModel === 'margin' ? '= transfer nanti + margin' : '= transfer nanti'}
@@ -112,6 +134,7 @@ export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
   const labels = depositLabels(sharing.partners)
   const running = sharing.partners.filter((partner) => partner.remainingUsd > 0)
   const finished = sharing.partners.filter(isSpent).length
+  const transferDay = transferDayLabel(sharing.generatedAt)
   // The running deposit is the one still moving, so it starts open.
   const accordion = useAccordion<string>(running[0]?.id ?? null)
 
@@ -141,7 +164,7 @@ export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
               onToggle={() => accordion.toggle(partner.id)}
               className="border-b border-dashed border-border last:border-b-0"
               headerClassName="px-3 py-2.5 pointer-coarse:py-3 sm:px-4"
-              header={<DepositHeader partner={partner} label={labels[index]} />}
+              header={<DepositHeader partner={partner} label={labels[index]} transferDay={transferDay} />}
             >
               <DepositDetails partner={partner} />
             </AccordionItem>
