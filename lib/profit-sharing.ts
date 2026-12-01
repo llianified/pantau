@@ -200,11 +200,12 @@ export function getProfitSharing(now = new Date()): Promise<ProfitSharing> {
 }
 
 /**
- * A friend sees what they put in and what they get back, never what the manager earns on it; that stays on the server. A
- * margin deposit's own margin is what its share is taken from, so it stays visible on that deposit; a fixed deposit's is not.
+ * The owner chose full transparency on this page: a signed-in friend sees every investment figure the owner sees, the
+ * manager's earnings and the business profit included, so they can check every rupiah. Only a request without a session
+ * (which the routes refuse before this) would get the figures stripped. Other pages keep masking theirs.
  */
 export function sharingForViewer(sharing: ProfitSharing, role: Role | null): ProfitSharing {
-  if (role === 'owner') return sharing
+  if (role === 'owner' || role === 'partner') return sharing
   return {
     ...sharing,
     profit: null,

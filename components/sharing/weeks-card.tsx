@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 
 const GRID = 'grid items-center gap-3 grid-cols-[minmax(0,1fr)_auto] @md:grid-cols-[minmax(0,1fr)_7.5rem_7rem_7.5rem]'
 
-/** A week's profit; a partner receives `null` for it and sees it masked. */
+/** A week's profit; shown to friends too, masked only if it ever arrives as `null`. */
 function Profit({ value }: { value: number | undefined }) {
   return value === undefined ? <Secret /> : formatIDR(value)
 }
