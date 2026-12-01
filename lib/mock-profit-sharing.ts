@@ -20,10 +20,10 @@ const WEEKS = [
  * C's newer deposit earns 30% of its orders' margin instead of a fixed commission and renews daily, so its principal stays in. Capital is spent in this order.
  */
 const FRIENDS = [
-  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 35, model: 'fixed', daily: false, paid: 120_612, heldUsd: 0.5271, held: 9_777 },
-  { id: 'partner-4', name: 'Teman C', depositUsd: 8, weekOffset: 3, returnPercent: 30, model: 'margin', daily: true, paid: 0, heldUsd: 0, held: 0 },
-  { id: 'partner-3', name: 'Teman A', depositUsd: 7.29, weekOffset: 4, returnPercent: 35, model: 'fixed', daily: false, paid: 0, heldUsd: 0, held: 0 },
-  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 35, model: 'fixed', daily: false, paid: 0, heldUsd: 0, held: 0 },
+  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 35, model: 'fixed', daily: false, paid: 120_612, rolled: 120_612, funded: 104_000, heldUsd: 0.5271, held: 9_777 },
+  { id: 'partner-4', name: 'Teman C', depositUsd: 8, weekOffset: 3, returnPercent: 30, model: 'margin', daily: true, paid: 0, rolled: 0, funded: 147_000, heldUsd: 0, held: 0 },
+  { id: 'partner-3', name: 'Teman A', depositUsd: 7.29, weekOffset: 4, returnPercent: 35, model: 'fixed', daily: false, paid: 0, rolled: 0, funded: null, heldUsd: 0, held: 0 },
+  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 35, model: 'fixed', daily: false, paid: 0, rolled: 0, funded: 184_000, heldUsd: 0, held: 0 },
 ] as const
 /** Share of each week's margin earned on the friends' capital, for the owner-only profit lines. */
 const CAPITAL_MARGIN_PER_USD = 9_800
@@ -101,6 +101,9 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       commission,
       owed,
       paid: friend.paid,
+      rolled: friend.rolled,
+      funded: friend.funded,
+      capitalIn: Math.round((friend.daily ? friend.depositUsd : left[index]) * fxRate),
       unpaid: owed - friend.paid,
       thisWeek: Math.round((friend.daily ? 0 : running[index] * ORDER_FX) + running[index] * returnPerUsd(friend)),
       fullOwed: owed + rest,
@@ -136,6 +139,11 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       activeDepositUsd: activeDepositUsd(partners),
       restOwed: restOwed(partners),
       fullUnpaid: fullUnpaid(partners),
+      rolled: sum(partners.map((partner) => partner.rolled)),
+      funded: sum(partners.map((partner) => partner.funded ?? 0)),
+      capitalRenewing: sum(partners.filter((partner) => partner.renewing).map((partner) => partner.capitalIn)),
+      capitalUnspent: sum(partners.filter((partner) => !partner.renewing).map((partner) => partner.capitalIn)),
+      commissionThisWeek: weeks.at(-1)?.commission ?? 0,
     },
     profit: {
       total: sum(WEEKS.map((week) => week.ping + week.nokosly)),

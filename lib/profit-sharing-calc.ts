@@ -58,6 +58,10 @@ export type SharingInvestor = {
    */
   renewDaily?: boolean
   renewUntil?: string
+  /** Part of `paid` rolled into another deposit rather than sent (Ping's rollover transfers). */
+  rolled?: number
+  /** Rupiah the friend sent in for this deposit, when Ping records it. */
+  funded?: number
 }
 
 const depositStartMs = (investor: SharingInvestor) => {
@@ -380,6 +384,11 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
       commission,
       owed,
       paid: investor.paid,
+      rolled: Math.min(Math.max(investor.rolled ?? 0, 0), Math.max(investor.paid, 0)),
+      funded: investor.funded && investor.funded > 0 ? investor.funded : null,
+      // The friend's capital still with the manager, at today's rate: a renewing deposit's whole amount, or what a deposit
+      // has not spent yet (owed back once it is).
+      capitalIn: Math.round((daily && !owesPrincipal ? depositUsd : owesPrincipal ? remainingUsd : 0) * fxRate),
       unpaid: owed - investor.paid,
       thisWeek: toRupiah(runningPrincipal) + toCommission(tally.runningCommission),
       fullOwed: owed + Math.round(rest),
@@ -410,6 +419,11 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
       held: sum(partners.map((partner) => partner.held)),
       owed: sum(partners.map((partner) => partner.owed)),
       paid: sum(partners.map((partner) => partner.paid)),
+      rolled: sum(partners.map((partner) => partner.rolled)),
+      funded: sum(partners.map((partner) => partner.funded ?? 0)),
+      capitalRenewing: sum(partners.filter((partner) => partner.renewing).map((partner) => partner.capitalIn)),
+      capitalUnspent: sum(partners.filter((partner) => !partner.renewing).map((partner) => partner.capitalIn)),
+      commissionThisWeek: thisWeek ? toCommission(thisWeek.commission) : 0,
       unpaid,
       thisWeek: sum(partners.map((partner) => partner.thisWeek)),
       unpaidThisWeek: unpaidThisWeek(partners),

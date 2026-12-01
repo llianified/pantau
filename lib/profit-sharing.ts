@@ -38,6 +38,10 @@ type Allocation = {
   renewDaily?: boolean
   /** Last WIB day a daily deposit may open a round; null or absent keeps renewing. */
   renewUntil?: string | null
+  /** Part of paidIdr rolled into another deposit rather than sent; absent on older Ping deploys. */
+  rolledIdr?: string
+  /** Rupiah the friend sent in for this deposit; null or absent when not recorded. */
+  fundedIdr?: string | null
   /** The friend's money held outside the deposit account, in USD; older Ping deploys leave it out, which means none. */
   heldUsd?: number
   /** `heldUsd` in rupiah at its purchase rate, owed back without commission; absent on older Ping deploys. */
@@ -234,6 +238,8 @@ async function loadProfitSharing(now: Date): Promise<ProfitSharing> {
           renewDaily: allocation.renewDaily === true,
           ...(allocation.renewDaily === true && allocation.renewUntil ? { renewUntil: allocation.renewUntil } : {}),
           paid: Number(allocation.paidIdr),
+          rolled: Number(allocation.rolledIdr ?? 0) || 0,
+          ...(allocation.fundedIdr ? { funded: Number(allocation.fundedIdr) || 0 } : {}),
           heldUsd: Number.isFinite(allocation.heldUsd) ? allocation.heldUsd : 0,
           heldIdr: Number(allocation.heldIdr ?? 0) || 0,
         },

@@ -45,6 +45,12 @@ export type SharingPartner = {
   /** principal + commission + held */
   owed: number
   paid: number
+  /** Part of `paid` rolled into another deposit rather than sent. */
+  rolled: number
+  /** Rupiah the friend sent in for this deposit; null when Ping does not record it (a rolled-over deposit, or an older one). */
+  funded: number | null
+  /** The friend's capital still with the manager, in rupiah at today's rate: all of a renewing deposit, else what is unspent. */
+  capitalIn: number
   unpaid: number
   /** Part of `owed` from the running week. */
   thisWeek: number
@@ -108,6 +114,16 @@ export type ProfitSharing = {
     held: number
     owed: number
     paid: number
+    /** Part of `paid` rolled into other deposits rather than sent. */
+    rolled: number
+    /** Rupiah friends sent in, where Ping records it. */
+    funded: number
+    /** Capital of renewing deposits, at today's rate: it keeps working and is not owed yet. */
+    capitalRenewing: number
+    /** Unspent capital of the other deposits, at today's rate: owed back once spent. */
+    capitalUnspent: number
+    /** Returns (commission or margin share) earned in the running week. */
+    commissionThisWeek: number
     unpaid: number
     thisWeek: number
     /** Part of `unpaid` from the running week; never more than `unpaid`. */
