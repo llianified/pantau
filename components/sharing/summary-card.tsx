@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { RollingNumber } from '@/components/motion/rolling-number'
+import { SketchUnderline } from '@/components/motion/sketch-underline'
 import { LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
 import { CapitalMeter } from '@/components/sharing/capital-meter'
 import { returnLabel } from '@/components/sharing/return-label'
@@ -167,7 +168,16 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           <Line
             total
             label={totals.unpaid < 0 ? '= lebih ditransfer' : '= belum ditransfer'}
-            value={<Money value={Math.abs(totals.unpaid)} />}
+            value={
+              // Once every deposit is spent this is the final transfer, so it is the one figure to underline.
+              capital.exhausted && totals.unpaid > 0 ? (
+                <SketchUnderline>
+                  <Money value={totals.unpaid} />
+                </SketchUnderline>
+              ) : (
+                <Money value={Math.abs(totals.unpaid)} />
+              )
+            }
           />
         </Ledger>
 
@@ -194,7 +204,12 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
                   label={owedNow < 0 ? '− lebih ditransfer' : '+ belum ditransfer sekarang'}
                   value={formatIDR(Math.abs(owedNow))}
                 />
-                <Line total label="= perlu ditransfer nanti" value={`± ${formatIDR(totals.fullUnpaid)}`} />
+                {/* What the owner will transfer once the running deposits are spent: the figure to look for. */}
+                <Line
+                  total
+                  label="= perlu ditransfer nanti"
+                  value={totals.fullUnpaid > 0 ? <SketchUnderline>{`± ${formatIDR(totals.fullUnpaid)}`}</SketchUnderline> : `± ${formatIDR(totals.fullUnpaid)}`}
+                />
               </Ledger>
             )}
             <Note>
