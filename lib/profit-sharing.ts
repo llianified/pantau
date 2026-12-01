@@ -1,7 +1,7 @@
 import { config } from '@/lib/config'
 import { nokoslyDb, pingDb } from '@/lib/db'
 import { sharingNotes } from '@/lib/profit-sharing-notes'
-import { computeProfitSharing, wibStartMs, type SharingInvestor, type SharingOrder } from '@/lib/profit-sharing-calc'
+import { ALL_PROVIDERS_POOL, computeProfitSharing, wibStartMs, type SharingInvestor, type SharingOrder } from '@/lib/profit-sharing-calc'
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
 import { loadNokoslyOrderCosts, loadPingOrderCosts } from '@/lib/queries.mjs'
 import type { Role } from '@/lib/session'
@@ -72,17 +72,22 @@ export function depositAccounts(ping: Pick<PingAnswer, 'provider' | 'providers'>
   return {
     perFriend,
     ids,
-    labels: ids.map(providerLabel),
+    labels: ids.map(accountLabel),
     /** The pool and label of one friend's deposit; without per-friend accounts everyone shares the unnamed pool. */
     of(depositProvider: string | null | undefined) {
       if (!perFriend) return { provider: undefined, providerLabel: ids.length === 1 ? providerLabel(ids[0]) : undefined }
       const id = depositProvider ?? fallback
-      return { provider: providerKey(id), providerLabel: providerLabel(id) }
+      return { provider: providerKey(id), providerLabel: accountLabel(id) }
     },
   }
 }
 
 type DepositAccounts = ReturnType<typeof depositAccounts>
+
+/** How an account is named on the page; Ping's all-provider deposits ("all") read as every provider. */
+function accountLabel(id: string) {
+  return providerKey(id) === ALL_PROVIDERS_POOL ? 'Semua provider' : providerLabel(id)
+}
 
 async function fetchPing(): Promise<PingAnswer> {
   const base = process.env.PING_ADMIN_URL
@@ -139,7 +144,8 @@ async function loadHeldOrders(fromDate: string, accounts: DepositAccounts, inves
     }),
   ])) as [PingCostRow[], NokoslyCostRow[]]
   const heldKeys = new Set([...accounts.ids.map(providerKey), ...investors.flatMap((investor) => investor.provider ?? [])])
-  const held = (provider: string) => heldKeys.has(providerKey(provider))
+  // An all-provider deposit is spent by every order, so then no order is left out.
+  const held = (provider: string) => heldKeys.has(ALL_PROVIDERS_POOL) || heldKeys.has(providerKey(provider))
   const pool = (provider: string) => (accounts.perFriend ? providerKey(provider) : undefined)
   return [
     ...pingRows.filter((row) => held(row.provider)).map((row): SharingOrder => ({

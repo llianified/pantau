@@ -9,6 +9,12 @@ describe('depositAccounts', () => {
     expect(accounts.of(undefined)).toEqual({ provider: 'vak', providerLabel: 'VAK-SMS' })
   })
 
+  it("names Ping's all-provider deposits as every provider", () => {
+    const accounts = depositAccounts({ provider: 'vak-sms', providers: ['vak-sms', 'all'] })
+    expect(accounts.labels).toEqual(['VAK-SMS', 'Semua provider'])
+    expect(accounts.of('all')).toEqual({ provider: 'all', providerLabel: 'Semua provider' })
+  })
+
   it('falls back to SHARING_PROVIDERS as one shared pool for Ping deploys without per-friend accounts', () => {
     const accounts = depositAccounts({})
     expect(accounts).toMatchObject({ perFriend: false, ids: ['vak-sms'], labels: ['VAK-SMS'] })
