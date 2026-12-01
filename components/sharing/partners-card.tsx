@@ -5,10 +5,10 @@ import { Panel, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { ENTER_EASE, LINE_VARIANTS } from '@/components/orders/touch'
 import { AccordionItem, DetailLine, DetailNote, useAccordion } from '@/components/touch/accordion-item'
+import { rateText, returnText } from '@/components/sharing/return-label'
 import { formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing, SharingPartner } from '@/lib/profit-sharing-types'
 
-const pct = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
 /** Held money keeps the stablecoin's decimals (0,5271), unlike deposits in whole cents. */
 const heldUsd = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 
@@ -37,7 +37,7 @@ function DepositHeader({ partner, label }: { partner: SharingPartner; label: str
   const meta = [
     formatUSD(partner.depositUsd),
     partner.provider,
-    `${pct.format(partner.returnPercent)}%`,
+    rateText(partner),
     formatDay(partner.depositDate, { day: 'numeric', month: 'short' }),
   ].filter(Boolean)
 
@@ -72,7 +72,14 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
     <>
       <DetailLine label="modal terpakai" value={`${formatUSD(partner.usedUsd)} / ${formatUSD(partner.depositUsd)}`} />
       <DetailLine label="modal kembali" value={formatIDR(partner.principal)} />
-      <DetailLine label={`+ komisi ${pct.format(partner.returnPercent)}%`} value={formatIDR(partner.commission)} />
+      {partner.capitalProfit !== null && (
+        <DetailLine
+          label="margin order deposit ini"
+          value={formatIDR(partner.capitalProfit)}
+          tone={partner.capitalProfit < 0 ? 'danger' : 'muted'}
+        />
+      )}
+      <DetailLine label={`+ ${returnText(partner)}`} value={formatIDR(partner.commission)} />
       {partner.heldUsd > 0 && (
         <DetailLine
           label={`+ endapan $${heldUsd.format(partner.heldUsd)}`}
@@ -90,7 +97,7 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
       <DetailNote>
         {isSpent(partner)
           ? 'Deposit ini selesai: modal sudah habis terpakai, jadi hak dari deposit ini tidak bertambah lagi.'
-          : `Sisa modal ${formatUSD(partner.remainingUsd)}. Kalau habis terpakai, hak deposit ini ± ${formatIDR(partner.fullOwed)}${partner.paid > 0 ? `, perlu ditransfer ± ${formatIDR(toTransfer)}` : ''}. Minggu berjalan sudah masuk ${formatIDR(partner.thisWeek)}.`}
+          : `Sisa modal ${formatUSD(partner.remainingUsd)}. Kalau habis terpakai, hak deposit ini ± ${formatIDR(partner.fullOwed)}${partner.returnModel === 'margin' ? ' + bagian margin order berikutnya' : ''}${partner.paid > 0 ? `, perlu ditransfer ± ${formatIDR(toTransfer)}` : ''}. Minggu berjalan sudah masuk ${formatIDR(partner.thisWeek)}.`}
       </DetailNote>
     </>
   )

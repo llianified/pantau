@@ -1,6 +1,7 @@
 /**
  * A friend who invested once. Their deposit pays the provider cost of orders through the account it sits in first, and every
- * dollar spent comes back to them with a fixed commission on top, whatever those orders earned.
+ * dollar spent comes back to them with a return on top: a fixed commission whatever those orders earned (`fixed`), or a share
+ * of those orders' net margin, never below Rp 0 (`margin`).
  */
 export type SharingPartner = {
   id: string
@@ -10,7 +11,14 @@ export type SharingPartner = {
   depositUsd: number
   /** WIB day the deposit joined the capital (Ping's start date when Ping does not send one). */
   depositDate: string
+  /** `fixed`: returnPercent of the capital spent. `margin`: returnPercent of `capitalProfit`, floored at 0. */
+  returnModel: 'fixed' | 'margin'
   returnPercent: number
+  /**
+   * Net margin of the orders this deposit paid for (its part of each order). Partners see it only on `margin` deposits, where
+   * it is what their share is taken from; on `fixed` deposits it is the manager's figure and null for them.
+   */
+  capitalProfit: number | null
   usedUsd: number
   remainingUsd: number
   /**
@@ -22,6 +30,7 @@ export type SharingPartner = {
   held: number
   /** Capital already spent, back in rupiah at the rate of the orders that used it (before any pricing buffer). */
   principal: number
+  /** The return on top of the capital: the fixed commission or the margin share, per `returnModel`. */
   commission: number
   /** principal + commission + held */
   owed: number
@@ -29,7 +38,7 @@ export type SharingPartner = {
   unpaid: number
   /** Part of `owed` from the running week. */
   thisWeek: number
-  /** What `owed` reaches once the rest of the deposit is spent, at today's rate. */
+  /** What `owed` reaches once the rest of the deposit is spent, at today's rate; a `margin` deposit projects its capital only. */
   fullOwed: number
 }
 
@@ -100,7 +109,7 @@ export type ProfitSharing = {
     fullOwed: number
     /** Deposits not yet fully spent, in USD: the one-time investments still running. */
     activeDepositUsd: number
-    /** What the unspent capital still adds once spent: remaining capital + its commission, at today's rate. */
+    /** What the unspent capital still adds once spent: remaining capital + its commission on fixed deposits, at today's rate. */
     restOwed: number
     /** `fullOwed` minus what each friend already received: what still has to be transferred by then. */
     fullUnpaid: number
