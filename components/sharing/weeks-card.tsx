@@ -3,6 +3,7 @@
 import { Panel, Swatch, Tag } from '@/components/dashboard/panel'
 import { Secret } from '@/components/motion/secret'
 import { AccordionItem, DetailLine, DetailNote, useAccordion } from '@/components/touch/accordion-item'
+import { returnLabel } from '@/components/sharing/return-label'
 import { formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing, SharingWeek } from '@/lib/profit-sharing-types'
 import { cn } from '@/lib/utils'
@@ -83,7 +84,7 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                 >
                   <DetailLine label="modal terpakai" value={formatUSD(week.usedUsd)} />
                   <DetailLine label="modal kembali" value={formatIDR(week.principal)} />
-                  <DetailLine label="+ komisi" value={formatIDR(week.commission)} />
+                  <DetailLine label={`+ ${returnLabel(sharing.partners)}`} value={formatIDR(week.commission)} />
                   <DetailLine label="= hak teman" value={formatIDR(week.owed)} strong />
                   <DetailLine
                     label={

@@ -90,4 +90,15 @@ describe('sharingForViewer', () => {
     expect(partner.profit).toBeNull()
     for (const week of partner.weeks) expect(week.profit).toBeNull()
   })
+
+  it("shows a partner a margin deposit's own margin but never a fixed deposit's", () => {
+    expect(sharing.partners.every((deposit) => deposit.capitalProfit !== null)).toBe(true)
+    const partner = sharingForViewer(sharing, 'partner')
+    const byModel = (model: 'fixed' | 'margin') => partner.partners.filter((deposit) => deposit.returnModel === model)
+    expect(byModel('margin').length).toBeGreaterThan(0)
+    for (const deposit of byModel('margin')) expect(deposit.capitalProfit).toBe(sharing.partners.find((d) => d.id === deposit.id)?.capitalProfit)
+    expect(byModel('fixed').length).toBeGreaterThan(0)
+    for (const deposit of byModel('fixed')) expect(deposit.capitalProfit).toBeNull()
+    expect(sharingForViewer(sharing, 'owner')).toBe(sharing)
+  })
 })

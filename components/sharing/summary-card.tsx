@@ -6,22 +6,15 @@ import { AnimatedNumber } from '@/components/motion/animated-number'
 import { RollingNumber } from '@/components/motion/rolling-number'
 import { LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
 import { CapitalMeter } from '@/components/sharing/capital-meter'
+import { returnLabel } from '@/components/sharing/return-label'
 import { formatDateTime, formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing, SharingProfit } from '@/lib/profit-sharing-types'
 import { cn } from '@/lib/utils'
-
-const pct = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
 
 function transferState(unpaid: number) {
   if (unpaid > 0) return { label: 'Belum ditransfer ke teman', tag: <Tag tone="warning">belum lunas</Tag> }
   if (unpaid < 0) return { label: 'Kelebihan transfer ke teman', tag: <Tag tone="info">lebih bayar</Tag> }
   return { label: 'Belum ditransfer ke teman', tag: <Tag tone="success">lunas</Tag> }
-}
-
-/** One commission rate when every friend has the same one, so the summary can name it. */
-function sharedRate(sharing: ProfitSharing) {
-  const rates = new Set(sharing.partners.map((partner) => partner.returnPercent))
-  return rates.size === 1 ? [...rates][0] : null
 }
 
 /** Rupiah that rolls to each new value; the delta sits over the dotted leader, so it masks the dots with the card colour. */
@@ -75,7 +68,7 @@ function OwnerProfit({ profit, since }: { profit: SharingProfit | null; since: s
       </Note>
       <Ledger>
         <Line label="profit dari modal teman" value={value((p) => p.capital)} />
-        <Line label="− komisi teman" value={value((p) => p.capital - p.managerNet)} />
+        <Line label="− hasil teman" value={value((p) => p.capital - p.managerNet)} />
         <Line total label={masked ? '= untung pengelola' : '= untung anda'} value={value((p) => p.managerNet)} />
         <Line label={`total profit sejak ${since}`} value={value((p) => p.total)} />
         <Line label="dari ping" value={value((p) => p.ping)} />
@@ -91,10 +84,12 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
   const since = formatDay(sharing.startDate, { day: 'numeric', month: 'short' })
   const source = sharing.sharedProviders.join(' + ')
   const state = transferState(totals.unpaid)
-  const rate = sharedRate(sharing)
-  const commissionLabel = rate === null ? 'komisi' : `komisi ${pct.format(rate)}%`
+  const commissionLabel = returnLabel(sharing.partners)
   const funded = sharing.partners.filter((partner) => partner.depositUsd > 0)
   const active = funded.filter((partner) => partner.remainingUsd > 0)
+  // Only fixed deposits project a return; a margin deposit's share depends on orders not made yet.
+  const activeFixed = active.filter((partner) => partner.returnModel === 'fixed')
+  const activeMargin = active.length - activeFixed.length
   const deposits = funded.length
   const finished = deposits - active.length
   // Per friend, a payout already made only offsets their own projection, so this is what is owed now on the running deposits.
@@ -192,7 +187,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             {!capital.exhausted && (
               <Ledger>
                 <Line
-                  label={`sisa ${formatUSD(capital.remainingUsd)} + ${commissionLabel} saat habis`}
+                  label={`sisa ${formatUSD(capital.remainingUsd)}${activeFixed.length > 0 ? ` + ${returnLabel(activeFixed)}` : ''} saat habis`}
                   value={`± ${formatIDR(totals.restOwed)}`}
                 />
                 <Line
@@ -205,7 +200,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             <Note>
               {capital.exhausted
                 ? `Modal sudah terpakai semua untuk order ${source} sejak ${since}.`
-                : `Tiap deposit dihitung sekali: modal kembali + ${commissionLabel} dari nominal deposit itu. ${finished > 0 ? `${finished} deposit yang sudah habis tidak ikut lagi. ` : ''}Perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`}
+                : `Tiap deposit dihitung sekali: modal kembali + ${commissionLabel} dari deposit itu. ${finished > 0 ? `${finished} deposit yang sudah habis tidak ikut lagi. ` : ''}${activeMargin > 0 ? 'Bagian margin belum masuk perkiraan, menyusul sesuai order. ' : ''}Perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`}
             </Note>
           </motion.div>
         )}

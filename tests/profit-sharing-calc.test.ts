@@ -111,6 +111,55 @@ describe('parity with Ping', () => {
   })
 })
 
+describe('parity with Ping on the margin model', () => {
+  /** The same $5 deposit, earning 30% of the margin of the orders it pays for instead of a fixed commission. */
+  const marginFriend = (patch: Partial<SharingInvestor> = {}) => friend({ bps: 3_000, model: 'margin', ...patch })
+
+  it("owes back every dollar spent plus its share of those orders' margin, and the rest to the manager", () => {
+    const result = run([order('2026-11-30T08:00:00+07:00', '1.0000', 20_000), order('2026-11-30T09:00:00+07:00', '1.0000', 20_000)], [marginFriend()])
+    expect(partnerOf(result)).toMatchObject({ returnModel: 'margin', returnPercent: 30, principal: 32_000, capitalProfit: 8_000, commission: 2_400, owed: 34_400 })
+    expect(result.profit).toMatchObject({ capital: 8_000, managerNet: 5_600 })
+    expect(result.weeks.at(-1)?.commission).toBe(2_400)
+  })
+
+  it("nets a loss against the deposit's other orders but never takes the share below Rp 0", () => {
+    const orders = [
+      order('2026-11-30T08:00:00+07:00', '1.0000', 20_000),
+      order('2026-11-30T09:00:00+07:00', '1.0000', 20_000, '16000.000000', 'ping', 20_000),
+    ]
+    const afterLoss = run(orders, [marginFriend()])
+    expect(partnerOf(afterLoss)).toMatchObject({ principal: 32_000, capitalProfit: -12_000, commission: 0, owed: 32_000, thisWeek: 32_000 })
+    expect(afterLoss.profit?.managerNet).toBe(-12_000)
+
+    const recovered = run([...orders, order('2026-11-30T10:00:00+07:00', '1.0000', 36_000, '16000.000000', 'nokosly')], [marginFriend()])
+    expect(partnerOf(recovered)).toMatchObject({ capitalProfit: 8_000, commission: 2_400, owed: 50_400 })
+    expect(recovered.weeks.at(-1)?.commission).toBe(2_400)
+  })
+
+  it('shares only the part of an order its deposit paid for', () => {
+    const result = run([order('2026-11-30T08:00:00+07:00', '10.0000', 200_000)], [marginFriend()])
+    expect(partnerOf(result)).toMatchObject({ usedUsd: 5, capitalProfit: 20_000, commission: 6_000 })
+    expect(result.profit).toMatchObject({ total: 40_000, capital: 20_000, managerNet: 14_000 })
+  })
+
+  it('keeps a deposit without a model on the fixed commission, next to a margin one', () => {
+    const result = run(
+      [order('2026-11-30T08:00:00+07:00', '1.0000', 20_000), order('2026-11-30T09:00:00+07:00', '1.0000', 20_000)],
+      [friend({ depositCents: 100 }), marginFriend({ id: 'm', depositCents: 100, paid: 0 })],
+    )
+    expect(partnerOf(result)).toMatchObject({ returnModel: 'fixed', commission: 4_000, capitalProfit: 4_000 })
+    expect(partnerOf(result, 'm')).toMatchObject({ returnModel: 'margin', commission: 1_200, capitalProfit: 4_000 })
+    expect(result.profit?.managerNet).toBe(2_800)
+  })
+
+  it('projects only the capital of a running margin deposit, since its share of later orders is unknown', () => {
+    const result = run([order('2026-11-30T08:00:00+07:00', '1.0000', 20_000)], [marginFriend({ paid: 0 })])
+    // $4 left at Rp 16.000, with no return on top; the Rp 1.200 already earned stays in owed.
+    expect(partnerOf(result)).toMatchObject({ remainingUsd: 4, owed: 17_200, fullOwed: 17_200 + 64_000 })
+    expect(result.totals.restOwed).toBe(64_000)
+  })
+})
+
 describe('deposits in different provider accounts', () => {
   const on = (provider: string, hour: string, costUsd: string, priceIdr: number, source: SharingSource = 'ping') => ({
     ...order(`2026-11-30T${hour}:00:00+07:00`, costUsd, priceIdr, '16000.000000', source),

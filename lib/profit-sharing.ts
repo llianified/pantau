@@ -30,8 +30,10 @@ type Allocation = {
   depositAt?: string | null
   /** Provider account holding the deposit, only its orders spend it; null for the manager, absent on older Ping deploys. */
   depositProvider?: string | null
-  /** Commission rate in basis points. */
+  /** Return rate in basis points: of the capital spent, or of its margin on the margin model. */
   shareBps: number
+  /** How the deposit earns; older Ping deploys leave it out, which means the fixed commission. */
+  returnModel?: 'fixed' | 'margin'
   /** The friend's money held outside the deposit account, in USD; older Ping deploys leave it out, which means none. */
   heldUsd?: number
   /** `heldUsd` in rupiah at its purchase rate, owed back without commission; absent on older Ping deploys. */
@@ -183,10 +185,18 @@ export function getProfitSharing(now = new Date()): Promise<ProfitSharing> {
   return value
 }
 
-/** A friend sees what they put in and what they get back, never what the manager earns on it; that stays on the server. */
+/**
+ * A friend sees what they put in and what they get back, never what the manager earns on it; that stays on the server. A
+ * margin deposit's own margin is what its share is taken from, so it stays visible on that deposit; a fixed deposit's is not.
+ */
 export function sharingForViewer(sharing: ProfitSharing, role: Role | null): ProfitSharing {
   if (role === 'owner') return sharing
-  return { ...sharing, profit: null, weeks: sharing.weeks.map((week) => ({ ...week, profit: null })) }
+  return {
+    ...sharing,
+    profit: null,
+    weeks: sharing.weeks.map((week) => ({ ...week, profit: null })),
+    partners: sharing.partners.map((partner) => (partner.returnModel === 'margin' ? partner : { ...partner, capitalProfit: null })),
+  }
 }
 
 /** Ping holds the terms (deposits, commissions, transfers); the spend-down over both apps is computed here, the way Ping does. */
@@ -210,6 +220,7 @@ async function loadProfitSharing(now: Date): Promise<ProfitSharing> {
           depositDate: allocation.depositDate ?? ping.start_date,
           ...(allocation.depositAt ? { depositAt: allocation.depositAt } : {}),
           bps: allocation.shareBps,
+          model: allocation.returnModel === 'margin' ? 'margin' : 'fixed',
           paid: Number(allocation.paidIdr),
           heldUsd: Number.isFinite(allocation.heldUsd) ? allocation.heldUsd : 0,
           heldIdr: Number(allocation.heldIdr ?? 0) || 0,

@@ -9,6 +9,12 @@ import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sh
 
 export type SharingSource = 'ping' | 'nokosly'
 
+/**
+ * How a deposit earns, as Ping's returnModel. `fixed`: bps × capital spent, whatever the orders earned. `margin`: bps × the
+ * margin of the orders it paid for, netted over the whole deposit and never below Rp 0.
+ */
+export type ReturnModel = 'fixed' | 'margin'
+
 /** A completed deposit-account order. Decimals stay text, exactly as Postgres returns them. */
 export type SharingOrder = {
   at: number
@@ -37,6 +43,8 @@ export type SharingInvestor = {
   provider?: string; providerLabel?: string
   /** When the deposit starts spending (ISO), as Ping reports it; without one it starts at 00:00 WIB of `depositDate`. */
   depositAt?: string
+  /** Absent means `fixed`, the only model older Ping deploys know. */
+  model?: ReturnModel
 }
 
 const depositStartMs = (investor: SharingInvestor) => {
@@ -86,17 +94,19 @@ export function parseFixed(value: string | null, scale: bigint) {
   return BigInt(match[1]) * scale + BigInt((match[2] ?? '').slice(0, digits).padEnd(digits, '0') || '0')
 }
 
-type Tranche = { investor: number; pool: string; at: number; units: bigint; left: bigint; bps: bigint }
-type Tally = { used: bigint; principal: bigint; commission: bigint; runningPrincipal: bigint; runningCommission: bigint }
+type Tranche = { investor: number; pool: string; at: number; units: bigint; left: bigint; bps: bigint; margin: boolean }
+/** `margin` is the deposit's net share of order margins, in MARGIN_SCALE units; it can go below 0 while losses outweigh gains. */
+type Tally = { used: bigint; principal: bigint; margin: bigint; commission: bigint; runningPrincipal: bigint; runningCommission: bigint }
 type WeekTally = { used: bigint; principal: bigint; commission: bigint; total: bigint; capital: bigint; ping: bigint; nokosly: bigint }
 
 const emptyWeek = (): WeekTally => ({ used: 0n, principal: 0n, commission: 0n, total: 0n, capital: 0n, ping: 0n, nokosly: 0n })
 
 /**
  * Pays each order's provider cost out of the friends' deposits in that provider's account, earliest first. Every dollar spent
- * from a deposit is owed back to its friend at that order's rate with the fixed commission on top; whatever the order earned
- * beyond that is the manager's. Once a provider's deposits are spent, its orders run on the manager's money there until a newer
- * deposit lands in it.
+ * from a deposit is owed back to its friend at that order's rate, with its return on top: the fixed commission on that dollar,
+ * or for a margin deposit its share of what that dollar's part of the order earned, netted over the whole deposit and floored
+ * at 0. Whatever the order earned beyond that is the manager's. Once a provider's deposits are spent, its orders run on the
+ * manager's money there until a newer deposit lands in it.
  */
 function spendCapital(input: SharingInput) {
   const { investors, orders, startDate, now } = input
@@ -104,11 +114,14 @@ function spendCapital(input: SharingInput) {
     .flatMap((investor, index) => {
       const units = BigInt(Math.max(investor.depositCents, 0)) * CENT_UNITS
       return units > 0n
-        ? [{ investor: index, pool: investor.provider ?? '', at: depositStartMs(investor), units, left: units, bps: BigInt(investor.bps) }]
+        ? [{
+            investor: index, pool: investor.provider ?? '', at: depositStartMs(investor), units, left: units, bps: BigInt(investor.bps),
+            margin: investor.model === 'margin',
+          }]
         : []
     })
     .sort((a, b) => a.at - b.at || a.investor - b.investor)
-  const tallies: Tally[] = investors.map(() => ({ used: 0n, principal: 0n, commission: 0n, runningPrincipal: 0n, runningCommission: 0n }))
+  const tallies: Tally[] = investors.map(() => ({ used: 0n, principal: 0n, margin: 0n, commission: 0n, runningPrincipal: 0n, runningCommission: 0n }))
   const weeks = new Map<string, WeekTally>()
   const startMs = wibStartMs(startDate)
   const nowMs = now.getTime()
@@ -157,8 +170,12 @@ function spendCapital(input: SharingInput) {
       tranche.left -= take
       paid += take
       const principal = take * fx
-      const commission = principal * tranche.bps
       const investor = tallies[tranche.investor]
+      // This deposit's part of the order margin; cost > 0 here, since a free order spends nothing.
+      const floorBefore = investor.margin > 0n ? investor.margin : 0n
+      investor.margin += (margin * take) / cost
+      // A margin deposit earns on its net margin so far, never below 0: a loss first takes back what earlier orders added.
+      const commission = tranche.margin ? ((investor.margin > 0n ? investor.margin : 0n) - floorBefore) * tranche.bps : principal * tranche.bps
       investor.used += take
       investor.principal += principal
       investor.commission += commission
@@ -218,7 +235,7 @@ export function activeDepositUsd(partners: Pick<SharingPartner, 'depositUsd' | '
   return sum(partners.filter((partner) => partner.remainingUsd > 0).map((partner) => partner.depositUsd))
 }
 
-/** Rupiah the unspent capital still adds once spent (capital + commission); finished deposits add nothing. */
+/** Rupiah the unspent capital still adds once spent (capital, plus commission on fixed deposits); finished deposits add nothing. */
 export function restOwed(partners: Pick<SharingPartner, 'fullOwed' | 'owed'>[]) {
   return sum(partners.map((partner) => partner.fullOwed - partner.owed))
 }
@@ -257,14 +274,18 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
     const depositUsd = investor.depositDate <= today ? Math.max(investor.depositCents, 0) / 100 : 0
     const depositUnits = BigInt(Math.round(depositUsd * 100)) * CENT_UNITS
     const remainingUsd = toUsd(depositUnits > tally.used ? depositUnits - tally.used : 0n)
-    const rest = remainingUsd * fxRate * (1 + investor.bps / BPS)
+    const returnModel: ReturnModel = investor.model === 'margin' ? 'margin' : 'fixed'
+    // A margin deposit's share of orders not yet made is unknown, so only its capital is projected.
+    const rest = remainingUsd * fxRate * (returnModel === 'margin' ? 1 : 1 + investor.bps / BPS)
     return {
       id: investor.id,
       name: investor.name,
       provider: investor.providerLabel ?? null,
       depositUsd,
       depositDate: investor.depositDate,
+      returnModel,
       returnPercent: investor.bps / 100,
+      capitalProfit: toRupiah(tally.margin),
       usedUsd: toUsd(tally.used),
       remainingUsd,
       heldUsd: Math.max(investor.heldUsd ?? 0, 0),

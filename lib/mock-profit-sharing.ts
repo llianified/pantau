@@ -15,14 +15,21 @@ const WEEKS = [
   { usedUsd: 0.9, ping: 655_800, nokosly: 453_832 },
   { usedUsd: 0.55, ping: 284_600, nokosly: 23_339 },
 ]
-/** Teman A's first $5 is spent and paid out by rolling it into a second deposit; Teman B's one deposit is still running. */
+/**
+ * Teman A's first $5 is spent and paid out by rolling it into a second deposit; Teman B's one deposit is still running. Teman
+ * C's newer deposit earns 30% of its orders' margin instead of a fixed commission. Capital is spent in this order.
+ */
 const FRIENDS = [
-  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 35, paid: 120_612, heldUsd: 0.5271, held: 9_777 },
-  { id: 'partner-3', name: 'Teman A', depositUsd: 7.29, weekOffset: 4, returnPercent: 35, paid: 0, heldUsd: 0, held: 0 },
-  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 35, paid: 0, heldUsd: 0, held: 0 },
-]
+  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 35, model: 'fixed', paid: 120_612, heldUsd: 0.5271, held: 9_777 },
+  { id: 'partner-4', name: 'Teman C', depositUsd: 8, weekOffset: 3, returnPercent: 30, model: 'margin', paid: 0, heldUsd: 0, held: 0 },
+  { id: 'partner-3', name: 'Teman A', depositUsd: 7.29, weekOffset: 4, returnPercent: 35, model: 'fixed', paid: 0, heldUsd: 0, held: 0 },
+  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 35, model: 'fixed', paid: 0, heldUsd: 0, held: 0 },
+] as const
 /** Share of each week's margin earned on the friends' capital, for the owner-only profit lines. */
 const CAPITAL_MARGIN_PER_USD = 9_800
+/** What a deposit earns on each dollar spent: its commission on the dollar, or its share of that dollar's margin. */
+const returnPerUsd = (friend: (typeof FRIENDS)[number]) =>
+  (friend.model === 'margin' ? CAPITAL_MARGIN_PER_USD : ORDER_FX) * (friend.returnPercent / 100)
 
 function mondayOf(now: Date) {
   const local = new Date(now.getTime() + 7 * 3_600_000)
@@ -49,7 +56,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       used[friendIndex] += take
       cost -= take
       usedUsd += take
-      commission += take * ORDER_FX * (friend.returnPercent / 100)
+      commission += take * returnPerUsd(friend)
       if (index === WEEKS.length - 1) running[friendIndex] += take
     })
     const principal = Math.round(usedUsd * ORDER_FX)
@@ -66,9 +73,10 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
   })
 
   const partners: SharingPartner[] = FRIENDS.map((friend, index) => {
-    const rate = friend.returnPercent / 100
     const principal = Math.round(used[index] * ORDER_FX)
-    const commission = Math.round(used[index] * ORDER_FX * rate)
+    const commission = Math.round(used[index] * returnPerUsd(friend))
+    // Margin deposits project only their capital; their share of later orders is unknown.
+    const restRate = friend.model === 'margin' ? 0 : friend.returnPercent / 100
     const owed = principal + commission + friend.held
     return {
       id: friend.id,
@@ -76,7 +84,9 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       provider: 'VAK-SMS',
       depositUsd: friend.depositUsd,
       depositDate: addDays(firstWeek, friend.weekOffset * 7),
+      returnModel: friend.model,
       returnPercent: friend.returnPercent,
+      capitalProfit: Math.round(used[index] * CAPITAL_MARGIN_PER_USD),
       usedUsd: used[index],
       remainingUsd: left[index],
       heldUsd: friend.heldUsd,
@@ -86,8 +96,8 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       owed,
       paid: friend.paid,
       unpaid: owed - friend.paid,
-      thisWeek: Math.round(running[index] * ORDER_FX * (1 + rate)),
-      fullOwed: owed + Math.round(left[index] * fxRate * (1 + rate)),
+      thisWeek: Math.round(running[index] * ORDER_FX + running[index] * returnPerUsd(friend)),
+      fullOwed: owed + Math.round(left[index] * fxRate * (1 + restRate)),
     }
   })
 
