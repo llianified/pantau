@@ -81,7 +81,9 @@ export function BalanceInsights({
   const sources = Object.entries(perSource) as [OrderSource, BalanceSummary][]
 
   return (
-    <Panel id="insights-title" title="Temuan" className="min-h-0 flex-1" bodyClassName="gap-2">
+    // Grows into spare room but never shrinks below its findings: in the scrolling phone pane under the matrix, a
+    // shrinkable panel collapsed to a bare line while its text spilled out past the border.
+    <Panel id="insights-title" title="Temuan" className="shrink-0 grow" bodyClassName="gap-2">
       <ul className="flex flex-col gap-2 text-xs leading-relaxed text-muted-foreground text-pretty @md:text-sm">
         {findings.map((finding) => (
           <li key={finding.key} className="flex gap-2">
