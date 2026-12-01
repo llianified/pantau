@@ -4,7 +4,8 @@ import { motion } from 'motion/react'
 import { Panel, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { ENTER_EASE, LINE_VARIANTS } from '@/components/orders/touch'
-import { AccordionItem, DetailLine, DetailNote, useAccordion } from '@/components/touch/accordion-item'
+import { AccordionItem, DetailLine, useAccordion } from '@/components/touch/accordion-item'
+import { SketchUnderline } from '@/components/motion/sketch-underline'
 import { rateText, returnText } from '@/components/sharing/return-label'
 import { formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing, SharingPartner } from '@/lib/profit-sharing-types'
@@ -94,11 +95,15 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
         value={formatIDR(Math.abs(partner.unpaid))}
         strong
       />
-      <DetailNote>
-        {isSpent(partner)
-          ? 'Deposit ini selesai: modal sudah habis terpakai, jadi hak dari deposit ini tidak bertambah lagi.'
-          : `Sisa modal ${formatUSD(partner.remainingUsd)}. Kalau habis terpakai, hak deposit ini ± ${formatIDR(partner.fullOwed)}${partner.returnModel === 'margin' ? ' + bagian margin order berikutnya' : ''}${partner.paid > 0 ? `, perlu ditransfer ± ${formatIDR(toTransfer)}` : ''}. Minggu berjalan sudah masuk ${formatIDR(partner.thisWeek)}.`}
-      </DetailNote>
+      {/* Notes moved to "cara hitung"; a running deposit keeps one figure: what is left to transfer once it is spent. */}
+      {!isSpent(partner) && partner.remainingUsd > 0 && (
+        <DetailLine
+          // Short enough to stay on one line at phone width; a margin deposit's share of later orders comes on top.
+          label={partner.returnModel === 'margin' ? '= transfer nanti + margin' : '= transfer nanti'}
+          value={<SketchUnderline>{`± ${formatIDR(toTransfer)}`}</SketchUnderline>}
+          strong
+        />
+      )}
     </>
   )
 }
