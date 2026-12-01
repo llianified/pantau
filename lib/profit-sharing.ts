@@ -30,6 +30,8 @@ type Allocation = {
   shareBps: number
   /** The friend's money held outside the deposit account, in USD; older Ping deploys leave it out, which means none. */
   heldUsd?: number
+  /** `heldUsd` in rupiah at its purchase rate, owed back without commission; absent on older Ping deploys. */
+  heldIdr?: string
   /** Only sent by Ping's investment model; its absence means Ping still runs the old profit split. */
   principalIdr?: string
   paidIdr: string
@@ -176,6 +178,7 @@ async function loadProfitSharing(now: Date): Promise<ProfitSharing> {
           bps: allocation.shareBps,
           paid: Number(allocation.paidIdr),
           heldUsd: Number.isFinite(allocation.heldUsd) ? allocation.heldUsd : 0,
+          heldIdr: Number(allocation.heldIdr ?? 0) || 0,
         },
   )
   const orders = ping.enabled && investors.length > 0 ? await loadHeldOrders(ping.start_date) : []

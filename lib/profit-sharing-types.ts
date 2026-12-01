@@ -13,13 +13,15 @@ export type SharingPartner = {
   remainingUsd: number
   /**
    * The friend's money the manager still holds outside the deposit account (the account takes whole dollars, so a leftover
-   * such as 0.5271 waits here). A record only: it is not capital, earns no commission and is not part of `owed`.
+   * such as 0.5271 waits here). It is not capital and earns no commission.
    */
   heldUsd: number
+  /** `heldUsd` in rupiah at the rate it was bought at, from Ping; owed back as is. 0 while Ping has no purchase rate. */
+  held: number
   /** Capital already spent, back in rupiah at the rate of the orders that used it (before any pricing buffer). */
   principal: number
   commission: number
-  /** principal + commission */
+  /** principal + commission + held */
   owed: number
   paid: number
   unpaid: number
@@ -78,6 +80,8 @@ export type ProfitSharing = {
     depositUsd: number
     principal: number
     commission: number
+    /** Held money in rupiah, part of `owed`. */
+    held: number
     owed: number
     paid: number
     unpaid: number

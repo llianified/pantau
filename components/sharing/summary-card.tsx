@@ -112,6 +112,9 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           label={rate === null ? '+ Komisi' : `+ Komisi ${pct.format(rate)}%`}
           value={<AnimatedNumber value={totals.commission} delta="left" deltaTone={false} />}
         />
+        {totals.held > 0 && (
+          <Stat layout="row" label="+ Endapan" value={<AnimatedNumber value={totals.held} delta="left" deltaTone={false} />} />
+        )}
         <Stat layout="row" label="= Hak teman" value={<AnimatedNumber value={totals.owed} delta="left" deltaTone={false} />} />
         <Stat
           layout="row"

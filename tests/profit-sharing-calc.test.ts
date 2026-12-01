@@ -138,14 +138,18 @@ describe('transfers', () => {
 })
 
 describe('held money', () => {
-  it('passes through to the partner without touching capital, commission or what is owed', () => {
+  it('adds the rupiah Ping values it at to what is owed, without touching capital or commission', () => {
     const orders = [order('2026-11-30T08:00:00+07:00', '1.0000', 20_000)]
-    const withHeld = run(orders, [friend({ heldUsd: 0.5271 })])
+    const withHeld = run(orders, [friend({ heldUsd: 0.5271, heldIdr: 9_777 })])
     const without = run(orders)
-    expect(partnerOf(withHeld)?.heldUsd).toBe(0.5271)
-    expect(partnerOf(without)?.heldUsd).toBe(0)
-    expect({ ...partnerOf(withHeld), heldUsd: 0 }).toEqual(partnerOf(without))
+    // Same numbers Ping asserts: Rp 16.000 principal + Rp 4.000 commission + Rp 9.777 held.
+    expect(partnerOf(withHeld)).toMatchObject({ heldUsd: 0.5271, held: 9_777, principal: 16_000, commission: 4_000, owed: 29_777, unpaid: 28_777 })
+    expect(partnerOf(without)).toMatchObject({ heldUsd: 0, held: 0, owed: 20_000 })
+    expect(partnerOf(withHeld)?.fullOwed).toBe((partnerOf(without)?.fullOwed ?? 0) + 9_777)
     expect(withHeld.capital).toEqual(without.capital)
-    expect(withHeld.totals).toEqual(without.totals)
+    expect(withHeld.totals.commission).toBe(without.totals.commission)
+    expect(withHeld.totals.held).toBe(9_777)
+    expect(withHeld.totals.owed).toBe(without.totals.owed + 9_777)
+    expect(withHeld.profit?.managerNet).toBe(without.profit?.managerNet)
   })
 })
