@@ -5,6 +5,7 @@ import { Panel, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { ENTER_EASE, LINE_VARIANTS } from '@/components/orders/touch'
 import { AccordionItem, DetailLine, DetailNote, useAccordion } from '@/components/touch/accordion-item'
+import { depositLabels } from '@/lib/deposit-labels'
 import { formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing, SharingPartner } from '@/lib/profit-sharing-types'
 
@@ -18,18 +19,6 @@ function PartnerTag({ partner }: { partner: SharingPartner }) {
   if (partner.unpaid < 0) return <Tag tone="info">lebih bayar</Tag>
   if (partner.unpaid > 0) return <Tag tone="warning">belum lunas</Tag>
   return <Tag tone="success">{isSpent(partner) ? 'selesai' : 'lunas'}</Tag>
-}
-
-/** Ping records a rolled-over payout as a new deposit under the same name; number them so each one-time deposit stays apart. */
-function depositLabels(partners: SharingPartner[]) {
-  const totals = new Map<string, number>()
-  for (const partner of partners) totals.set(partner.name, (totals.get(partner.name) ?? 0) + 1)
-  const seen = new Map<string, number>()
-  return partners.map((partner) => {
-    const index = (seen.get(partner.name) ?? 0) + 1
-    seen.set(partner.name, index)
-    return (totals.get(partner.name) ?? 0) > 1 ? `${partner.name} · deposit ${index}` : partner.name
-  })
 }
 
 function DepositHeader({ partner, label }: { partner: SharingPartner; label: string }) {

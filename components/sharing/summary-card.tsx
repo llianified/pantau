@@ -6,11 +6,13 @@ import { AnimatedNumber } from '@/components/motion/animated-number'
 import { RollingNumber } from '@/components/motion/rolling-number'
 import { LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
 import { CapitalMeter } from '@/components/sharing/capital-meter'
+import { depositLabels } from '@/lib/deposit-labels'
 import { formatDateTime, formatDay, formatIDR, formatUSD } from '@/lib/format'
-import type { ProfitSharing, SharingProfit } from '@/lib/profit-sharing-types'
+import type { ProfitSharing, SharingPartner, SharingProfit } from '@/lib/profit-sharing-types'
 import { cn } from '@/lib/utils'
 
 const pct = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
+const wholePct = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 })
 
 function transferState(unpaid: number) {
   if (unpaid > 0) return { label: 'Belum ditransfer ke teman', tag: <Tag tone="warning">belum lunas</Tag> }
@@ -61,6 +63,60 @@ function Note({ children }: { children: React.ReactNode }) {
       {'# '}
       {children}
     </motion.p>
+  )
+}
+
+function depositStatus(partner: SharingPartner) {
+  const usage =
+    partner.remainingUsd === 0
+      ? 'habis'
+      : partner.usedUsd === 0
+        ? 'belum terpakai'
+        : `${wholePct.format((partner.usedUsd / partner.depositUsd) * 100)}% terpakai`
+  const transfer =
+    partner.unpaid > 0
+      ? partner.unpaid === partner.owed
+        ? 'belum ditransfer'
+        : `belum ditransfer ${formatIDR(partner.unpaid)}`
+      : partner.unpaid < 0
+        ? `lebih ditransfer ${formatIDR(-partner.unpaid)}`
+        : partner.paid > 0
+          ? 'lunas'
+          : null
+  return [usage, transfer].filter(Boolean).join(' · ')
+}
+
+/**
+ * The summary total adds every deposit ever made, and a rolled-over payout is both the old deposit's transfer and the new
+ * deposit's capital; listing each deposit's own share shows where the total comes from.
+ */
+function DepositBreakdown({ partners }: { partners: SharingPartner[] }) {
+  const labels = depositLabels(partners)
+  const rows = partners
+    .map((partner, index) => ({ partner, label: labels[index] }))
+    .filter(({ partner }) => partner.depositUsd > 0 || partner.owed > 0)
+
+  return (
+    <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-1.5 border-t border-dashed border-current/30 pt-3">
+      <Note>
+        rincian hak per deposit. Hasil yang diputar lagi tercatat lunas di deposit lama dan jadi modal deposit baru, jadi uang
+        yang sama muncul di dua deposit.
+      </Note>
+      <Ledger>
+        {rows.map(({ partner, label }) => (
+          <Line
+            key={partner.id}
+            label={
+              <>
+                <span className="block">{[label, formatUSD(partner.depositUsd), partner.provider].filter(Boolean).join(' · ')}</span>
+                <span className="block text-[10px] @md:text-xs">{depositStatus(partner)}</span>
+              </>
+            }
+            value={<Money value={partner.owed} />}
+          />
+        ))}
+      </Ledger>
+    </motion.div>
   )
 }
 
@@ -167,14 +223,23 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           <Line label="modal kembali" value={<Money value={totals.principal} />} />
           <Line label={`+ ${commissionLabel}`} value={<Money value={totals.commission} />} />
           {totals.held > 0 && <Line label="+ endapan" value={<Money value={totals.held} />} />}
-          <Line total label="= hak teman" value={<Money value={totals.owed} />} />
-          <Line label="− sudah ditransfer" value={<Money value={totals.paid} />} />
+          <Line
+            total
+            label={deposits > 1 ? `= hak ${deposits} deposit (total)` : '= hak teman'}
+            value={<Money value={totals.owed} />}
+          />
+          <Line
+            label={deposits > 1 ? '− sudah ditransfer / diputar lagi' : '− sudah ditransfer'}
+            value={<Money value={totals.paid} />}
+          />
           <Line
             total
             label={totals.unpaid < 0 ? '= lebih ditransfer' : '= belum ditransfer'}
             value={<Money value={Math.abs(totals.unpaid)} />}
           />
         </Ledger>
+
+        {deposits > 1 && <DepositBreakdown partners={sharing.partners} />}
 
         {capital.depositUsd > 0 && (
           <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-2 border-t border-dashed border-current/30 pt-3">
