@@ -11,7 +11,6 @@ import {
   type SourceSummary,
   startOfTodayInJakarta,
 } from '@/lib/order-types'
-import type { Role } from '@/lib/session'
 import { providerLabel } from '@/lib/stats'
 
 type Sql = postgres.Sql
@@ -73,6 +72,18 @@ type OrderRow = {
   country_iso: string | null
   email: string | null
   issue: string | null
+  code_at: Date | string | null
+  closed_at: Date | string | null
+  expires_at: Date | string | null
+  refunded: number | null
+  cost_usd: number | null
+  fx_rate: number | null
+}
+
+function toIso(value: Date | string | null) {
+  if (!value) return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
 }
 
 function adminHref(source: OrderSource, id: string) {
@@ -100,6 +111,13 @@ function toFeedOrder(source: OrderSource, row: OrderRow, statusMap: Record<strin
     rawStatus: row.status.toLowerCase(),
     issue: row.issue,
     href: adminHref(source, row.id),
+    codeAt: toIso(row.code_at),
+    closedAt: toIso(row.closed_at),
+    expiresAt: toIso(row.expires_at),
+    refunded: row.refunded ?? 0,
+    cost: row.cost,
+    costUsd: row.cost_usd,
+    fxRate: row.fx_rate,
   }
 }
 
@@ -111,12 +129,26 @@ async function loadPingOrders(sql: Sql, query: FeedQuery) {
         ? sql`true`
         : sql`o.status in ${sql(PING_RAW[query.status])}`
 
+  // Lifecycle timestamps other than completed_at are read through to_jsonb so a column Ping does not have reads as null.
   const rows = await sql<OrderRow[]>`
     select o.id, o.created_at, o.status::text as status, o.provider, o.phone,
       o.price_idr::float8 as price,
       (o.provider_cost_usd * o.fx_rate)::float8 as cost,
+      o.provider_cost_usd::float8 as cost_usd, o.fx_rate::float8 as fx_rate,
       s.name as service, c.name as country, c.iso2 as country_iso, u.email,
-      case when o.needs_reconcile then 'reconcile' end as issue
+      case when o.needs_reconcile then 'reconcile' end as issue,
+      coalesce(to_jsonb(o) ->> 'code_received_at', to_jsonb(o) ->> 'received_at') as code_at,
+      to_jsonb(o) ->> 'expires_at' as expires_at,
+      coalesce(
+        to_jsonb(o) ->> 'completed_at',
+        to_jsonb(o) ->> 'cancelled_at',
+        to_jsonb(o) ->> 'failed_at',
+        case when o.status::text = 'EXPIRED' then to_jsonb(o) ->> 'expires_at' end
+      ) as closed_at,
+      coalesce((
+        select sum(refund.amount) from wallet_ledger refund
+        where refund.user_id = o.user_id and refund.reference_type = 'order' and refund.reference_id = o.id and refund.type = 'REFUND'
+      ), 0)::float8 as refunded
     from orders o
     left join services s on s.id = o.service_id
     left join countries c on c.id = o.country_id
@@ -139,7 +171,10 @@ async function loadNokoslyOrders(sql: Sql, query: FeedQuery) {
   const rows = await sql<OrderRow[]>`
     select o.id, o.created_at, o.status, p.name as provider, o.number as phone,
       o.price::float8 as price, o.cost::float8 as cost,
-      s.name as service, c.name as country, c.iso as country_iso, u.email, o.issue
+      o.cost_raw::float8 as cost_usd, nullif(to_jsonb(o) ->> 'fx_rate', '')::float8 as fx_rate,
+      s.name as service, c.name as country, c.iso as country_iso, u.email, o.issue,
+      o.received_at as code_at, o.closed_at, to_jsonb(o) ->> 'expires_at' as expires_at,
+      (case when o.refund is not null then o.price else 0 end)::float8 as refunded
     from orders o
     left join services s on s.id = o.service_id
     left join countries c on c.id = o.country_id
@@ -231,17 +266,4 @@ export async function getOrderFeed(query: FeedQuery): Promise<OrderFeed> {
     .slice(0, FEED_LIMIT)
 
   return { generatedAt: new Date().toISOString(), query, orders, summary, errors }
-}
-
-/** A partner sees what is ordered but not what the manager earns on it, nor links into the admin; margins never leave the server for them. */
-export function orderFeedForViewer(feed: OrderFeed, role: Role | null): OrderFeed {
-  if (role === 'owner') return feed
-  return {
-    ...feed,
-    orders: feed.orders.map((order) => ({ ...order, margin: null, href: null })),
-    summary: {
-      ping: feed.summary.ping && { ...feed.summary.ping, margin: 0 },
-      nokosly: feed.summary.nokosly && { ...feed.summary.nokosly, margin: 0 },
-    },
-  }
 }

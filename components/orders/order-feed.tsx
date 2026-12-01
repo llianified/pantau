@@ -1,12 +1,14 @@
 'use client'
 
-import { MotionConfig } from 'motion/react'
+import { MotionConfig, motion } from 'motion/react'
+import Link from 'next/link'
 import { useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { OrderFilters } from '@/components/orders/order-filters'
 import { OrderList } from '@/components/orders/order-list'
 import { OrderSummary } from '@/components/orders/order-summary'
+import { useMediaQuery } from '@/components/orders/touch'
 import {
   DEFAULT_FEED_QUERY,
   type FeedQuery,
@@ -14,6 +16,8 @@ import {
   isDefaultQuery,
   type OrderFeed,
 } from '@/lib/order-types'
+import type { Role } from '@/lib/session'
+import { cn } from '@/lib/utils'
 
 const REFRESH_MS = 10_000
 
@@ -28,21 +32,61 @@ async function fetchFeed(url: string): Promise<OrderFeed> {
   return body as OrderFeed
 }
 
+function PreviewRoleSwitch({ role }: { role: Role }) {
+  const options: { role: Role; label: string; href: string }[] = [
+    { role: 'owner', label: 'admin', href: '/dev/orders' },
+    { role: 'partner', label: 'user', href: '/dev/orders?as=partner' },
+  ]
+  return (
+    <nav aria-label="Pratinjau peran" className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
+      <span>pratinjau sebagai</span>
+      <span className="flex border border-dashed border-border">
+        {options.map((option) => (
+          <Link
+            key={option.role}
+            href={option.href}
+            aria-current={option.role === role ? 'page' : undefined}
+            className={cn(
+              'flex h-7 items-center px-2.5 pointer-coarse:h-9',
+              option.role === role ? 'bg-foreground font-bold text-background' : 'hover:text-foreground',
+            )}
+          >
+            {option.label}
+          </Link>
+        ))}
+      </span>
+    </nav>
+  )
+}
+
 export function OrderFeedView({
   initial,
   initialError,
   endpoint = '/api/orders',
   preview = false,
+  previewRole,
 }: {
   initial: OrderFeed | null
   initialError: string | null
   endpoint?: string
   preview?: boolean
+  /** Dev preview only: shows a switch between the owner (admin) and partner (user) view of the same feed. */
+  previewRole?: Role
 }) {
   const [query, setQuery] = useState<FeedQuery>(DEFAULT_FEED_QUERY)
+  const [detailOpen, setDetailOpen] = useState(false)
+  const cramped = useMediaQuery('(max-width: 1023px), (max-height: 760px)')
+  const foldSummary = detailOpen && cramped
   const useInitial = isDefaultQuery(query) && initial !== null
 
-  const { data, error, isValidating } = useSWR(`${endpoint}?${feedQueryString(query)}`, fetchFeed, {
+  function changeQuery(next: FeedQuery) {
+    setQuery(next)
+    // The list remounts for a new filter, which closes any open order.
+    setDetailOpen(false)
+  }
+  const separator = endpoint.includes('?') ? '&' : '?'
+
+  const { data, error, isValidating } = useSWR(`${endpoint}${separator}${feedQueryString(query)}`, fetchFeed, {
     refreshInterval: REFRESH_MS,
     fallbackData: useInitial ? initial : undefined,
     revalidateOnMount: !useInitial,
@@ -66,6 +110,8 @@ export function OrderFeedView({
           title="Order Live"
         />
 
+        {previewRole && <PreviewRoleSwitch role={previewRole} />}
+
         {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (
           <p key={message} role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">
             <span className="shrink-0 bg-danger px-1.5 py-0.5 font-bold text-background">err</span>
@@ -78,8 +124,19 @@ export function OrderFeedView({
 
         {data ? (
           <>
-            <OrderSummary summary={data.summary} />
-            <OrderFilters query={query} onChange={setQuery} summary={data.summary} />
+            {/* On small screens the summary folds away while an order is open, handing its height to the details. */}
+            <motion.div
+              className="shrink-0 overflow-hidden"
+              initial={false}
+              animate={
+                foldSummary ? { height: 0, opacity: 0, marginBottom: -12 } : { height: 'auto', opacity: 1, marginBottom: 0 }
+              }
+              transition={{ type: 'spring', duration: 0.5, bounce: 0 }}
+              inert={foldSummary}
+            >
+              <OrderSummary summary={data.summary} />
+            </motion.div>
+            <OrderFilters query={query} onChange={changeQuery} summary={data.summary} />
             {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
             <OrderList
               key={feedQueryString(data.query)}
@@ -87,6 +144,7 @@ export function OrderFeedView({
               now={data.generatedAt}
               loading={stale}
               filtered={!isDefaultQuery(query)}
+              onOpenChange={setDetailOpen}
             />
           </>
         ) : (
