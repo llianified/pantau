@@ -90,7 +90,7 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
         // Reinvested every round; it comes back once, from the last round, after a stop day is set in Ping.
         <DetailLine label="modal tetap diputar" value={formatUSD(partner.depositUsd)} tone="muted" />
       ) : (
-        <DetailLine label="modal kembali" value={formatIDR(partner.principal)} />
+        <DetailLine label="modal" value={formatIDR(partner.principal)} />
       )}
       {partner.capitalProfit !== null && (
         <DetailLine
@@ -111,7 +111,8 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
         />
       )}
       <DetailLine label="= hak deposit ini" value={formatIDR(partner.owed)} strong />
-      <DetailLine label="− sudah ditransfer" value={formatIDR(partner.paid)} />
+      <DetailLine label="− dikirim" value={formatIDR(partner.paid - partner.rolled)} />
+      {partner.rolled > 0 && <DetailLine label="− diputar ke deposit baru" value={formatIDR(partner.rolled)} />}
       <DetailLine
         label={partner.unpaid < 0 ? '= lebih ditransfer' : '= belum ditransfer'}
         value={formatIDR(Math.abs(partner.unpaid))}

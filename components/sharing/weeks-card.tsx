@@ -3,7 +3,6 @@
 import { Panel, Swatch, Tag } from '@/components/dashboard/panel'
 import { Secret } from '@/components/motion/secret'
 import { AccordionItem, DetailLine, DetailNote, useAccordion } from '@/components/touch/accordion-item'
-import { returnLabel } from '@/components/sharing/return-label'
 import { formatDay, formatIDR, formatUSD } from '@/lib/format'
 import type { ProfitSharing, SharingWeek } from '@/lib/profit-sharing-types'
 import { cn } from '@/lib/utils'
@@ -28,7 +27,7 @@ function WeekHeader({ week }: { week: SharingWeek }) {
       </span>
       <span className="hidden text-right tabular-nums text-muted-foreground @md:block">{formatUSD(week.usedUsd)}</span>
       <span className="text-right tabular-nums">
-        <span className="block font-bold">{formatIDR(week.owed)}</span>
+        <span className="block font-bold">{formatIDR(week.commission)}</span>
         <span className="block text-[10px] text-muted-foreground @md:hidden">
           <span className={cn(week.profit && week.profit.total < 0 && 'text-danger')}>
             profit <Profit value={week.profit?.total} />
@@ -66,7 +65,7 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
           >
             <span>minggu</span>
             <span className="hidden text-right @md:block">modal terpakai</span>
-            <span className="text-right">hak teman</span>
+            <span className="text-right">untung teman</span>
             <span className="hidden text-right @md:block">profit</span>
           </div>
 
@@ -83,9 +82,7 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                   header={<WeekHeader week={week} />}
                 >
                   <DetailLine label="modal terpakai" value={formatUSD(week.usedUsd)} />
-                  <DetailLine label="modal kembali" value={formatIDR(week.principal)} />
-                  <DetailLine label={`+ ${returnLabel(sharing.partners)}`} value={formatIDR(week.commission)} />
-                  <DetailLine label="= hak teman" value={formatIDR(week.owed)} strong />
+                  <DetailLine label="untung teman" value={formatIDR(week.commission)} strong />
                   <DetailLine
                     label={
                       <>
@@ -108,7 +105,7 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                   />
                   <DetailLine label="dari modal teman" value={<Profit value={week.profit?.capital} />} />
                   <DetailLine
-                    label="sisa setelah komisi"
+                    label="sisa setelah untung teman"
                     value={<Profit value={kept ?? undefined} />}
                     tone={kept === null ? undefined : kept < 0 ? 'danger' : 'success'}
                   />

@@ -50,6 +50,18 @@ function Ledger({ children, className }: { children: React.ReactNode; className?
   )
 }
 
+/** One labelled group of lines on the card, set off by a dashed rule. */
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-1.5 border-t border-dashed border-current/30 pt-3">
+      <motion.p variants={LINE_VARIANTS} className="text-xs font-bold opacity-70">
+        {title}
+      </motion.p>
+      <Ledger>{children}</Ledger>
+    </motion.div>
+  )
+}
+
 function Note({ children }: { children: React.ReactNode }) {
   return (
     <motion.p variants={LINE_VARIANTS} className="text-[11px] opacity-70 text-pretty @md:text-xs">
@@ -70,7 +82,7 @@ function OwnerProfit({ profit, since }: { profit: SharingProfit | null; since: s
       </Note>
       <Ledger>
         <Line label="profit dari modal teman" value={value((p) => p.capital)} />
-        <Line label="− hasil teman" value={value((p) => p.capital - p.managerNet)} />
+        <Line label="− untung teman" value={value((p) => p.capital - p.managerNet)} />
         <Line total label={masked ? '= untung pengelola' : '= untung anda'} value={value((p) => p.managerNet)} />
         <Line label={`total profit sejak ${since}`} value={value((p) => p.total)} />
         <Line label="dari ping" value={value((p) => p.ping)} />
@@ -99,8 +111,8 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
   const owedNow = totals.fullUnpaid - totals.restOwed
   // Friends are paid weekly on Monday; finished deposits wait for it instead of rolling over the same day.
   const transferDay = transferDayLabel(sharing.generatedAt)
-  // Clears the underline drawn under the amount above it.
-  const schedule = <Line label="jadwal transfer" value={transferDay} className="mt-2" />
+  // Everything of the friends' still with the manager: capital that keeps working or is unspent, and what is owed now.
+  const moneyHeld = totals.capitalRenewing + totals.capitalUnspent + Math.max(totals.unpaid, 0)
   // The card keeps only figures and alerts; what explains them today sits in "cara hitung", ahead of the standing rules.
   const todayNotes = [
     totals.unpaid > 0 && totals.unpaidThisWeek >= totals.unpaid
@@ -143,10 +155,19 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           {state.tag}
         </motion.div>
 
+        {/* The one figure to act on: what goes out on the next transfer day. */}
         <motion.div variants={LINE_VARIANTS} className="flex flex-col gap-1">
-          <p className="text-xs font-bold opacity-70">{state.label}</p>
+          <p className="text-xs font-bold opacity-70">
+            {totals.unpaid > 0 ? `transfer ${transferDay}` : totals.unpaid < 0 ? 'lebih ditransfer' : 'semua sudah ditransfer'}
+          </p>
           <p className="text-4xl font-bold tracking-tight tabular-nums @md:text-5xl">
-            <RollingNumber value={Math.abs(totals.unpaid)} delta />
+            {totals.unpaid > 0 ? (
+              <SketchUnderline>
+                <RollingNumber value={totals.unpaid} delta />
+              </SketchUnderline>
+            ) : (
+              <RollingNumber value={Math.abs(totals.unpaid)} delta />
+            )}
           </p>
         </motion.div>
 
@@ -172,67 +193,70 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           </motion.p>
         )}
 
-        <Ledger>
-          <Line
-            label={deposits > 1 ? `modal terpakai · ${deposits} deposit` : 'modal terpakai'}
-            value={`${formatUSD(capital.usedUsd)} / ${formatUSD(capital.depositUsd)}`}
-          />
-          <Line label="modal kembali" value={<Money value={totals.principal} />} />
-          <Line label={`+ ${commissionLabel}`} value={<Money value={totals.commission} />} />
-          {totals.held > 0 && <Line label="+ endapan" value={<Money value={totals.held} />} />}
-          <Line total label="= hak teman" value={<Money value={totals.owed} />} />
-          <Line label="− sudah ditransfer" value={<Money value={totals.paid} />} />
-          <Line
-            total
-            label={totals.unpaid < 0 ? '= lebih ditransfer' : '= belum ditransfer'}
-            value={
-              // Once every deposit is spent this is the final transfer, so it is the one figure to underline.
-              capital.exhausted && totals.unpaid > 0 ? (
-                <SketchUnderline>
-                  <Money value={totals.unpaid} />
-                </SketchUnderline>
-              ) : (
-                <Money value={Math.abs(totals.unpaid)} />
-              )
-            }
-          />
-          {capital.exhausted && totals.unpaid > 0 && schedule}
-        </Ledger>
+        <Block title="uang teman di pengelola">
+          {totals.capitalRenewing > 0 && (
+            <Line label={`modal diputar · ${renewing} deposit`} value={`± ${formatIDR(totals.capitalRenewing)}`} />
+          )}
+          {totals.capitalUnspent > 0 && <Line label="modal belum terpakai" value={`± ${formatIDR(totals.capitalUnspent)}`} />}
+          <Line label="belum ditransfer" value={<Money value={Math.max(totals.unpaid, 0)} />} />
+          <Line total label="= total" value={`${moneyHeld > Math.max(totals.unpaid, 0) ? '± ' : ''}${formatIDR(moneyHeld)}`} />
+        </Block>
 
-        {capital.depositUsd > 0 && (
-          <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-2 border-t border-dashed border-current/30 pt-3">
-            <motion.div variants={LINE_VARIANTS}>
-              {capital.exhausted ? (
-                <CapitalMeter label="sisa modal teman" remainingUsd={0} depositUsd={capital.depositUsd} />
-              ) : (
+        <Block title="untung teman">
+          {totals.funded > 0 && <Line label="uang masuk" value={formatIDR(totals.funded)} />}
+          <Line label={`untung sejak ${since}`} value={<Money value={totals.commission} />} />
+          <Line label="untung minggu ini" value={<Money value={totals.commissionThisWeek} />} />
+        </Block>
+
+        <motion.details variants={LINE_VARIANTS} className="group/rincian">
+          <summary className="cursor-pointer list-none text-[11px] font-bold opacity-80 outline-offset-2 hover:opacity-100 @md:text-xs [&::-webkit-details-marker]:hidden">
+            <span aria-hidden="true" className="mr-1.5 inline-block transition-transform group-open/rincian:rotate-90">
+              {'>'}
+            </span>
+            rincian hak
+          </summary>
+          <div className="mt-2 flex flex-col gap-3">
+            <Ledger>
+              <Line
+                label={deposits > 1 ? `modal terpakai · ${deposits} deposit` : 'modal terpakai'}
+                value={`${formatUSD(capital.usedUsd)} / ${formatUSD(capital.depositUsd)}`}
+              />
+              <Line label="modal" value={<Money value={totals.principal} />} />
+              <Line label={`+ ${commissionLabel}`} value={<Money value={totals.commission} />} />
+              {totals.held > 0 && <Line label="+ endapan" value={<Money value={totals.held} />} />}
+              <Line total label="= hak teman" value={<Money value={totals.owed} />} />
+              <Line label="− dikirim" value={<Money value={totals.paid - totals.rolled} />} />
+              {totals.rolled > 0 && <Line label="− diputar ke deposit baru" value={<Money value={totals.rolled} />} />}
+              <Line
+                total
+                label={totals.unpaid < 0 ? '= lebih ditransfer' : '= belum ditransfer'}
+                value={<Money value={Math.abs(totals.unpaid)} />}
+              />
+            </Ledger>
+            {capital.depositUsd > 0 && !capital.exhausted && (
+              <>
                 <CapitalMeter
                   label={active.length > 1 ? `sisa modal · ${active.length} deposit aktif` : 'sisa modal deposit aktif'}
                   remainingUsd={capital.remainingUsd}
                   depositUsd={totals.activeDepositUsd}
                 />
-              )}
-            </motion.div>
-            {!capital.exhausted && (
-              <Ledger>
-                <Line
-                  label={`sisa ${formatUSD(capital.remainingUsd)}${activeFixed.length > 0 ? ` + ${returnLabel(activeFixed)}` : ''} saat habis`}
-                  value={`± ${formatIDR(totals.restOwed)}`}
-                />
-                <Line
-                  label={owedNow < 0 ? '− lebih ditransfer' : '+ belum ditransfer sekarang'}
-                  value={formatIDR(Math.abs(owedNow))}
-                />
-                {/* What the owner will transfer once the running deposits are spent: the figure to look for. */}
-                <Line
-                  total
-                  label="= perlu ditransfer nanti"
-                  value={totals.fullUnpaid > 0 ? <SketchUnderline>{`± ${formatIDR(totals.fullUnpaid)}`}</SketchUnderline> : `± ${formatIDR(totals.fullUnpaid)}`}
-                />
-                {totals.fullUnpaid > 0 && schedule}
-              </Ledger>
+                {totals.restOwed > 0 && (
+                  <Ledger>
+                    <Line
+                      label={`sisa ${formatUSD(capital.remainingUsd)}${activeFixed.length > 0 ? ` + ${returnLabel(activeFixed)}` : ''} saat habis`}
+                      value={`± ${formatIDR(totals.restOwed)}`}
+                    />
+                    <Line
+                      label={owedNow < 0 ? '− lebih ditransfer' : '+ belum ditransfer sekarang'}
+                      value={formatIDR(Math.abs(owedNow))}
+                    />
+                    <Line total label="= perlu ditransfer nanti" value={`± ${formatIDR(totals.fullUnpaid)}`} />
+                  </Ledger>
+                )}
+              </>
             )}
-          </motion.div>
-        )}
+          </div>
+        </motion.details>
 
         <OwnerProfit profit={profit} since={since} />
 

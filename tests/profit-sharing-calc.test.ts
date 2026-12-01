@@ -350,6 +350,29 @@ describe('parity with Ping for an all-provider deposit', () => {
   })
 })
 
+describe('money with the manager and what was rolled over', () => {
+  const at = new Date('2026-12-02T20:00:00+07:00')
+  const orders = [order('2026-11-30T08:00:00+07:00', '1.0000', 20_000), order('2026-12-02T08:00:00+07:00', '0.2500', 5_000)]
+
+  it("counts a renewing deposit's whole capital, and only the unspent part of the others, at today's rate", () => {
+    const result = run(orders, [
+      friend({ id: 'd', depositCents: 100, bps: 5_000, paid: 0, renewDaily: true }),
+      friend({ id: 'o', depositCents: 200, paid: 0, provider: 'smsbower' }),
+    ], at)
+    // The daily $1 is in round 2 with $0.75 left, but all of it stays invested: Rp 16.000; the other $2 is untouched.
+    expect(partnerOf(result, 'd')).toMatchObject({ renewing: true, remainingUsd: 0.75, capitalIn: 16_000 })
+    expect(partnerOf(result, 'o')).toMatchObject({ remainingUsd: 2, capitalIn: 32_000 })
+    expect(result.totals).toMatchObject({ capitalRenewing: 16_000, capitalUnspent: 32_000, commission: 10_000, commissionThisWeek: 10_000 })
+  })
+
+  it('keeps rolled-over transfers apart from money sent, and adds up what friends sent in', () => {
+    const result = run(orders, [friend({ paid: 20_000, rolled: 15_000, funded: 104_000 }), friend({ id: 'c', depositCents: 100, paid: 0 })], at)
+    expect(partnerOf(result)).toMatchObject({ paid: 20_000, rolled: 15_000, funded: 104_000 })
+    expect(partnerOf(result, 'c')).toMatchObject({ rolled: 0, funded: null })
+    expect(result.totals).toMatchObject({ paid: 20_000, rolled: 15_000, funded: 104_000 })
+  })
+})
+
 describe('weekly transfer day', () => {
   it('is Monday in WIB: the day itself on a Monday, else the next one', () => {
     expect(nextTransferDay('2026-12-07T01:00:00.000Z')).toBe('2026-12-07')
