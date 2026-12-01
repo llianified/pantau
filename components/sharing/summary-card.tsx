@@ -56,6 +56,12 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
   const source = sharing.sharedProviders.join(' + ')
   const state = transferState(totals.unpaid)
   const rate = sharedRate(sharing)
+  const funded = sharing.partners.filter((partner) => partner.depositUsd > 0)
+  const active = funded.filter((partner) => partner.remainingUsd > 0)
+  const deposits = funded.length
+  const finished = deposits - active.length
+  // Per friend, a payout already made only offsets their own projection, so this is what is owed now on the running deposits.
+  const owedNow = totals.fullUnpaid - totals.restOwed
 
   return (
     <section
@@ -105,7 +111,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
       <dl className="flex flex-col gap-1.5">
         <Stat
           layout="row"
-          label="Modal teman terpakai"
+          label={deposits > 1 ? `Modal terpakai (${deposits} deposit)` : 'Modal teman terpakai'}
           value={`${formatUSD(capital.usedUsd)} / ${formatUSD(capital.depositUsd)}`}
         />
         <Stat layout="row" label="Modal kembali" value={<AnimatedNumber value={totals.principal} delta="left" deltaTone={false} />} />
@@ -132,11 +138,27 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
 
       {capital.depositUsd > 0 && (
         <div className="flex flex-col gap-2 border-t border-dashed border-background/30 pt-3">
-          <CapitalMeter label="Sisa modal teman" remainingUsd={capital.remainingUsd} depositUsd={capital.depositUsd} />
+          {capital.exhausted ? (
+            <CapitalMeter label="Sisa modal teman" remainingUsd={0} depositUsd={capital.depositUsd} />
+          ) : (
+            <CapitalMeter
+              label={active.length > 1 ? `Sisa modal ${active.length} deposit aktif` : 'Sisa modal deposit aktif'}
+              remainingUsd={capital.remainingUsd}
+              depositUsd={totals.activeDepositUsd}
+            />
+          )}
           {!capital.exhausted && (
             <dl className="flex flex-col gap-1.5">
-              <Stat layout="row" label="Total hak teman kalau modal habis" value={`± ${formatIDR(totals.fullOwed)}`} />
-              <Stat layout="row" label="− Sudah ditransfer" value={formatIDR(totals.paid)} />
+              <Stat
+                layout="row"
+                label={`Sisa ${formatUSD(capital.remainingUsd)} + komisi${rate === null ? '' : ` ${pct.format(rate)}%`} saat habis`}
+                value={`± ${formatIDR(totals.restOwed)}`}
+              />
+              <Stat
+                layout="row"
+                label={owedNow < 0 ? '− Lebih ditransfer' : '+ Belum ditransfer sekarang'}
+                value={formatIDR(Math.abs(owedNow))}
+              />
               <Stat layout="row" label="= Perlu ditransfer nanti" value={`± ${formatIDR(totals.fullUnpaid)}`} />
             </dl>
           )}
@@ -144,7 +166,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             {'# '}
             {capital.exhausted
               ? `Modal sudah terpakai semua untuk order ${source} sejak ${since}.`
-              : `Modal teman membayar biaya provider order ${source} lebih dulu. Sisa ${formatUSD(capital.remainingUsd)} masih milik teman. Perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`}
+              : `Tiap deposit dihitung sekali: modal kembali + komisi${rate === null ? '' : ` ${pct.format(rate)}%`} dari nominal deposit itu. ${finished > 0 ? `${finished} deposit yang sudah habis tidak ikut lagi. ` : ''}Sisa ${formatUSD(capital.remainingUsd)} masih milik teman; perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`}
           </p>
         </div>
       )}

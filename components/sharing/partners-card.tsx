@@ -12,14 +12,27 @@ function PartnerTag({ partner }: { partner: SharingPartner }) {
   return <Tag tone="warning">belum lunas</Tag>
 }
 
-function PartnerItem({ partner }: { partner: SharingPartner }) {
+/** Ping records a rolled-over payout as a new deposit under the same name; number them so each one-time deposit stays apart. */
+function depositLabels(partners: SharingPartner[]) {
+  const totals = new Map<string, number>()
+  for (const partner of partners) totals.set(partner.name, (totals.get(partner.name) ?? 0) + 1)
+  const seen = new Map<string, number>()
+  return partners.map((partner) => {
+    const index = (seen.get(partner.name) ?? 0) + 1
+    seen.set(partner.name, index)
+    return (totals.get(partner.name) ?? 0) > 1 ? `${partner.name} · deposit ${index}` : partner.name
+  })
+}
+
+function PartnerItem({ partner, label }: { partner: SharingPartner; label: string }) {
   const spent = partner.remainingUsd === 0 && partner.depositUsd > 0
+  const toTransfer = Math.max(partner.fullOwed - partner.paid, 0)
 
   return (
     <li className="flex flex-col gap-2 border border-dashed border-border p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <p className="truncate text-sm font-bold">{partner.name}</p>
+          <p className="truncate text-sm font-bold">{label}</p>
           <p className="text-[11px] text-muted-foreground @md:text-xs">
             {`modal ${formatUSD(partner.depositUsd)}${partner.provider ? ` di ${partner.provider}` : ''} · komisi ${pct.format(partner.returnPercent)}% · sejak ${formatDay(partner.depositDate, { day: 'numeric', month: 'short' })}`}
           </p>
@@ -49,22 +62,24 @@ function PartnerItem({ partner }: { partner: SharingPartner }) {
       <p className="text-[11px] text-muted-foreground text-pretty @md:text-xs">
         {'# '}
         {spent
-          ? 'Modal sudah habis terpakai, jadi hak teman tidak bertambah lagi.'
-          : `Sisa modal ${formatUSD(partner.remainingUsd)}. Kalau habis terpakai, hak teman ± ${formatIDR(partner.fullOwed)}. Minggu berjalan sudah masuk ${formatIDR(partner.thisWeek)}.`}
+          ? 'Deposit ini selesai: modal sudah habis terpakai, jadi hak teman dari deposit ini tidak bertambah lagi.'
+          : `Sisa modal ${formatUSD(partner.remainingUsd)}. Kalau habis terpakai, hak deposit ini ± ${formatIDR(partner.fullOwed)}${partner.paid > 0 ? `, perlu ditransfer ± ${formatIDR(toTransfer)}` : ''}. Minggu berjalan sudah masuk ${formatIDR(partner.thisWeek)}.`}
       </p>
     </li>
   )
 }
 
 export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
+  const labels = depositLabels(sharing.partners)
+
   return (
     <Panel title="hak tiap teman" id="sharing-partners" className="h-full" bodyClassName="overflow-y-auto">
       {sharing.partners.length === 0 ? (
         <p className="text-xs text-muted-foreground"># belum ada teman yang investasi. Tambahkan di admin Ping.</p>
       ) : (
         <ul className="flex flex-col gap-3 @3xl:grid @3xl:grid-cols-2">
-          {sharing.partners.map((partner) => (
-            <PartnerItem key={partner.id} partner={partner} />
+          {sharing.partners.map((partner, index) => (
+            <PartnerItem key={partner.id} partner={partner} label={labels[index]} />
           ))}
         </ul>
       )}

@@ -213,3 +213,32 @@ describe('held money', () => {
     expect(withHeld.profit?.managerNet).toBe(without.profit?.managerNet)
   })
 })
+
+describe('one-time deposits', () => {
+  it('pays 35% of each deposit once and projects only the deposit still running after a rollover', () => {
+    // $5 in VAK is spent and paid by rolling it into a new $7 deposit in SMSBower, which has spent $1 so far.
+    const result = run(
+      [
+        { ...order('2026-11-30T09:00:00+07:00', '5.0000', 100_000), provider: 'vak' },
+        { ...order('2026-12-01T11:00:00+07:00', '1.0000', 20_000), provider: 'smsbower' },
+      ],
+      [
+        friend({ id: 'first', depositCents: 500, bps: 3_500, paid: 108_000, provider: 'vak', providerLabel: 'VAK-SMS' }),
+        friend({
+          id: 'rolled', depositCents: 700, depositDate: '2026-12-01', depositAt: '2026-12-01T10:00:00+07:00', bps: 3_500, paid: 0,
+          provider: 'smsbower', providerLabel: 'SMSBower',
+        }),
+      ],
+      new Date('2026-12-01T12:00:00+07:00'),
+    )
+    // $5 × Rp 16.000 = Rp 80.000 back + 35% = Rp 28.000, once; nothing left to add.
+    expect(partnerOf(result, 'first')).toMatchObject({ remainingUsd: 0, principal: 80_000, commission: 28_000, owed: 108_000, unpaid: 0, fullOwed: 108_000 })
+    expect(partnerOf(result, 'rolled')).toMatchObject({ usedUsd: 1, remainingUsd: 6, principal: 16_000, commission: 5_600, owed: 21_600 })
+    expect(result.capital).toMatchObject({ depositUsd: 12, remainingUsd: 6, exhausted: false })
+    // The meter and projection cover the running $7 only: $6 left × Rp 16.000 × 1,35 = Rp 129.600, plus Rp 21.600 owed now.
+    expect(result.totals.activeDepositUsd).toBe(7)
+    expect(result.totals.restOwed).toBe(129_600)
+    expect(result.totals.fullUnpaid).toBe(21_600 + 129_600)
+    expect(result.totals.fullUnpaid - result.totals.restOwed).toBe(result.totals.unpaid)
+  })
+})

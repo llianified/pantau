@@ -93,8 +93,15 @@ export type ProfitSharing = {
     thisWeek: number
     /** Part of `unpaid` from the running week; never more than `unpaid`. */
     unpaidThisWeek: number
-    /** Total `owed` once every deposit is spent (includes what was already transferred). */
+    /**
+     * Total `owed` once every deposit is spent, summed over every deposit ever made (includes what was already transferred,
+     * and a rolled-over payout counts in both the old and the new deposit), so it is not shown on its own.
+     */
     fullOwed: number
+    /** Deposits not yet fully spent, in USD: the one-time investments still running. */
+    activeDepositUsd: number
+    /** What the unspent capital still adds once spent: remaining capital + its commission, at today's rate. */
+    restOwed: number
     /** `fullOwed` minus what each friend already received: what still has to be transferred by then. */
     fullUnpaid: number
   }
