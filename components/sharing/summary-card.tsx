@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { RollingNumber } from '@/components/motion/rolling-number'
-import { ENTER_EASE, LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
+import { LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
 import { CapitalMeter } from '@/components/sharing/capital-meter'
 import { depositLabels } from '@/lib/deposit-labels'
 import { formatDateTime, formatDay, formatIDR, formatUSD } from '@/lib/format'
@@ -73,40 +73,90 @@ function DepositTag({ partner }: { partner: SharingPartner }) {
   return <Tag tone="success">{partner.remainingUsd === 0 ? 'selesai' : 'lunas'}</Tag>
 }
 
-/** One deposit: what it is, how much of it orders have spent, what it is owed, and whether that has been transferred. */
+const DEPOSIT_SEGMENTS = 16
+
+/** Status colour on the card's edge, matching its tag, so a glance down the list shows which deposits still owe money. */
+function depositAccent(partner: SharingPartner) {
+  if (partner.unpaid > 0) return 'border-l-warning'
+  if (partner.unpaid < 0) return 'border-l-info'
+  if (partner.usedUsd === 0) return 'border-l-current'
+  return 'border-l-success'
+}
+
+/** Spent share of one deposit, in the same segmented style as the capital meter; a running deposit's spending edge breathes. */
+function DepositUsage({ partner }: { partner: SharingPartner }) {
+  const reduceMotion = useReducedMotion()
+  const ratio = partner.depositUsd > 0 ? Math.min(partner.usedUsd / partner.depositUsd, 1) : 0
+  const percent = Math.round(ratio * 100)
+  const filled = partner.usedUsd > 0 ? Math.max(1, Math.round(ratio * DEPOSIT_SEGMENTS)) : 0
+  const running = partner.remainingUsd > 0 && partner.usedUsd > 0
+
+  return (
+    <div
+      role="meter"
+      aria-label="Modal deposit terpakai"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={`${percent}% dari ${formatUSD(partner.depositUsd)} terpakai`}
+      className="flex items-center gap-2"
+    >
+      <span className="flex h-2.5 flex-1 gap-0.5">
+        {Array.from({ length: DEPOSIT_SEGMENTS }, (_, i) => {
+          const lit = i < filled
+          const edge = running && lit && i === filled - 1 && !reduceMotion
+          return (
+            <motion.span
+              key={i}
+              aria-hidden="true"
+              className="flex-1 bg-current"
+              initial={{ opacity: 0.15 }}
+              animate={{ opacity: lit ? (edge ? [1, 0.35, 1] : 1) : 0.15 }}
+              transition={
+                edge
+                  ? { duration: 1.4, repeat: Infinity, ease: 'easeInOut', delay: 0.2 + i * 0.02 }
+                  : { duration: 0.25, delay: lit ? 0.2 + i * 0.02 : 0 }
+              }
+            />
+          )
+        })}
+      </span>
+      <span aria-hidden="true" className="w-9 shrink-0 text-right text-[10px] font-bold tabular-nums @md:text-xs">
+        {`${percent}%`}
+      </span>
+    </div>
+  )
+}
+
+/** One deposit: what it is owed, how much orders have spent of it, and whether that has been transferred. */
 function DepositRow({ partner, label }: { partner: SharingPartner; label: string }) {
-  const used = partner.depositUsd > 0 ? Math.min(partner.usedUsd / partner.depositUsd, 1) : 0
   const partlyPaid = partner.unpaid > 0 && partner.unpaid < partner.owed
 
   return (
-    <motion.li variants={LINE_VARIANTS} className="flex flex-col gap-1 text-xs @md:text-sm">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate font-bold">{label}</span>
-        <span className="shrink-0 font-bold tabular-nums">
-          <Money value={partner.owed} />
-        </span>
-      </div>
+    <motion.li
+      variants={LINE_VARIANTS}
+      className={cn('flex flex-col gap-2 border border-l-4 border-current/25 p-2.5 text-xs @md:text-sm', depositAccent(partner))}
+    >
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-[10px] tabular-nums opacity-70 @md:text-xs">
-          {[
-            formatUSD(partner.depositUsd),
-            partner.provider,
-            used >= 1 ? 'habis' : `${wholePct.format(used * 100)}% terpakai`,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
+        <span className="min-w-0 truncate font-bold">{label}</span>
         <DepositTag partner={partner} />
       </div>
-      <span aria-hidden="true" className="relative block h-1.5 bg-current/20">
-        <motion.span
-          className="absolute inset-y-0 left-0 bg-current"
-          initial={{ width: 0 }}
-          animate={{ width: `${used * 100}%` }}
-          transition={{ duration: 0.9, delay: 0.2, ease: ENTER_EASE }}
-        />
-      </span>
-      {partlyPaid && <span className="text-[10px] opacity-70 @md:text-xs">{`sisa belum ditransfer ${formatIDR(partner.unpaid)}`}</span>}
+      <div className="flex items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col">
+          <span className="text-[10px] opacity-70 @md:text-xs">hak deposit ini</span>
+          <span className="text-lg leading-tight font-bold tracking-tight tabular-nums">
+            <Money value={partner.owed} />
+          </span>
+        </div>
+        <div className="flex shrink-0 flex-col items-end text-[10px] tabular-nums opacity-70 @md:text-xs">
+          {partner.provider && <span>{partner.provider}</span>}
+          <span>{`${formatUSD(partner.usedUsd)} / ${formatUSD(partner.depositUsd)}`}</span>
+        </div>
+      </div>
+      <DepositUsage partner={partner} />
+      {partlyPaid && (
+        <span className="text-[10px] opacity-70 @md:text-xs">{`sisa belum ditransfer ${formatIDR(partner.unpaid)}`}</span>
+      )}
     </motion.li>
   )
 }
@@ -123,11 +173,11 @@ function DepositBreakdown({ partners }: { partners: SharingPartner[] }) {
 
   return (
     <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-2 border-t border-dashed border-current/30 pt-3">
-      <motion.div variants={LINE_VARIANTS} className="flex items-baseline justify-between gap-2 text-[11px] opacity-70 @md:text-xs">
-        <span>{'# per deposit'}</span>
-        <span>hak</span>
+      <motion.div variants={LINE_VARIANTS} className="flex items-baseline justify-between gap-2 text-xs @md:text-sm">
+        <h3 className="font-bold">rincian per deposit</h3>
+        <span className="text-[11px] opacity-70 tabular-nums">{`${rows.length} deposit`}</span>
       </motion.div>
-      <motion.ul variants={PANEL_VARIANTS} className="flex flex-col gap-2.5" aria-label="Hak per deposit">
+      <motion.ul variants={PANEL_VARIANTS} className="flex flex-col gap-2" aria-label="Hak per deposit">
         {rows.map(({ partner, label }) => (
           <DepositRow key={partner.id} partner={partner} label={label} />
         ))}
