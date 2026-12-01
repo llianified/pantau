@@ -84,7 +84,7 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                   <DetailLine label="modal terpakai" value={formatUSD(week.usedUsd)} />
                   <DetailLine label="modal kembali" value={formatIDR(week.principal)} />
                   <DetailLine label="+ komisi" value={formatIDR(week.commission)} />
-                  <DetailLine label="= hak teman" value={formatIDR(week.owed)} strong />
+                  <DetailLine label="= hak teman minggu ini" value={formatIDR(week.owed)} strong />
                   <DetailLine
                     label={
                       <>

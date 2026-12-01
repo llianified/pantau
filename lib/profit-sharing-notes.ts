@@ -8,7 +8,8 @@ export function sharingNotes(providers: string) {
     'Endapan khusus VAK-SMS, yang hanya menerima deposit nominal bulat: sisa USDT teman yang tidak bisa masuk VAK (mis. 5,6 USDT → $5 ke VAK, sisanya endapan). Endapan bukan modal: dikembalikan apa adanya dengan kurs beli USDT-nya, tanpa komisi.',
     'Komisi tetap, tidak ikut untung atau rugi order. Modal terpakai dirupiahkan dengan kurs order yang memakainya, tanpa buffer kurs, sama untuk Ping dan Nokosly.',
     'Order yang di-refund ke pembeli setelah selesai tetap memakai modal teman; untuk pengelola order itu dihitung rugi sebesar biayanya.',
-    'Modal yang belum terpakai tetap milik teman. "Perlu ditransfer nanti" = yang belum ditransfer sekarang + sisa modal deposit aktif dan komisinya saat habis terpakai, dengan kurs hari ini.',
+    'Modal yang belum terpakai tetap milik teman. "Perlu ditransfer saat modal habis" = yang belum ditransfer sekarang + sisa modal deposit aktif dan komisinya saat habis terpakai, dengan kurs hari ini.',
+    'Angka total (modal terpakai, modal kembali, komisi, hak semua deposit) menjumlahkan semua deposit sejak awal. Kalau hasil deposit lama diputar jadi deposit baru, uang yang sama tercatat di keduanya, jadi total itu bukan saldo teman. Saldo teman = belum ditransfer + sisa modal deposit aktif.',
     'Acuan transfer adalah angka "Belum ditransfer" di halaman ini (Ping + Nokosly). Modal, komisi, dan setiap transfer (tanggal dan nominal) dicatat di admin Ping; transfernya manual.',
   ]
 }

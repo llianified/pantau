@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { RollingNumber } from '@/components/motion/rolling-number'
-import { LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
+import { ENTER_EASE, LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
 import { CapitalMeter } from '@/components/sharing/capital-meter'
 import { depositLabels } from '@/lib/deposit-labels'
 import { formatDateTime, formatDay, formatIDR, formatUSD } from '@/lib/format'
@@ -66,24 +66,49 @@ function Note({ children }: { children: React.ReactNode }) {
   )
 }
 
-function depositStatus(partner: SharingPartner) {
-  const usage =
-    partner.remainingUsd === 0
-      ? 'habis'
-      : partner.usedUsd === 0
-        ? 'belum terpakai'
-        : `${wholePct.format((partner.usedUsd / partner.depositUsd) * 100)}% terpakai`
-  const transfer =
-    partner.unpaid > 0
-      ? partner.unpaid === partner.owed
-        ? 'belum ditransfer'
-        : `belum ditransfer ${formatIDR(partner.unpaid)}`
-      : partner.unpaid < 0
-        ? `lebih ditransfer ${formatIDR(-partner.unpaid)}`
-        : partner.paid > 0
-          ? 'lunas'
-          : null
-  return [usage, transfer].filter(Boolean).join(' · ')
+function DepositTag({ partner }: { partner: SharingPartner }) {
+  if (partner.unpaid > 0) return <Tag tone="warning">belum lunas</Tag>
+  if (partner.unpaid < 0) return <Tag tone="info">lebih bayar</Tag>
+  if (partner.usedUsd === 0) return <Tag>belum terpakai</Tag>
+  return <Tag tone="success">{partner.remainingUsd === 0 ? 'selesai' : 'lunas'}</Tag>
+}
+
+/** One deposit: what it is, how much of it orders have spent, what it is owed, and whether that has been transferred. */
+function DepositRow({ partner, label }: { partner: SharingPartner; label: string }) {
+  const used = partner.depositUsd > 0 ? Math.min(partner.usedUsd / partner.depositUsd, 1) : 0
+  const partlyPaid = partner.unpaid > 0 && partner.unpaid < partner.owed
+
+  return (
+    <motion.li variants={LINE_VARIANTS} className="flex flex-col gap-1 text-xs @md:text-sm">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate font-bold">{label}</span>
+        <span className="shrink-0 font-bold tabular-nums">
+          <Money value={partner.owed} />
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-[10px] tabular-nums opacity-70 @md:text-xs">
+          {[
+            formatUSD(partner.depositUsd),
+            partner.provider,
+            used >= 1 ? 'habis' : `${wholePct.format(used * 100)}% terpakai`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+        <DepositTag partner={partner} />
+      </div>
+      <span aria-hidden="true" className="relative block h-1.5 bg-current/20">
+        <motion.span
+          className="absolute inset-y-0 left-0 bg-current"
+          initial={{ width: 0 }}
+          animate={{ width: `${used * 100}%` }}
+          transition={{ duration: 0.9, delay: 0.2, ease: ENTER_EASE }}
+        />
+      </span>
+      {partlyPaid && <span className="text-[10px] opacity-70 @md:text-xs">{`sisa belum ditransfer ${formatIDR(partner.unpaid)}`}</span>}
+    </motion.li>
+  )
 }
 
 /**
@@ -97,31 +122,23 @@ function DepositBreakdown({ partners }: { partners: SharingPartner[] }) {
     .filter(({ partner }) => partner.depositUsd > 0 || partner.owed > 0)
 
   return (
-    <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-1.5 border-t border-dashed border-current/30 pt-3">
-      <Note>
-        rincian hak per deposit. Hasil yang diputar lagi tercatat lunas di deposit lama dan jadi modal deposit baru, jadi uang
-        yang sama muncul di dua deposit.
-      </Note>
-      <Ledger>
+    <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-2 border-t border-dashed border-current/30 pt-3">
+      <motion.div variants={LINE_VARIANTS} className="flex items-baseline justify-between gap-2 text-[11px] opacity-70 @md:text-xs">
+        <span>{'# per deposit'}</span>
+        <span>hak</span>
+      </motion.div>
+      <motion.ul variants={PANEL_VARIANTS} className="flex flex-col gap-2.5" aria-label="Hak per deposit">
         {rows.map(({ partner, label }) => (
-          <Line
-            key={partner.id}
-            label={
-              <>
-                <span className="block">{[label, formatUSD(partner.depositUsd), partner.provider].filter(Boolean).join(' · ')}</span>
-                <span className="block text-[10px] @md:text-xs">{depositStatus(partner)}</span>
-              </>
-            }
-            value={<Money value={partner.owed} />}
-          />
+          <DepositRow key={partner.id} partner={partner} label={label} />
         ))}
-      </Ledger>
+      </motion.ul>
+      <Note>hasil yang diputar lagi lunas di deposit lama lalu jadi modal deposit baru, jadi tercatat di dua deposit.</Note>
     </motion.div>
   )
 }
 
 /** The manager's earnings; a partner receives `null` and sees the same ledger masked. */
-function OwnerProfit({ profit, since }: { profit: SharingProfit | null; since: string }) {
+function OwnerProfit({ profit, since, source }: { profit: SharingProfit | null; since: string; source: string }) {
   const masked = profit === null
   const value = (pick: (p: SharingProfit) => number) => <Money value={profit ? pick(profit) : 0} masked={masked} />
   return (
@@ -133,7 +150,7 @@ function OwnerProfit({ profit, since }: { profit: SharingProfit | null; since: s
         <Line label="profit dari modal teman" value={value((p) => p.capital)} />
         <Line label="− komisi teman" value={value((p) => p.capital - p.managerNet)} />
         <Line total label={masked ? '= untung pengelola' : '= untung anda'} value={value((p) => p.managerNet)} />
-        <Line label={`total profit sejak ${since}`} value={value((p) => p.total)} />
+        <Line label={`total profit semua order ${source} sejak ${since}`} value={value((p) => p.total)} />
         <Line label="dari ping" value={value((p) => p.ping)} />
         <Line label="dari nokosly" value={value((p) => p.nokosly)} />
       </Ledger>
@@ -200,7 +217,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             className="border border-current px-2.5 py-1.5 text-[11px] font-bold text-pretty @md:text-xs"
           >
             <span aria-hidden="true">[i] </span>
-            {`Modal teman ${formatUSD(capital.depositUsd)} sudah habis terpakai${capital.exhaustedAt ? ` (${formatDateTime(capital.exhaustedAt)} WIB)` : ''}. Hak teman sudah final: modal kembali + komisi. Order setelahnya memakai modal pengelola.`}
+            {`${deposits > 1 ? `Semua ${deposits} deposit teman (total ${formatUSD(capital.depositUsd)})` : `Modal teman ${formatUSD(capital.depositUsd)}`} sudah habis terpakai${capital.exhaustedAt ? ` (${formatDateTime(capital.exhaustedAt)} WIB)` : ''}. Hak teman sudah final: modal kembali + komisi. Order setelahnya memakai modal pengelola.`}
           </motion.p>
         )}
 
@@ -217,12 +234,12 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
 
         <Ledger>
           <Line
-            label={deposits > 1 ? `modal terpakai · ${deposits} deposit` : 'modal terpakai'}
+            label={deposits > 1 ? `modal terpakai · total ${deposits} deposit` : 'modal terpakai'}
             value={`${formatUSD(capital.usedUsd)} / ${formatUSD(capital.depositUsd)}`}
           />
           <Line label="modal kembali" value={<Money value={totals.principal} />} />
           <Line label={`+ ${commissionLabel}`} value={<Money value={totals.commission} />} />
-          {totals.held > 0 && <Line label="+ endapan" value={<Money value={totals.held} />} />}
+          {totals.held > 0 && <Line label="+ endapan (tanpa komisi)" value={<Money value={totals.held} />} />}
           <Line
             total
             label={deposits > 1 ? `= hak ${deposits} deposit (total)` : '= hak teman'}
@@ -264,7 +281,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
                   label={owedNow < 0 ? '− lebih ditransfer' : '+ belum ditransfer sekarang'}
                   value={formatIDR(Math.abs(owedNow))}
                 />
-                <Line total label="= perlu ditransfer nanti" value={`± ${formatIDR(totals.fullUnpaid)}`} />
+                <Line total label="= perlu ditransfer saat modal habis" value={`± ${formatIDR(totals.fullUnpaid)}`} />
               </Ledger>
             )}
             <Note>
@@ -275,7 +292,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           </motion.div>
         )}
 
-        <OwnerProfit profit={profit} since={since} />
+        <OwnerProfit profit={profit} since={since} source={source} />
 
         <motion.details variants={LINE_VARIANTS} className="group text-[11px] @md:text-xs">
           <summary className="cursor-pointer list-none font-bold opacity-80 outline-offset-2 hover:opacity-100 [&::-webkit-details-marker]:hidden">
