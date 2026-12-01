@@ -45,6 +45,13 @@ export type SharingInvestor = {
   depositAt?: string
   /** Absent means `fixed`, the only model older Ping deploys know. */
   model?: ReturnModel
+  /**
+   * Ping's daily renewal: once spent, the same amount opens again at 00:00 WIB of the next day, at most one round a day, until
+   * `renewUntil` (the last WIB day a round may open). Each round earns; the principal is reinvested and owed back once, from
+   * the last round only.
+   */
+  renewDaily?: boolean
+  renewUntil?: string
 }
 
 const depositStartMs = (investor: SharingInvestor) => {
@@ -110,9 +117,28 @@ export function parseFixed(value: string | null, scale: bigint) {
   return BigInt(match[1]) * scale + BigInt((match[2] ?? '').slice(0, digits).padEnd(digits, '0') || '0')
 }
 
-type Tranche = { investor: number; pool: string; at: number; units: bigint; left: bigint; bps: bigint; margin: boolean }
-/** `margin` is the deposit's net share of order margins, in MARGIN_SCALE units; it can go below 0 while losses outweigh gains. */
-type Tally = { used: bigint; principal: bigint; margin: bigint; commission: bigint; runningPrincipal: bigint; runningCommission: bigint }
+type Tranche = {
+  investor: number; pool: string; at: number; units: bigint; left: bigint; bps: bigint; margin: boolean
+  /** Daily deposits open again at 00:00 WIB of the day after this round is spent, up to `renewUntil`. */
+  renew: boolean; renewUntil?: string
+}
+/**
+ * `margin` is the deposit's net share of order margins, in MARGIN_SCALE units; it can go below 0 while losses outweigh gains.
+ * The `round*` fields cover the latest round of a daily deposit, whose principal is the only part owed back; `emptyDay` is the
+ * WIB day that round was spent, null while it is open.
+ */
+type Tally = {
+  used: bigint; principal: bigint; margin: bigint; commission: bigint; runningPrincipal: bigint; runningCommission: bigint
+  rounds: number; round: Tranche | null; roundPrincipal: bigint; roundRunningPrincipal: bigint; emptyDay: string | null
+}
+const byStart = (a: Tranche, b: Tranche) => a.at - b.at || a.investor - b.investor
+
+/**
+ * Whether a daily deposit has run its last round: a stop day is set and its latest round was spent (or is still open) on or
+ * after it, so no round can open again. Only then is its principal owed back. Ping decides it the same way.
+ */
+const lastRound = (renewUntil: string | undefined, emptyDay: string | null, today: string) =>
+  renewUntil !== undefined && (emptyDay ?? today) >= renewUntil
 type WeekTally = { used: bigint; principal: bigint; commission: bigint; total: bigint; capital: bigint; ping: bigint; nokosly: bigint }
 
 const emptyWeek = (): WeekTally => ({ used: 0n, principal: 0n, commission: 0n, total: 0n, capital: 0n, ping: 0n, nokosly: 0n })
@@ -132,12 +158,15 @@ function spendCapital(input: SharingInput) {
       return units > 0n
         ? [{
             investor: index, pool: investor.provider ?? '', at: depositStartMs(investor), units, left: units, bps: BigInt(investor.bps),
-            margin: investor.model === 'margin',
+            margin: investor.model === 'margin', renew: investor.renewDaily === true, renewUntil: investor.renewUntil,
           }]
         : []
     })
-    .sort((a, b) => a.at - b.at || a.investor - b.investor)
-  const tallies: Tally[] = investors.map(() => ({ used: 0n, principal: 0n, margin: 0n, commission: 0n, runningPrincipal: 0n, runningCommission: 0n }))
+    .sort(byStart)
+  const tallies: Tally[] = investors.map(() => ({
+    used: 0n, principal: 0n, margin: 0n, commission: 0n, runningPrincipal: 0n, runningCommission: 0n,
+    rounds: 0, round: null, roundPrincipal: 0n, roundRunningPrincipal: 0n, emptyDay: null,
+  }))
   const weeks = new Map<string, WeekTally>()
   const startMs = wibStartMs(startDate)
   const nowMs = now.getTime()
@@ -160,7 +189,22 @@ function spendCapital(input: SharingInput) {
       openCount += 1
       depositUnits += tranche.units
       exhaustedAt = null
+      const tally = tallies[tranche.investor]
+      tally.rounds += 1
+      tally.round = tranche
+      tally.roundPrincipal = 0n
+      tally.roundRunningPrincipal = 0n
+      tally.emptyDay = null
     }
+  }
+  /** Queues a daily deposit's next round among the ones not opened yet, keeping their order. */
+  const renew = (spent: Tranche, at: number) => {
+    const day = addDays(wibDay(at), 1)
+    if (spent.renewUntil !== undefined && day > spent.renewUntil) return
+    const round: Tranche = { ...spent, at: wibStartMs(day), left: spent.units }
+    let index = next
+    while (index < tranches.length && byStart(tranches[index], round) <= 0) index += 1
+    tranches.splice(index, 0, round)
   }
 
   const due = orders.filter((order) => order.at >= startMs && order.at <= nowMs).sort((a, b) => a.at - b.at)
@@ -194,17 +238,22 @@ function spendCapital(input: SharingInput) {
       const commission = tranche.margin ? ((investor.margin > 0n ? investor.margin : 0n) - floorBefore) * tranche.bps : principal * tranche.bps
       investor.used += take
       investor.principal += principal
+      investor.roundPrincipal += principal
       investor.commission += commission
       if (week === currentWeek) {
         investor.runningPrincipal += principal
+        investor.roundRunningPrincipal += principal
         investor.runningCommission += commission
       }
       tally.used += take
-      tally.principal += principal
+      // A daily deposit's principal is reinvested round after round, so weeks list only its returns.
+      if (!tranche.renew) tally.principal += principal
       tally.commission += commission
       if (tranche.left === 0n) {
         pool.shift()
         openCount -= 1
+        investor.emptyDay = wibDay(order.at)
+        if (tranche.renew) renew(tranche, order.at)
       }
     }
     tally.total += margin
@@ -217,7 +266,8 @@ function spendCapital(input: SharingInput) {
   fund(nowMs)
 
   const remaining = depositUnits - usedUnits
-  const exhausted = depositUnits > 0n && remaining <= 0n
+  // A daily deposit waiting for tomorrow's round is not used up.
+  const exhausted = depositUnits > 0n && remaining <= 0n && next >= tranches.length
   return {
     tallies,
     weeks,
@@ -282,17 +332,24 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
   const today = wibDay(now.getTime())
   const partners: SharingPartner[] = investors.map((investor, index) => {
     const tally = run.tallies[index]
-    const principal = toRupiah(tally.principal)
+    const daily = investor.renewDaily === true
+    // A daily deposit reinvests each round's principal; only its last round's comes back.
+    const owesPrincipal = !daily || lastRound(investor.renewUntil, tally.emptyDay, today)
+    const principal = owesPrincipal ? toRupiah(daily ? tally.roundPrincipal : tally.principal) : 0
+    const runningPrincipal = owesPrincipal ? (daily ? tally.roundRunningPrincipal : tally.runningPrincipal) : 0n
     const commission = toCommission(tally.commission)
     // Held money is the friend's own money waiting outside the deposit account: owed back as bought, never earning commission.
     const held = Math.max(investor.heldIdr ?? 0, 0)
     const owed = principal + commission + held
     const depositUsd = investor.depositDate <= today ? Math.max(investor.depositCents, 0) / 100 : 0
     const depositUnits = BigInt(Math.round(depositUsd * 100)) * CENT_UNITS
-    const remainingUsd = toUsd(depositUnits > tally.used ? depositUnits - tally.used : 0n)
+    const remainingUsd = daily
+      ? toUsd(depositUnits > 0n ? (tally.round?.left ?? 0n) : 0n)
+      : toUsd(depositUnits > tally.used ? depositUnits - tally.used : 0n)
     const returnModel: ReturnModel = investor.model === 'margin' ? 'margin' : 'fixed'
-    // A margin deposit's share of orders not yet made is unknown, so only its capital is projected.
-    const rest = remainingUsd * fxRate * (returnModel === 'margin' ? 1 : 1 + investor.bps / BPS)
+    // A margin deposit's share of orders not yet made is unknown, so only its capital is projected. A daily deposit that keeps
+    // renewing projects nothing: its principal stays in, and its returns depend on rounds not opened yet.
+    const rest = !owesPrincipal ? 0 : remainingUsd * fxRate * (returnModel === 'margin' ? 1 : 1 + investor.bps / BPS)
     return {
       id: investor.id,
       name: investor.name,
@@ -302,6 +359,10 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
       returnModel,
       returnPercent: investor.bps / 100,
       capitalProfit: toRupiah(tally.margin),
+      renewDaily: daily,
+      renewing: daily && !owesPrincipal,
+      renewUntil: daily ? investor.renewUntil ?? null : null,
+      rounds: tally.rounds,
       usedUsd: toUsd(tally.used),
       remainingUsd,
       heldUsd: Math.max(investor.heldUsd ?? 0, 0),
@@ -311,7 +372,7 @@ export function computeProfitSharing(input: SharingInput): ProfitSharing {
       owed,
       paid: investor.paid,
       unpaid: owed - investor.paid,
-      thisWeek: toRupiah(tally.runningPrincipal) + toCommission(tally.runningCommission),
+      thisWeek: toRupiah(runningPrincipal) + toCommission(tally.runningCommission),
       fullOwed: owed + Math.round(rest),
     }
   })

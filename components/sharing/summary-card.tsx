@@ -90,7 +90,8 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
   const funded = sharing.partners.filter((partner) => partner.depositUsd > 0)
   const active = funded.filter((partner) => partner.remainingUsd > 0)
   // Only fixed deposits project a return; a margin deposit's share depends on orders not made yet.
-  const activeFixed = active.filter((partner) => partner.returnModel === 'fixed')
+  const activeFixed = active.filter((partner) => partner.returnModel === 'fixed' && !partner.renewing)
+  const renewing = sharing.partners.filter((partner) => partner.renewing).length
   const activeMargin = active.length - activeFixed.length
   const deposits = funded.length
   const finished = deposits - active.length
@@ -116,6 +117,9 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
       : capital.depositUsd > 0
         ? [`Tiap deposit dihitung sekali: modal kembali + ${commissionLabel} dari deposit itu. ${finished > 0 ? `${finished} deposit yang sudah habis tidak ikut lagi. ` : ''}${activeMargin > 0 ? 'Bagian margin belum masuk perkiraan, menyusul sesuai order. ' : ''}Perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`]
         : []),
+    ...(renewing > 0
+      ? [`${renewing} deposit diputar harian: modalnya tetap diputar dan tidak masuk perkiraan; hasil tiap putaran ditransfer tiap Senin. Modal kembali setelah putaran terakhir.`]
+      : []),
     ...(sharing.orders.uncosted > 0
       ? [`${sharing.orders.uncosted} order ${source} belum punya biaya provider atau kurs, jadi belum memakai modal teman sampai biayanya tercatat.`]
       : []),

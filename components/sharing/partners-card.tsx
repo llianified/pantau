@@ -14,11 +14,17 @@ import type { ProfitSharing, SharingPartner } from '@/lib/profit-sharing-types'
 /** Held money keeps the stablecoin's decimals (0,5271), unlike deposits in whole cents. */
 const heldUsd = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 
-const isSpent = (partner: SharingPartner) => partner.remainingUsd === 0 && partner.depositUsd > 0
+/** Spent for good: a daily deposit still renewing opens again tomorrow, so it is never finished. */
+const isSpent = (partner: SharingPartner) => partner.remainingUsd === 0 && partner.depositUsd > 0 && !partner.renewing
+
+/** Used of the deposit, or of a daily deposit's current round. */
+const usedNow = (partner: SharingPartner) => (partner.renewDaily ? partner.depositUsd - partner.remainingUsd : partner.usedUsd)
 
 /** A spent deposit with money still owed waits for the weekly transfer, so both the owner and the friend see it is finished. */
 function PartnerTag({ partner, transferDay }: { partner: SharingPartner; transferDay: string }) {
   if (partner.unpaid < 0) return <Tag tone="info">lebih bayar</Tag>
+  // Its returns go out every Monday while the principal keeps working.
+  if (partner.renewing) return <Tag tone="info">putar harian</Tag>
   if (partner.unpaid > 0 && isSpent(partner)) {
     return <Tag tone="warning">{transferDay === 'hari ini' ? 'selesai · tf hari ini' : 'selesai · tunggu senin'}</Tag>
   }
@@ -39,9 +45,9 @@ function depositLabels(partners: SharingPartner[]) {
 }
 
 function DepositHeader({ partner, label, transferDay }: { partner: SharingPartner; label: string; transferDay: string }) {
-  const used = partner.depositUsd > 0 ? Math.min(partner.usedUsd / partner.depositUsd, 1) : 0
+  const used = partner.depositUsd > 0 ? Math.min(usedNow(partner) / partner.depositUsd, 1) : 0
   const meta = [
-    formatUSD(partner.depositUsd),
+    partner.renewDaily ? `${formatUSD(partner.depositUsd)}/hari` : formatUSD(partner.depositUsd),
     partner.provider,
     rateText(partner),
     formatDay(partner.depositDate, { day: 'numeric', month: 'short' }),
@@ -76,8 +82,16 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
   const toTransfer = Math.max(partner.fullOwed - partner.paid, 0)
   return (
     <>
-      <DetailLine label="modal terpakai" value={`${formatUSD(partner.usedUsd)} / ${formatUSD(partner.depositUsd)}`} />
-      <DetailLine label="modal kembali" value={formatIDR(partner.principal)} />
+      <DetailLine
+        label={partner.renewDaily ? `modal terpakai · putaran ${partner.rounds}` : 'modal terpakai'}
+        value={`${formatUSD(usedNow(partner))} / ${formatUSD(partner.depositUsd)}`}
+      />
+      {partner.renewing ? (
+        // Reinvested every round; it comes back once, from the last round, after a stop day is set in Ping.
+        <DetailLine label="modal tetap diputar" value={formatUSD(partner.depositUsd)} tone="muted" />
+      ) : (
+        <DetailLine label="modal kembali" value={formatIDR(partner.principal)} />
+      )}
       {partner.capitalProfit !== null && (
         <DetailLine
           label="margin order deposit ini"
@@ -85,7 +99,10 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
           tone={partner.capitalProfit < 0 ? 'danger' : 'muted'}
         />
       )}
-      <DetailLine label={`+ ${returnText(partner)}`} value={formatIDR(partner.commission)} />
+      <DetailLine
+        label={`+ ${returnText(partner)}${partner.renewDaily ? ` · ${partner.rounds} putaran` : ''}`}
+        value={formatIDR(partner.commission)}
+      />
       {partner.heldUsd > 0 && (
         <DetailLine
           label={`+ endapan $${heldUsd.format(partner.heldUsd)}`}
@@ -101,7 +118,7 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
         strong
       />
       {/* Notes moved to "cara hitung"; a running deposit keeps one figure: what is left to transfer once it is spent. */}
-      {!isSpent(partner) && partner.remainingUsd > 0 && (
+      {!isSpent(partner) && !partner.renewing && partner.remainingUsd > 0 && (
         <DetailLine
           // Short enough to stay on one line at phone width; a margin deposit's share of later orders comes on top.
           label={partner.returnModel === 'margin' ? '= transfer nanti + margin' : '= transfer nanti'}

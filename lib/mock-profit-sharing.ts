@@ -17,13 +17,13 @@ const WEEKS = [
 ]
 /**
  * Teman A's first $5 is spent and paid out by rolling it into a second deposit; Teman B's one deposit is still running. Teman
- * C's newer deposit earns 30% of its orders' margin instead of a fixed commission. Capital is spent in this order.
+ * C's newer deposit earns 30% of its orders' margin instead of a fixed commission and renews daily, so its principal stays in. Capital is spent in this order.
  */
 const FRIENDS = [
-  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 35, model: 'fixed', paid: 120_612, heldUsd: 0.5271, held: 9_777 },
-  { id: 'partner-4', name: 'Teman C', depositUsd: 8, weekOffset: 3, returnPercent: 30, model: 'margin', paid: 0, heldUsd: 0, held: 0 },
-  { id: 'partner-3', name: 'Teman A', depositUsd: 7.29, weekOffset: 4, returnPercent: 35, model: 'fixed', paid: 0, heldUsd: 0, held: 0 },
-  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 35, model: 'fixed', paid: 0, heldUsd: 0, held: 0 },
+  { id: 'partner-1', name: 'Teman A', depositUsd: 5, weekOffset: 0, returnPercent: 35, model: 'fixed', daily: false, paid: 120_612, heldUsd: 0.5271, held: 9_777 },
+  { id: 'partner-4', name: 'Teman C', depositUsd: 8, weekOffset: 3, returnPercent: 30, model: 'margin', daily: true, paid: 0, heldUsd: 0, held: 0 },
+  { id: 'partner-3', name: 'Teman A', depositUsd: 7.29, weekOffset: 4, returnPercent: 35, model: 'fixed', daily: false, paid: 0, heldUsd: 0, held: 0 },
+  { id: 'partner-2', name: 'Teman B', depositUsd: 10, weekOffset: 2, returnPercent: 35, model: 'fixed', daily: false, paid: 0, heldUsd: 0, held: 0 },
 ] as const
 /** Share of each week's margin earned on the friends' capital, for the owner-only profit lines. */
 const CAPITAL_MARGIN_PER_USD = 9_800
@@ -73,10 +73,12 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
   })
 
   const partners: SharingPartner[] = FRIENDS.map((friend, index) => {
-    const principal = Math.round(used[index] * ORDER_FX)
+    // A daily deposit reinvests its principal; the mock keeps it in its first round.
+    const principal = friend.daily ? 0 : Math.round(used[index] * ORDER_FX)
     const commission = Math.round(used[index] * returnPerUsd(friend))
     // Margin deposits project only their capital; their share of later orders is unknown.
     const restRate = friend.model === 'margin' ? 0 : friend.returnPercent / 100
+    const rest = friend.daily ? 0 : Math.round(left[index] * fxRate * (1 + restRate))
     const owed = principal + commission + friend.held
     return {
       id: friend.id,
@@ -85,6 +87,10 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       depositUsd: friend.depositUsd,
       depositDate: addDays(firstWeek, friend.weekOffset * 7),
       returnModel: friend.model,
+      renewDaily: friend.daily,
+      renewing: friend.daily,
+      renewUntil: null,
+      rounds: 1,
       returnPercent: friend.returnPercent,
       capitalProfit: Math.round(used[index] * CAPITAL_MARGIN_PER_USD),
       usedUsd: used[index],
@@ -96,8 +102,8 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
       owed,
       paid: friend.paid,
       unpaid: owed - friend.paid,
-      thisWeek: Math.round(running[index] * ORDER_FX + running[index] * returnPerUsd(friend)),
-      fullOwed: owed + Math.round(left[index] * fxRate * (1 + restRate)),
+      thisWeek: Math.round((friend.daily ? 0 : running[index] * ORDER_FX) + running[index] * returnPerUsd(friend)),
+      fullOwed: owed + rest,
     }
   })
 
