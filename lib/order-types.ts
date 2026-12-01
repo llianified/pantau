@@ -30,6 +30,20 @@ export type FeedOrder = {
   rawStatus: string
   issue: string | null
   href: string | null
+  /** When the SMS code arrived, if the source records it. */
+  codeAt: string | null
+  /** When the order reached its final status (completed, cancelled, expired or failed). */
+  closedAt: string | null
+  /** When an unanswered order stops waiting for a code. */
+  expiresAt: string | null
+  /** IDR given back to the customer's wallet for this order. */
+  refunded: number
+  /** Provider cost in IDR; owner only, null for partners. */
+  cost: number | null
+  /** Provider cost in USD; owner only. */
+  costUsd: number | null
+  /** IDR per USD the cost was converted at; owner only. */
+  fxRate: number | null
 }
 
 export type SourceSummary = {

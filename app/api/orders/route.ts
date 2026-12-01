@@ -1,7 +1,8 @@
 import { cookies } from 'next/headers'
 import { type NextRequest, NextResponse } from 'next/server'
 import { parseFeedQuery } from '@/lib/order-types'
-import { getOrderFeed, orderFeedForViewer } from '@/lib/orders'
+import { getOrderFeed } from '@/lib/orders'
+import { orderFeedForViewer } from '@/lib/order-viewer'
 import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 import { missingDatabaseEnv } from '@/lib/sources'
 

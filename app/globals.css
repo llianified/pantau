@@ -75,6 +75,13 @@
     background: var(--foreground);
     color: var(--background);
   }
+  /* Controls draw their own press feedback; drop the grey tap flash and the double-tap zoom delay. */
+  a,
+  button,
+  [role='tab'] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
 }
 
 @layer components {

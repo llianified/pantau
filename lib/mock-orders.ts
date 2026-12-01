@@ -90,6 +90,27 @@ function mockOrder(slot: number, now: number): FeedOrder | null {
     .join('')}`
   const email = `${pick(USERS, slot, 10)}@${pick(DOMAINS, slot, 11)}`
 
+  const expiresAt = created + ACTIVE_MS
+  const codeDelay = 12_000 + seeded(slot, 17) * 5 * 60_000
+  const codeAt =
+    status === 'kode' ? created + Math.min(codeDelay, age * 0.8) : status === 'selesai' ? created + codeDelay : null
+  const expired = seeded(slot, 19) < 0.55
+  const closedAt =
+    status === 'selesai' && codeAt !== null
+      ? codeAt + 4_000 + seeded(slot, 18) * 150_000
+      : status === 'batal'
+        ? expired
+          ? expiresAt
+          : created + 45_000 + seeded(slot, 18) * 9 * 60_000
+        : status === 'gagal'
+          ? created + 1_500 + seeded(slot, 18) * 25_000
+          : null
+  const fxRate = Math.round(16_250 + seeded(slot, 16) * 450)
+  const refunded =
+    status === 'batal' || status === 'gagal' || (status === 'selesai' && issue === 'komplain') ? price : 0
+  const rawStatus =
+    status === 'batal' && !expired ? 'cancelled' : (source === 'ping' ? PING_RAW : NOKOSLY_RAW)[status]
+
   return {
     id: `${source === 'ping' ? 'pg' : 'nk'}_${slot.toString(36)}`,
     source,
@@ -103,9 +124,16 @@ function mockOrder(slot: number, now: number): FeedOrder | null {
     price,
     margin: status === 'selesai' ? Math.round(price - cost) : null,
     status,
-    rawStatus: (source === 'ping' ? PING_RAW : NOKOSLY_RAW)[status],
+    rawStatus,
     issue,
-    href: null,
+    href: `#admin/${source}/${slot.toString(36)}`,
+    codeAt: codeAt === null ? null : new Date(codeAt).toISOString(),
+    closedAt: closedAt === null ? null : new Date(closedAt).toISOString(),
+    expiresAt: new Date(expiresAt).toISOString(),
+    refunded,
+    cost: Math.round(cost),
+    costUsd: Math.round((cost / fxRate) * 10_000) / 10_000,
+    fxRate,
   }
 }
 
