@@ -167,18 +167,19 @@ async function loadFxRate() {
   }
 }
 
-/** Weekly numbers do not need second-level freshness; one shared result keeps polling tabs from re-aggregating Ping and Nokosly. */
-const CACHE_MS = 30_000
-let cached: { at: number; value: Promise<ProfitSharing> } | null = null
+/**
+ * Requests arriving together share one computation, but a finished result is never reused. A 30-second snapshot lived in each
+ * server instance's memory, and the page render and /api/investasi could be answered by instances whose snapshots had different
+ * ages, so on reload or the next poll the numbers stepped back and then forward again.
+ */
+let inflight: Promise<ProfitSharing> | null = null
 
 export function getProfitSharing(now = new Date()): Promise<ProfitSharing> {
-  if (cached && now.getTime() - cached.at < CACHE_MS) return cached.value
-  const value = loadProfitSharing(now)
-  const entry = { at: now.getTime(), value }
-  cached = entry
-  value.catch(() => {
-    if (cached === entry) cached = null
+  if (inflight) return inflight
+  const value = loadProfitSharing(now).finally(() => {
+    if (inflight === value) inflight = null
   })
+  inflight = value
   return value
 }
 
