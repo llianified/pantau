@@ -57,6 +57,54 @@ function Ledger({ children, className }: { children: React.ReactNode; className?
   )
 }
 
+/** Boxed block in the same style as the deposit cards: the left edge carries the block's status colour. */
+function Section({
+  title,
+  meta,
+  accent = 'border-l-current',
+  children,
+}: {
+  title: string
+  meta?: React.ReactNode
+  accent?: string
+  children: React.ReactNode
+}) {
+  return (
+    <motion.section
+      variants={PANEL_VARIANTS}
+      aria-label={title}
+      className={cn('flex flex-col gap-2 border border-l-4 border-current/25 p-2.5 @md:p-3', accent)}
+    >
+      <motion.div variants={LINE_VARIANTS} className="flex items-center justify-between gap-2 text-xs @md:text-sm">
+        <h3 className="font-bold">{title}</h3>
+        {meta}
+      </motion.div>
+      {children}
+    </motion.section>
+  )
+}
+
+function Meta({ children }: { children: React.ReactNode }) {
+  return <span className="text-[11px] opacity-70 tabular-nums @md:text-xs">{children}</span>
+}
+
+/** A status line in the same boxed style; `[i]` informs, `[!]` warns that numbers may still move. */
+function Banner({ kind, children }: { kind: 'info' | 'warning'; children: React.ReactNode }) {
+  return (
+    <motion.p
+      variants={LINE_VARIANTS}
+      role="status"
+      className={cn(
+        'border border-l-4 border-current/25 px-2.5 py-2 text-[11px] font-bold text-pretty @md:text-xs',
+        kind === 'info' ? 'border-l-info' : 'border-l-warning',
+      )}
+    >
+      <span aria-hidden="true">{kind === 'info' ? '[i] ' : '[!] '}</span>
+      {children}
+    </motion.p>
+  )
+}
+
 function Note({ children }: { children: React.ReactNode }) {
   return (
     <motion.p variants={LINE_VARIANTS} className="text-[11px] opacity-70 text-pretty @md:text-xs">
@@ -172,10 +220,10 @@ function DepositBreakdown({ partners }: { partners: SharingPartner[] }) {
     .filter(({ partner }) => partner.depositUsd > 0 || partner.owed > 0)
 
   return (
-    <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-2 border-t border-dashed border-current/30 pt-3">
-      <motion.div variants={LINE_VARIANTS} className="flex items-baseline justify-between gap-2 text-xs @md:text-sm">
+    <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-2">
+      <motion.div variants={LINE_VARIANTS} className="flex items-center justify-between gap-2 text-xs @md:text-sm">
         <h3 className="font-bold">rincian per deposit</h3>
-        <span className="text-[11px] opacity-70 tabular-nums">{`${rows.length} deposit`}</span>
+        <Meta>{`${rows.length} deposit`}</Meta>
       </motion.div>
       <motion.ul variants={PANEL_VARIANTS} className="flex flex-col gap-2" aria-label="Hak per deposit">
         {rows.map(({ partner, label }) => (
@@ -192,19 +240,21 @@ function OwnerProfit({ profit, since, source }: { profit: SharingProfit | null; 
   const masked = profit === null
   const value = (pick: (p: SharingProfit) => number) => <Money value={profit ? pick(profit) : 0} masked={masked} />
   return (
-    <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-1.5 border-t border-dashed border-current/30 pt-3">
-      <Note>
-        {masked ? 'hanya terlihat oleh pengelola.' : 'hanya terlihat oleh pengelola, tidak dikirim ke akun teman.'}
-      </Note>
+    <Section title={masked ? 'untung pengelola' : 'untung anda'} meta={<Tag>privat</Tag>}>
       <Ledger>
         <Line label="profit dari modal teman" value={value((p) => p.capital)} />
         <Line label="− komisi teman" value={value((p) => p.capital - p.managerNet)} />
         <Line total label={masked ? '= untung pengelola' : '= untung anda'} value={value((p) => p.managerNet)} />
+      </Ledger>
+      <Ledger className="border-t border-dashed border-current/30 pt-1.5">
         <Line label={`total profit semua order ${source} sejak ${since}`} value={value((p) => p.total)} />
         <Line label="dari ping" value={value((p) => p.ping)} />
         <Line label="dari nokosly" value={value((p) => p.nokosly)} />
       </Ledger>
-    </motion.div>
+      <Note>
+        {masked ? 'hanya terlihat oleh pengelola.' : 'hanya terlihat oleh pengelola, tidak dikirim ke akun teman.'}
+      </Note>
+    </Section>
   )
 }
 
@@ -261,61 +311,66 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         </motion.div>
 
         {capital.exhausted && (
-          <motion.p
-            variants={LINE_VARIANTS}
-            role="status"
-            className="border border-current px-2.5 py-1.5 text-[11px] font-bold text-pretty @md:text-xs"
-          >
-            <span aria-hidden="true">[i] </span>
+          <Banner kind="info">
             {`${deposits > 1 ? `Semua ${deposits} deposit teman (total ${formatUSD(capital.depositUsd)})` : `Modal teman ${formatUSD(capital.depositUsd)}`} sudah habis terpakai${capital.exhaustedAt ? ` (${formatDateTime(capital.exhaustedAt)} WIB)` : ''}. Hak teman sudah final: modal kembali + komisi. Order setelahnya memakai modal pengelola.`}
-          </motion.p>
+          </Banner>
         )}
 
         {sharing.orders.uncosted > 0 && (
-          <motion.p
-            variants={LINE_VARIANTS}
-            role="status"
-            className="border border-current px-2.5 py-1.5 text-[11px] font-bold text-pretty @md:text-xs"
-          >
-            <span aria-hidden="true">[!] </span>
+          <Banner kind="warning">
             {`${sharing.orders.uncosted} order ${source} belum punya biaya provider atau kurs, jadi belum memakai modal teman. Angka di bawah bisa naik setelah biayanya tercatat.`}
-          </motion.p>
+          </Banner>
         )}
 
-        <Ledger>
-          <Line
-            label={deposits > 1 ? `modal terpakai · total ${deposits} deposit` : 'modal terpakai'}
-            value={`${formatUSD(capital.usedUsd)} / ${formatUSD(capital.depositUsd)}`}
-          />
-          <Line label="modal kembali" value={<Money value={totals.principal} />} />
-          <Line label={`+ ${commissionLabel}`} value={<Money value={totals.commission} />} />
-          {totals.held > 0 && <Line label="+ endapan (tanpa komisi)" value={<Money value={totals.held} />} />}
-          <Line
-            total
-            label={deposits > 1 ? `= hak ${deposits} deposit (total)` : '= hak teman'}
-            value={<Money value={totals.owed} />}
-          />
-          <Line
-            label={deposits > 1 ? '− sudah ditransfer / diputar lagi' : '− sudah ditransfer'}
-            value={<Money value={totals.paid} />}
-          />
-          <Line
-            total
-            label={totals.unpaid < 0 ? '= lebih ditransfer' : '= belum ditransfer'}
-            value={<Money value={Math.abs(totals.unpaid)} />}
-          />
-        </Ledger>
+        <Section
+          title="hitungan hak"
+          meta={deposits > 1 ? <Meta>{`total ${deposits} deposit`}</Meta> : undefined}
+          accent={totals.unpaid > 0 ? 'border-l-warning' : totals.unpaid < 0 ? 'border-l-info' : 'border-l-success'}
+        >
+          <Ledger>
+            <Line label="modal terpakai" value={`${formatUSD(capital.usedUsd)} / ${formatUSD(capital.depositUsd)}`} />
+            <Line label="modal kembali" value={<Money value={totals.principal} />} />
+            <Line label={`+ ${commissionLabel}`} value={<Money value={totals.commission} />} />
+            {totals.held > 0 && <Line label="+ endapan (tanpa komisi)" value={<Money value={totals.held} />} />}
+            <Line
+              total
+              label={deposits > 1 ? `= hak ${deposits} deposit (total)` : '= hak teman'}
+              value={<Money value={totals.owed} />}
+            />
+            <Line
+              label={deposits > 1 ? '− sudah ditransfer / diputar lagi' : '− sudah ditransfer'}
+              value={<Money value={totals.paid} />}
+            />
+            <Line
+              total
+              label={totals.unpaid < 0 ? '= lebih ditransfer' : '= belum ditransfer'}
+              value={<Money value={Math.abs(totals.unpaid)} />}
+            />
+          </Ledger>
+        </Section>
 
         {deposits > 1 && <DepositBreakdown partners={sharing.partners} />}
 
         {capital.depositUsd > 0 && (
-          <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-2 border-t border-dashed border-current/30 pt-3">
+          <Section
+            title="sisa modal"
+            meta={
+              capital.exhausted ? (
+                <Tag tone="success">habis</Tag>
+              ) : (
+                <Tag tone="info" pulse>
+                  {active.length > 1 ? `${active.length} aktif` : 'aktif'}
+                </Tag>
+              )
+            }
+            accent={capital.exhausted ? 'border-l-success' : 'border-l-info'}
+          >
             <motion.div variants={LINE_VARIANTS}>
               {capital.exhausted ? (
-                <CapitalMeter label="sisa modal teman" remainingUsd={0} depositUsd={capital.depositUsd} />
+                <CapitalMeter label="semua deposit" remainingUsd={0} depositUsd={capital.depositUsd} />
               ) : (
                 <CapitalMeter
-                  label={active.length > 1 ? `sisa modal · ${active.length} deposit aktif` : 'sisa modal deposit aktif'}
+                  label={active.length > 1 ? `${active.length} deposit aktif` : 'deposit aktif'}
                   remainingUsd={capital.remainingUsd}
                   depositUsd={totals.activeDepositUsd}
                 />
@@ -339,12 +394,15 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
                 ? `Modal sudah terpakai semua untuk order ${source} sejak ${since}.`
                 : `Tiap deposit dihitung sekali: modal kembali + ${commissionLabel} dari nominal deposit itu. ${finished > 0 ? `${finished} deposit yang sudah habis tidak ikut lagi. ` : ''}Perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`}
             </Note>
-          </motion.div>
+          </Section>
         )}
 
         <OwnerProfit profit={profit} since={since} source={source} />
 
-        <motion.details variants={LINE_VARIANTS} className="group text-[11px] @md:text-xs">
+        <motion.details
+          variants={LINE_VARIANTS}
+          className="group border border-l-4 border-current/25 border-l-current p-2.5 text-[11px] @md:p-3 @md:text-xs"
+        >
           <summary className="cursor-pointer list-none font-bold opacity-80 outline-offset-2 hover:opacity-100 [&::-webkit-details-marker]:hidden">
             <span aria-hidden="true" className="mr-1.5 inline-block transition-transform group-open:rotate-90">
               {'>'}
