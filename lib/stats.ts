@@ -3,23 +3,16 @@ import { config } from '@/lib/config'
 import { startOfTodayInJakarta } from '@/lib/order-types'
 import { type DayRow, loadRawData, type NokoslyRaw, type PingRaw, type ProviderUsageRow } from '@/lib/sources'
 import type { Role } from '@/lib/session'
-import type { DailyPoint, Period, ProjectStats, ProviderBalance, Stats } from '@/lib/types'
+import type { DailyPoint, ProjectStats, ProviderBalance, Stats } from '@/lib/types'
 
-const EMPTY_PERIOD: Period = { margin: 0, bonus: 0, net: 0, orders: 0 }
-const EMPTY_PROJECT: ProjectStats = { today: EMPTY_PERIOD, yesterday: EMPTY_PERIOD, week: EMPTY_PERIOD, wallets: { total: 0, users: 0 } }
-
-/**
- * What a partner may see of one project: today's numbers and how many users hold a balance, never the 7-day totals or
- * the balance amounts.
- */
+/** What a partner may see of one project: every margin figure and how many users hold a balance, never the balance amounts. */
 function projectForPartner(project: ProjectStats): ProjectStats {
-  return { ...EMPTY_PROJECT, today: project.today, wallets: { total: 0, users: project.wallets.users } }
+  return { ...project, wallets: { total: 0, users: project.wallets.users } }
 }
 
 /**
- * A partner sees margin one day at a time: today, yesterday and the daily chart, plus provider balances, runway and
- * spend. The 7-day totals and average and the stored user balance amounts never leave the server for them; the hub
- * shows those as masked.
+ * A partner sees every margin figure the owner sees, the 7-day totals and average included, plus provider balances,
+ * runway and spend. Only the stored user balance amounts never leave the server for them; the hub shows those masked.
  */
 export function statsForViewer(stats: Stats, role: Role | null): Stats {
   if (role === 'owner') return stats
@@ -27,7 +20,6 @@ export function statsForViewer(stats: Stats, role: Role | null): Stats {
   return {
     ...stats,
     projects: { ping: projectForPartner(stats.projects.ping), nokosly: projectForPartner(stats.projects.nokosly) },
-    total: { ...stats.total, week: EMPTY_PERIOD, avgNetPerDay: 0 },
     liabilities: {
       ping: { total: 0, users: liabilities.ping.users },
       nokosly: { total: 0, users: liabilities.nokosly.users },

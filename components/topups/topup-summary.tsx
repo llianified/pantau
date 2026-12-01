@@ -2,8 +2,6 @@
 
 import { Swatch } from '@/components/dashboard/panel'
 import { RollingNumber } from '@/components/motion/rolling-number'
-import { Secret } from '@/components/motion/secret'
-import { useIsPartner } from '@/components/viewer-context'
 import { formatIDR } from '@/lib/format'
 import type { OrderSource } from '@/lib/order-types'
 import type { TopupFeed, TopupSummary } from '@/lib/topup-types'
@@ -41,8 +39,6 @@ function conversion(summary: TopupFeed['summary']) {
 }
 
 export function TopupSummaryBar({ summary }: { summary: TopupFeed['summary'] }) {
-  // A partner's summary zeroes the money; the counts and the conversion rate stay.
-  const partner = useIsPartner()
   const rate = conversion(summary)
 
   return (
@@ -79,7 +75,6 @@ export function TopupSummaryBar({ summary }: { summary: TopupFeed['summary'] }) 
                   value={total}
                   format={metric.money ? 'idr' : 'count'}
                   goodWhen={metric.goodWhen}
-                  masked={partner && metric.money}
                 />
                 {metric.key === 'paid' && rate !== null && (
                   <span className="ml-1.5 text-[11px] font-normal text-muted-foreground sm:text-xs">
@@ -93,11 +88,7 @@ export function TopupSummaryBar({ summary }: { summary: TopupFeed['summary'] }) 
                   <span key={source} className="flex items-center gap-1">
                     <Swatch source={source} className="size-2" />
                     <span className="sr-only">{source}:</span>
-                    {partner && metric.money && (summary[source]?.[metric.key] ?? null) !== null ? (
-                      <Secret />
-                    ) : (
-                      format(summary[source]?.[metric.key] ?? null, metric.money)
-                    )}
+                    {format(summary[source]?.[metric.key] ?? null, metric.money)}
                   </span>
                 ))}
               </dd>

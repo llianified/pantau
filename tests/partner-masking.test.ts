@@ -7,7 +7,7 @@ import { createMockTopupFeed } from '@/lib/mock-topups'
 import { isPartnerPath } from '@/lib/partner-access'
 import { sharingForViewer } from '@/lib/profit-sharing'
 import { DEFAULT_TOPUP_QUERY } from '@/lib/topup-types'
-import { maskReference, topupFeedForViewer } from '@/lib/topup-viewer'
+import { topupFeedForViewer } from '@/lib/topup-viewer'
 
 const NOW = new Date('2026-11-30T05:00:00Z')
 
@@ -32,30 +32,13 @@ describe('topupFeedForViewer', () => {
     expect(topupFeedForViewer(feed, 'owner')).toBe(feed)
   })
 
-  it('keeps every amount away from partners but keeps counts and statuses', () => {
+  it('gives partners every amount, bonus and full reference, as the owner chose', () => {
     const partner = topupFeedForViewer(feed, 'partner')
     expect(partner.topups).toHaveLength(feed.topups.length)
     for (const [index, topup] of partner.topups.entries()) {
-      const original = feed.topups[index]
-      expect(topup.paid).toBe(0)
-      expect(topup.credited).toBe(0)
-      expect(topup.bonus).toBe(original.bonus === null ? null : 0)
-      expect(topup.href).toBeNull()
-      expect(topup.reference).not.toBe(original.reference)
-      expect(topup.status).toBe(original.status)
+      expect(topup).toEqual({ ...feed.topups[index], href: null })
     }
-    for (const source of ['ping', 'nokosly'] as const) {
-      const summary = partner.summary[source]
-      expect(summary?.amount).toBe(0)
-      expect(summary?.created).toBe(feed.summary[source]?.created)
-      expect(summary?.paid).toBe(feed.summary[source]?.paid)
-    }
-    expect(partner.summary.nokosly?.bonus).toBeNull()
-  })
-
-  it('shortens references', () => {
-    expect(maskReference('PING-A1B2C3D4')).toBe('PING•••3D4')
-    expect(maskReference('NKS12')).toBe('NK•••')
+    expect(partner.summary).toEqual(feed.summary)
   })
 })
 

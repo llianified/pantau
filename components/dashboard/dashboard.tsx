@@ -83,13 +83,13 @@ export function Dashboard({
               className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3"
             >
               <TabPane id="hari-ini" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-1">
-                <TodayCard stats={data} partner={partner} />
+                <TodayCard stats={data} />
               </TabPane>
               <TabPane id="proyek" order={1} active={tab} className="lg:col-span-5 lg:col-start-5 lg:row-start-1">
                 <ProjectsCard stats={data} partner={partner} />
               </TabPane>
               <TabPane id="grafik" order={2} active={tab} className="lg:col-span-9 lg:col-start-1 lg:row-start-2">
-                <DailyChart stats={data} partner={partner} />
+                <DailyChart stats={data} />
               </TabPane>
               <TabPane
                 id="saldo"

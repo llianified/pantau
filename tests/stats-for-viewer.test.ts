@@ -18,11 +18,15 @@ describe('statsForViewer', () => {
     expect(statsForViewer(stats, 'partner').alerts).toEqual({ orderIssues: 2, topupIssues: 0 })
   })
 
-  it('keeps the 7-day totals and user balance amounts away from partners', () => {
+  it('gives partners the 7-day totals and average, as the owner chose', () => {
     const partner = statsForViewer(stats, 'partner')
-    expect(partner.total.week.net).toBe(0)
-    expect(partner.total.avgNetPerDay).toBe(0)
-    expect(partner.projects.ping.week.net).toBe(0)
+    expect(partner.total).toEqual(stats.total)
+    expect(partner.projects.ping.week).toEqual(stats.projects.ping.week)
+    expect(partner.projects.nokosly.yesterday).toEqual(stats.projects.nokosly.yesterday)
+  })
+
+  it('keeps the user balance amounts away from partners', () => {
+    const partner = statsForViewer(stats, 'partner')
     expect(partner.projects.ping.wallets.total).toBe(0)
     expect(partner.liabilities.total).toBe(0)
     expect(partner.liabilities.ping.total).toBe(0)
