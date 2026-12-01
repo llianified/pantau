@@ -58,7 +58,7 @@ export type SharingPartner = {
   fullOwed: number
 }
 
-/** Friends' capital spent that week across Ping + Nokosly. `profit` is the manager's view only and null for partners. */
+/** Friends' capital spent that week across Ping + Nokosly. `profit` is the business side; friends see it too (sharingForViewer). */
 export type SharingWeek = {
   week: string
   current: boolean
@@ -78,7 +78,7 @@ export type SharingCapital = {
   exhaustedAt: string | null
 }
 
-/** Owner-only: what the deposit-account orders earned and what is left after the commissions. Never sent to a partner. */
+/** What the deposit-account orders earned and what is left after the commissions; shown to friends too (sharingForViewer). */
 export type SharingProfit = {
   /** Every deposit-account order's margin since the start, whoever's money paid for it. */
   total: number

@@ -71,19 +71,19 @@ function Note({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** The manager's earnings; a partner receives `null` and sees the same ledger masked. */
+/** The manager's earnings; friends see them too, by the owner's choice (a `null` profit still renders masked). */
 function OwnerProfit({ profit, since }: { profit: SharingProfit | null; since: string }) {
   const masked = profit === null
   const value = (pick: (p: SharingProfit) => number) => <Money value={profit ? pick(profit) : 0} masked={masked} />
   return (
     <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-1.5 border-t border-dashed border-current/30 pt-3">
       <Note>
-        {masked ? 'hanya terlihat oleh pengelola.' : 'hanya terlihat oleh pengelola, tidak dikirim ke akun teman.'}
+        {masked ? 'hanya terlihat oleh pengelola.' : 'untung pengelola, terbuka juga untuk teman.'}
       </Note>
       <Ledger>
         <Line label="profit dari modal teman" value={value((p) => p.capital)} />
         <Line label="− untung teman" value={value((p) => p.capital - p.managerNet)} />
-        <Line total label={masked ? '= untung pengelola' : '= untung anda'} value={value((p) => p.managerNet)} />
+        <Line total label="= untung pengelola" value={value((p) => p.managerNet)} />
         <Line label={`total profit sejak ${since}`} value={value((p) => p.total)} />
         <Line label="dari ping" value={value((p) => p.ping)} />
         <Line label="dari nokosly" value={value((p) => p.nokosly)} />
