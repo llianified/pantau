@@ -36,13 +36,18 @@ describe('topupFeedForViewer', () => {
     expect(topupFeedForViewer(feed, 'owner')).toBe(feed)
   })
 
-  it('gives partners every amount, bonus and full reference, as the owner chose', () => {
+  it('blanks the paid and credited rupiah for partners, keeping counts, bonuses and full references', () => {
     const partner = topupFeedForViewer(feed, 'partner')
+    expect(partner.amountsHidden).toBe(true)
     expect(partner.topups).toHaveLength(feed.topups.length)
     for (const [index, topup] of partner.topups.entries()) {
-      expect(topup).toEqual({ ...feed.topups[index], href: null })
+      expect(topup).toEqual({ ...feed.topups[index], paid: 0, credited: 0, href: null })
     }
-    expect(partner.summary).toEqual(feed.summary)
+    for (const source of ['ping', 'nokosly'] as const) {
+      const owner = feed.summary[source]
+      expect(partner.summary[source]).toEqual(owner && { ...owner, amount: 0 })
+    }
+    expect(topupFeedForViewer(feed, null).topups.every((topup) => topup.paid === 0 && topup.credited === 0)).toBe(true)
   })
 })
 

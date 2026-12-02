@@ -49,6 +49,8 @@ export type TopupFeed = {
   topups: FeedTopup[]
   summary: Record<OrderSource, TopupSummary | null>
   errors: Partial<Record<OrderSource, string>>
+  /** Set for a partner: the server zeroed every paid and credited amount, so the page shows them masked. */
+  amountsHidden?: boolean
 }
 
 export function parseTopupQuery(params: URLSearchParams): TopupQuery {

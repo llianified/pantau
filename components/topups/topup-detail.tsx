@@ -4,6 +4,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
+import { Secret } from '@/components/motion/secret'
 import { CopyId, formatDateTime, type Line, SIDES, SidePanel, SwipeSides } from '@/components/orders/order-detail'
 import { type RailStep, StepRail } from '@/components/orders/order-timeline'
 import { LINE_VARIANTS, PANEL_VARIANTS, useMediaQuery, useNow } from '@/components/orders/touch'
@@ -45,7 +46,7 @@ function topupSteps(topup: FeedTopup): RailStep[] {
   ]
 }
 
-export function TopupDetail({ topup }: { topup: FeedTopup }) {
+export function TopupDetail({ topup, masked = false }: { topup: FeedTopup; masked?: boolean }) {
   const reduceMotion = useReducedMotion()
   const wide = useMediaQuery('(min-width: 1024px)')
   const nowMs = useNow()
@@ -58,15 +59,15 @@ export function TopupDetail({ topup }: { topup: FeedTopup }) {
 
   const userLines: Line[] = [
     { label: 'akun', value: typed(topup.user ?? '—', 7), caseSensitive: true },
-    { label: 'dibayar', value: formatIDR(topup.paid) },
+    { label: 'dibayar', value: masked ? <Secret /> : formatIDR(topup.paid) },
     {
       label: 'biaya + kode unik',
-      value: fee > 0 ? formatIDR(fee) : '—',
-      tone: fee > 0 ? undefined : 'muted',
+      value: masked ? <Secret /> : fee > 0 ? formatIDR(fee) : '—',
+      tone: masked || fee > 0 ? undefined : 'muted',
     },
     {
       label: 'saldo masuk',
-      value: formatIDR(topup.credited),
+      value: masked ? <Secret /> : formatIDR(topup.credited),
       tone: topup.status === 'lunas' ? 'success' : 'muted',
     },
     {

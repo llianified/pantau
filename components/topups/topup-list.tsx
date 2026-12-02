@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
+import { Secret } from '@/components/motion/secret'
 import { ENTER_EASE, haptic, revealInScroller } from '@/components/orders/touch'
 import { TopupDetail } from '@/components/topups/topup-detail'
 import {
@@ -69,12 +70,14 @@ function TopupRow({
   arrived,
   opacity,
   open,
+  masked,
   onToggle,
 }: {
   topup: FeedTopup
   arrived: boolean
   opacity: number
   open: boolean
+  masked: boolean
   onToggle: () => void
 }) {
   const reduceMotion = useReducedMotion()
@@ -85,6 +88,8 @@ function TopupRow({
   const press = usePressScan()
   const typed = (text: string, salt: number) => <Scrambled text={text} progress={progress} salt={salt} />
   const time = formatTime(topup.createdAt)
+  const paid = masked ? <Secret /> : typed(formatIDR(topup.paid), 1)
+  const credited = masked ? <Secret /> : formatIDR(topup.credited)
   const headerId = `${id}-header`
   const panelId = `${id}-panel`
 
@@ -134,7 +139,7 @@ function TopupRow({
             <span className="flex min-w-0 items-center gap-2">
               <Swatch source={topup.source} />
               <span className="sr-only">{topup.source}</span>
-              <span className="truncate font-bold tabular-nums">{typed(formatIDR(topup.paid), 1)}</span>
+              <span className="truncate font-bold tabular-nums">{paid}</span>
               <span className="truncate normal-case text-muted-foreground">{typed(topup.user ?? '—', 2)}</span>
             </span>
             <StatusCell topup={topup} open={open} />
@@ -147,7 +152,7 @@ function TopupRow({
             <span className="flex shrink-0 gap-2 tabular-nums">
               <span>
                 <span className="sr-only">saldo masuk </span>
-                {formatIDR(topup.credited)}
+                {credited}
               </span>
               {!!topup.bonus && <Bonus topup={topup} />}
             </span>
@@ -164,9 +169,9 @@ function TopupRow({
             {typed(topup.reference, 4)}
           </span>
           <span className="hidden text-right font-bold tabular-nums lg:block">
-            {typed(formatIDR(topup.paid), 1)}
+            {paid}
           </span>
-          <span className="hidden text-right tabular-nums lg:block">{formatIDR(topup.credited)}</span>
+          <span className="hidden text-right tabular-nums lg:block">{credited}</span>
           <span className="hidden text-right tabular-nums lg:block">
             <Bonus topup={topup} />
           </span>
@@ -196,7 +201,7 @@ function TopupRow({
               if (open && itemRef.current) revealInScroller(itemRef.current, !reduceMotion)
             }}
           >
-            <TopupDetail topup={topup} />
+            <TopupDetail topup={topup} masked={masked} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -209,12 +214,14 @@ export function TopupList({
   now,
   loading,
   filtered,
+  masked = false,
   onOpenChange,
 }: {
   topups: FeedTopup[]
   now: string
   loading: boolean
   filtered: boolean
+  masked?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
   const arrivals = useArrivals(topups)
@@ -290,6 +297,7 @@ export function TopupList({
                 arrived={arrivals.keys.has(key)}
                 opacity={rowOpacity(topup, nowMs)}
                 open={openKey === key}
+                masked={masked}
                 onToggle={() => toggle(key)}
               />
             )

@@ -2,6 +2,7 @@
 
 import { Swatch } from '@/components/dashboard/panel'
 import { RollingNumber } from '@/components/motion/rolling-number'
+import { Secret } from '@/components/motion/secret'
 import { formatIDR } from '@/lib/format'
 import type { OrderSource } from '@/lib/order-types'
 import type { TopupFeed, TopupSummary } from '@/lib/topup-types'
@@ -38,7 +39,7 @@ function conversion(summary: TopupFeed['summary']) {
   return created > 0 ? Math.round((Math.min(paid, created) / created) * 100) : null
 }
 
-export function TopupSummaryBar({ summary }: { summary: TopupFeed['summary'] }) {
+export function TopupSummaryBar({ summary, masked = false }: { summary: TopupFeed['summary']; masked?: boolean }) {
   const rate = conversion(summary)
 
   return (
@@ -51,6 +52,7 @@ export function TopupSummaryBar({ summary }: { summary: TopupFeed['summary'] }) 
         {METRICS.map((metric, index) => {
           const total = SOURCES.reduce((sum, s) => sum + (summary[s]?.[metric.key] ?? 0), 0)
           const flagged = metric.alert && total > 0
+          const hidden = masked && metric.key === 'amount'
           const next = METRICS[index + 1]
           const dividerRight = next !== undefined && Boolean(metric.money) === Boolean(next.money)
           return (
@@ -75,6 +77,7 @@ export function TopupSummaryBar({ summary }: { summary: TopupFeed['summary'] }) 
                   value={total}
                   format={metric.money ? 'idr' : 'count'}
                   goodWhen={metric.goodWhen}
+                  masked={hidden}
                 />
                 {metric.key === 'paid' && rate !== null && (
                   <span className="ml-1.5 text-[11px] font-normal text-muted-foreground sm:text-xs">
@@ -88,7 +91,11 @@ export function TopupSummaryBar({ summary }: { summary: TopupFeed['summary'] }) 
                   <span key={source} className="flex items-center gap-1">
                     <Swatch source={source} className="size-2" />
                     <span className="sr-only">{source}:</span>
-                    {format(summary[source]?.[metric.key] ?? null, metric.money)}
+                    {hidden && summary[source] ? (
+                      <Secret />
+                    ) : (
+                      format(summary[source]?.[metric.key] ?? null, metric.money)
+                    )}
                   </span>
                 ))}
               </dd>
