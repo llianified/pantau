@@ -36,7 +36,7 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
       title="Pelunasan defisit"
       className="flex-1"
       bodyClassName="justify-between gap-5"
-      action={<Tag tone={isPlus ? 'success' : 'danger'}>{isPlus ? 'plus · aman tarik profit' : 'tahan profit'}</Tag>}
+      action={<Tag tone={isPlus ? 'success' : 'danger'}>{isPlus ? 'sudah plus' : 'masih minus'}</Tag>}
     >
       <div className="flex flex-col gap-1">
         <p className="text-xs text-muted-foreground">{isPlus ? 'Posisi bersih' : 'Sisa defisit'}</p>
@@ -147,9 +147,9 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
       </div>
 
       <dl className="grid grid-cols-3 gap-2">
-        <Stat label="Estimasi plus" value={isPlus ? 'sudah' : projection.eta ? shortDay(projection.eta) : '—'} />
+        <Stat label="Perkiraan plus" value={isPlus ? 'sudah' : projection.eta ? shortDay(projection.eta) : '—'} />
         <Stat label="Sisa hari" value={projection.daysLeft === null ? '—' : `${projection.daysLeft} hari`} />
-        <Stat label="Lunas / hari" value={<AnimatedNumber value={projection.payoffPerDay} />} />
+        <Stat label="Cicilan / hari" value={<AnimatedNumber value={projection.payoffPerDay} />} />
       </dl>
     </Panel>
   )

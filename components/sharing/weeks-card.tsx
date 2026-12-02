@@ -65,11 +65,11 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
           >
             <span>minggu</span>
             <span className="hidden text-right @md:block">modal terpakai</span>
-            <span className="text-right">untung teman</span>
+            <span className="text-right">untung partner</span>
             <span className="hidden text-right @md:block">profit</span>
           </div>
 
-          <ul aria-label={`Modal teman yang terpakai order ${sharing.sharedProviders.join(' + ')} per minggu`}>
+          <ul aria-label={`Modal partner yang terpakai order ${sharing.sharedProviders.join(' + ')} per minggu`}>
             {weeks.map((week) => {
               const kept = week.profit ? week.profit.capital - week.commission : null
               return (
@@ -82,7 +82,7 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                   header={<WeekHeader week={week} />}
                 >
                   <DetailLine label="modal terpakai" value={formatUSD(week.usedUsd)} />
-                  <DetailLine label="untung teman" value={formatIDR(week.commission)} strong />
+                  <DetailLine label="untung partner" value={formatIDR(week.commission)} strong />
                   <DetailLine
                     label={
                       <>
@@ -103,9 +103,9 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                     value={<Profit value={week.profit?.nokosly} />}
                     tone={week.profit && week.profit.nokosly < 0 ? 'danger' : undefined}
                   />
-                  <DetailLine label="dari modal teman" value={<Profit value={week.profit?.capital} />} />
+                  <DetailLine label="dari modal partner" value={<Profit value={week.profit?.capital} />} />
                   <DetailLine
-                    label="sisa setelah untung teman"
+                    label="sisa setelah untung partner"
                     value={<Profit value={kept ?? undefined} />}
                     tone={kept === null ? undefined : kept < 0 ? 'danger' : 'success'}
                   />

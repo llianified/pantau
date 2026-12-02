@@ -14,8 +14,8 @@ export function withinPartnerHistory(createdAt: string, now: string | Date) {
 /**
  * Pages a partner may open, laid out like the owner's with user balance amounts masked. Each page's API strips those
  * figures on the server before they leave it (statsForViewer, orderFeedForViewer, balancesForViewer, sharingForViewer,
- * which by the owner's choice masks nothing on investasi, and financeForViewer and topupFeedForViewer, which mask the
- * topup rupiah on keuangan and /topups). Gaji stays owner-only, so it and its API are missing here on purpose. A new page or API stays
+ * which by the owner's choice masks nothing on investasi, payoffForViewer, which masks the cash figures on posisi, and
+ * financeForViewer and topupFeedForViewer, which mask the topup rupiah on keuangan and /topups). A new page or API stays
  * owner-only until it is added here together with its own *ForViewer filter.
  */
 const PARTNER_PATHS = new Set([
@@ -23,11 +23,13 @@ const PARTNER_PATHS = new Set([
   '/orders',
   '/topups',
   '/saldo',
+  '/posisi',
   PARTNER_HOME,
   '/api/stats',
   '/api/orders',
   '/api/topups',
   '/api/saldo',
+  '/api/posisi',
   '/api/investasi',
   '/api/keuangan',
   // The hub's jam ramai heatmap; busyHoursForViewer cuts it to PARTNER_HISTORY_DAYS.

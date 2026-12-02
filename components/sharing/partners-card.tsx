@@ -162,9 +162,9 @@ export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
       }
     >
       {sharing.partners.length === 0 ? (
-        <p className="text-xs text-muted-foreground"># belum ada teman yang investasi. Tambahkan di admin Ping.</p>
+        <p className="text-xs text-muted-foreground"># belum ada partner yang investasi. Tambahkan di admin Ping.</p>
       ) : (
-        <ul className="-mx-3 -my-3 flex flex-col sm:-mx-4 sm:-my-4" aria-label="Deposit teman">
+        <ul className="-mx-3 -my-3 flex flex-col sm:-mx-4 sm:-my-4" aria-label="Deposit partner">
           {current.map(({ partner, label }) => (
             <AccordionItem
               key={partner.id}

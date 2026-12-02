@@ -8,10 +8,10 @@ pantau is a password-protected Next.js dashboard that watches ping! and nokosly 
 
 | Path | Contents |
 |---|---|
-| `app/` | App Router pages (`/`, `orders`, `topups`, `saldo`, `gaji`, `investasi`, `login`) and `layout.tsx` |
+| `app/` | App Router pages (`/`, `orders`, `topups`, `saldo`, `posisi`, `investasi`, `login`) and `layout.tsx` |
 | `app/api/` | Read-only JSON endpoints, one per page; `app/api/dev/` serves the same shapes from mock data |
 | `app/dev/` | Development-only preview of every page on mock data (see [UI review](#ui-review)) |
-| `components/<area>/` | Feature UI: `dashboard/` (hub, header, tabs), `orders/`, `topups/`, `balances/` (saldo), `payoff/` (gaji), `sharing/` (investasi), `motion/` (animated numbers), `ui/` (primitives) |
+| `components/<area>/` | Feature UI: `dashboard/` (hub, header, tabs), `orders/`, `topups/`, `balances/` (saldo), `payoff/` (posisi), `sharing/` (investasi), `motion/` (animated numbers), `ui/` (primitives) |
 | `lib/` | Data and business logic: `db.ts` (ping and nokosly Postgres clients), `queries.mjs` (read-only aggregates), `<area>.ts` loaders with `<area>-types.ts`, `mock-*.ts` fixtures, `config.ts` (env-driven thresholds) |
 | `lib/session.ts`, `lib/partner-access.ts`, `proxy.ts` | Password sessions, owner/partner roles and route protection |
 | `tests/` | Vitest suites (`vitest.config.mts`) |
@@ -24,12 +24,12 @@ pantau is a password-protected Next.js dashboard that watches ping! and nokosly 
 ## Data and access rules
 
 - pantau only reads. Every query in `lib/queries.mjs` is an aggregate against the ping and nokosly databases; never add writes, and never send user rows, usernames or provider secrets to the browser.
-- Owner sees everything; a partner opens only the paths allowed in `lib/partner-access.ts`, laid out like the owner's with some business figures masked, and gaji stays owner-only. Each of those pages and APIs strips the figures on the server with its `*ForViewer` filter before they leave it; hiding them in the UI alone is not enough. Any new page or API route must be added to that allowlist on purpose, with its own filter, not by accident.
+- Owner sees everything; a partner opens only the paths allowed in `lib/partner-access.ts`, laid out like the owner's with some business figures masked. On posisi the partner sees the deficit and its payoff, while cash, the manager's salary and the cumulative margin stay masked. Each of those pages and APIs strips the figures on the server with its `*ForViewer` filter before they leave it; hiding them in the UI alone is not enough. Any new page or API route must be added to that allowlist on purpose, with its own filter, not by accident.
 - Production runs on Vercel from `main`: merging a PR deploys it. Treat every merge as a release.
 
 ## UI review
 
-Review UI through `/dev` (`/dev/orders`, `/dev/topups`, `/dev/saldo`, `/dev/gaji`, `/dev/investasi`) in development. It renders the real components on `lib/mock-*.ts` data and needs no password or database. Add `?as=partner` to any of them but `/dev/gaji` (owner-only) for the partner's masked view. `/dev` is disabled outside `NODE_ENV=development` (`lib/dev-preview.ts`). Use the real routes only when the change touches sessions, roles or live queries, and say so.
+Review UI through `/dev` (`/dev/orders`, `/dev/topups`, `/dev/saldo`, `/dev/posisi`, `/dev/investasi`) in development. It renders the real components on `lib/mock-*.ts` data and needs no password or database. Add `?as=partner` to any of them for the partner's masked view. `/dev` is disabled outside `NODE_ENV=development` (`lib/dev-preview.ts`). Use the real routes only when the change touches sessions, roles or live queries, and say so.
 
 ## Git and PRs
 
@@ -37,7 +37,7 @@ Review UI through `/dev` (`/dev/orders`, `/dev/topups`, `/dev/saldo`, `/dev/gaji
 
 1. **Inspect first:** run `git status --short --branch`, `git branch --show-current` and `git log -5 --oneline --decorate`. Read existing changes before editing. Never overwrite, reset, clean, stash-pop over or amend work you did not create.
 2. **Branch:** never commit on or push directly to `main`. Create a task branch from `main` first: `feat/<short-name>`, `fix/<short-name>`, `refactor/<short-name>`, `docs/<short-name>` or `chore/<short-name>`; keep the `v0/*` prefix for v0-created branches. Do not rename an existing branch without need.
-3. **Commit:** Conventional Commits with a required scope: `type(scope): lowercase summary`, English, under 72 characters, no trailing period. Types: `feat`, `fix`, `refactor`, `style`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `revert`. Scopes follow the area: `hub`, `orders`, `topups`, `saldo`, `gaji`, `bagi-hasil`, `access`, `auth`, `deps`, `repo`. Examples: `feat(hub): add provider health strip`, `fix(bagi-hasil): count refunds once`. The commit hook enforces this; never bypass it.
+3. **Commit:** Conventional Commits with a required scope: `type(scope): lowercase summary`, English, under 72 characters, no trailing period. Types: `feat`, `fix`, `refactor`, `style`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `revert`. Scopes follow the area: `hub`, `orders`, `topups`, `saldo`, `posisi`, `bagi-hasil`, `access`, `auth`, `deps`, `repo`. Examples: `feat(hub): add provider health strip`, `fix(bagi-hasil): count refunds once`. The commit hook enforces this; never bypass it.
 4. **Stage safely:** stage only task-related files. Before committing, inspect `git diff --cached --check` and `git diff --cached`. No generated files, credentials or unrelated user changes.
 5. **Push safely:** verify the branch and upstream before pushing. Never push `main` (the pre-push hook blocks it). Never force-push unless the owner asks; when rewriting a branch, use `--force-with-lease=refs/heads/<branch>:<expected-sha>`.
 6. **PR title and body:** the title follows the same format, under 72 characters, named after what the diff does; never a generic v0 title such as "Update application UI". The body is bullets of what changed, then `## Checks` listing only checks that actually ran, with skipped checks and reasons. Use drafts instead of WIP notes. A PR from `v0/*` carries the `v0` label; create no other labels. The `pr-title` workflow (`.github/workflows/pr-title.yml`) fails a PR whose title breaks the format; rename it before merging.

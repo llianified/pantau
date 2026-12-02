@@ -1,19 +1,24 @@
+'use client'
+
 import { Panel, Row, Stat } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
+import { useIsPartner } from '@/components/viewer-context'
 import type { Payoff } from '@/lib/payoff-types'
 
+/** A partner gets the cash figures blanked by the server (payoffForViewer), so they show masked; providers stay. */
 export function CashCard({ payoff }: { payoff: Payoff }) {
+  const partner = useIsPartner()
   const { cash, remaining, isPlus, baseline } = payoff
   const change = cash.expected - baseline.cash
 
   return (
-    <Panel id="cash-title" title="Kas seharusnya di rekening" className="flex-1">
+    <Panel id="cash-title" title="Perkiraan kas di rekening" className="flex-1">
       <p className="text-2xl font-bold tracking-tight tabular-nums @md:text-3xl">
-        <AnimatedNumber value={cash.expected} delta="right" />
+        <AnimatedNumber value={cash.expected} delta="right" masked={partner} />
       </p>
 
       <div className="flex flex-col">
-        <Row label="saldo milik user" value={<AnimatedNumber value={cash.liabilities} />} />
+        <Row label="saldo milik user" value={<AnimatedNumber value={cash.liabilities} masked={partner} />} />
         <Row label="saldo di provider" value={<AnimatedNumber value={-cash.providersIdr} />} />
         <Row
           label={isPlus ? 'posisi plus' : 'sisa defisit'}
@@ -22,13 +27,14 @@ export function CashCard({ payoff }: { payoff: Payoff }) {
       </div>
 
       <dl className="grid grid-cols-2 gap-2">
-        <Stat label="Kas titik awal" value={<AnimatedNumber value={baseline.cash} />} />
-        <Stat label="Berubah" value={<AnimatedNumber value={change} format="idr-signed" />} />
+        <Stat label="Kas titik awal" value={<AnimatedNumber value={baseline.cash} masked={partner} />} />
+        <Stat label="Perubahan" value={<AnimatedNumber value={change} format="idr-signed" masked={partner} />} />
       </dl>
 
       <p className="mt-auto text-[11px] leading-snug text-muted-foreground text-pretty">
-        # kalau gaji diambil sesuai aturan. Cocokkan seminggu sekali dengan saldo rekening asli. Kalau rekening lebih
-        kecil, berarti ada uang yang kepakai di luar gaji.
+        {partner
+          ? '# angka kas hanya terlihat oleh pengelola. Sisa defisit di atas sama dengan kartu pelunasan.'
+          : '# dengan asumsi gaji ditarik sesuai aturan. Dicek seminggu sekali dengan saldo rekening; kalau rekening lebih kecil, ada pengeluaran di luar gaji.'}
       </p>
     </Panel>
   )

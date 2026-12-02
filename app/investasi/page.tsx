@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Investasi — Pantau Hub',
-  description: 'Investasi teman: modal yang terpakai order lewat akun provider tempat deposit (Ping + Nokosly), komisinya, dan yang belum ditransfer.',
+  description: 'Investasi partner: modal yang terpakai order lewat akun provider tempat deposit (Ping + Nokosly), komisinya, dan yang belum ditransfer.',
   robots: { index: false, follow: false },
 }
 
