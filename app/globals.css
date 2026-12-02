@@ -104,6 +104,11 @@
     );
   }
 
+  /* Worn rubber: faint streaks knocked out of the ink so a stamp does not read as a flat badge. */
+  .stamp-ink {
+    mask-image: repeating-linear-gradient(-35deg, #000 0 3px, rgb(0 0 0 / 0.72) 3px 4px);
+  }
+
   .scanlines::after {
     content: '';
     position: fixed;
