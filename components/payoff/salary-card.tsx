@@ -16,7 +16,7 @@ export function SalaryCard({ payoff }: { payoff: Payoff }) {
   return (
     <section
       aria-labelledby="salary-title"
-      className="@container flex flex-1 flex-col gap-4 bg-foreground p-4 text-background sm:p-5"
+      className="frame @container flex flex-1 flex-col gap-4 bg-foreground p-4 text-background [--frame-color:var(--success)] sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <h2 id="salary-title" className="font-bold">
@@ -26,7 +26,7 @@ export function SalaryCard({ payoff }: { payoff: Payoff }) {
       </div>
 
       <div className="flex flex-1 flex-col justify-center gap-1.5">
-        <p className="text-4xl font-bold tracking-tight tabular-nums @md:text-5xl">
+        <p className="text-5xl font-bold tracking-tighter tabular-nums @md:text-6xl">
           <AnimatedNumber value={allowed} delta="right" deltaTone={false} />
         </p>
         <p className="text-xs opacity-70 text-pretty @md:text-sm">

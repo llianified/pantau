@@ -9,7 +9,7 @@ import type { Payoff } from '@/lib/payoff-types'
 
 // The delta sits over the dotted leader, so it needs the panel background to mask the dots behind it.
 function RowValue({ value, format = 'idr' }: { value: number; format?: NumberFormat }) {
-  return <AnimatedNumber value={value} format={format} delta="left" deltaClassName="bg-background px-1" />
+  return <AnimatedNumber value={value} format={format} delta="left" deltaClassName="bg-card px-1" />
 }
 
 export function FlowCard({ payoff }: { payoff: Payoff }) {

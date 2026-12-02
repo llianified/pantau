@@ -40,7 +40,7 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
     >
       <div className="flex flex-col gap-1">
         <p className="text-xs text-muted-foreground">{isPlus ? 'Posisi bersih' : 'Sisa defisit'}</p>
-        <p className="text-3xl font-bold tracking-tight tabular-nums @md:text-4xl">
+        <p className="text-glow text-4xl font-bold tracking-tighter tabular-nums @md:text-5xl">
           <AnimatedNumber
             key={isPlus ? 'plus' : 'deficit'}
             value={isPlus ? -remaining : remaining}
@@ -71,7 +71,7 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
                 <motion.span
                   key={i}
                   aria-hidden="true"
-                  className="flex-1 bg-foreground"
+                  className={cn('flex-1', isFilled ? 'bg-success shadow-[0_0_10px] shadow-success/40' : 'bg-foreground')}
                   initial={{ opacity: 0.1 }}
                   animate={{ opacity: isFilled ? 1 : isNext ? [0.1, 0.6, 0.1] : 0.1 }}
                   transition={

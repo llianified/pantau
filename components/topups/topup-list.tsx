@@ -4,7 +4,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
-import { Secret } from '@/components/motion/secret'
 import { ENTER_EASE, haptic, revealInScroller } from '@/components/orders/touch'
 import { TopupDetail } from '@/components/topups/topup-detail'
 import {
@@ -16,7 +15,6 @@ import {
   useArrivals,
   usePressScan,
 } from '@/components/touch/row-parts'
-import { useIsPartner } from '@/components/viewer-context'
 import { formatIDR, formatTime } from '@/lib/format'
 import { ISSUE_TONE, TOPUP_STATUS_TONE } from '@/lib/status-tones'
 import type { FeedTopup } from '@/lib/topup-types'
@@ -39,9 +37,7 @@ function rowOpacity(topup: FeedTopup, now: number) {
   return Math.round((1 - faded * (1 - DIM_FLOOR)) * 100) / 100
 }
 
-function Bonus({ topup, partner }: { topup: FeedTopup; partner: boolean }) {
-  // A partner's feed zeroes the bonus; null still marks a source without one.
-  if (partner && topup.bonus !== null) return <Secret format="idr-signed" />
+function Bonus({ topup }: { topup: FeedTopup }) {
   if (!topup.bonus) return <span className="text-muted-foreground">—</span>
   return <span>{formatIDR(topup.bonus, { sign: true })}</span>
 }
@@ -82,7 +78,6 @@ function TopupRow({
   onToggle: () => void
 }) {
   const reduceMotion = useReducedMotion()
-  const partner = useIsPartner()
   const progress = useScramble(arrived)
   const id = useId()
   const itemRef = useRef<HTMLLIElement>(null)
@@ -114,7 +109,7 @@ function TopupRow({
       {arrived && <ArrivalGlow />}
 
       {/* An open header sticks to the top of the feed so its top-up stays named while the details scroll past. */}
-      <h3 className={cn(open && 'sticky top-0 z-10 bg-background')}>
+      <h3 className={cn(open && 'sticky top-0 z-10 bg-card')}>
         <button
           ref={buttonRef}
           id={headerId}
@@ -139,9 +134,7 @@ function TopupRow({
             <span className="flex min-w-0 items-center gap-2">
               <Swatch source={topup.source} />
               <span className="sr-only">{topup.source}</span>
-              <span className="truncate font-bold tabular-nums">
-                {partner ? <Secret /> : typed(formatIDR(topup.paid), 1)}
-              </span>
+              <span className="truncate font-bold tabular-nums">{typed(formatIDR(topup.paid), 1)}</span>
               <span className="truncate normal-case text-muted-foreground">{typed(topup.user ?? '—', 2)}</span>
             </span>
             <StatusCell topup={topup} open={open} />
@@ -154,9 +147,9 @@ function TopupRow({
             <span className="flex shrink-0 gap-2 tabular-nums">
               <span>
                 <span className="sr-only">saldo masuk </span>
-                {partner ? <Secret /> : formatIDR(topup.credited)}
+                {formatIDR(topup.credited)}
               </span>
-              {!partner && !!topup.bonus && <Bonus topup={topup} partner={partner} />}
+              {!!topup.bonus && <Bonus topup={topup} />}
             </span>
           </span>
 
@@ -171,11 +164,11 @@ function TopupRow({
             {typed(topup.reference, 4)}
           </span>
           <span className="hidden text-right font-bold tabular-nums lg:block">
-            {partner ? <Secret /> : typed(formatIDR(topup.paid), 1)}
+            {typed(formatIDR(topup.paid), 1)}
           </span>
-          <span className="hidden text-right tabular-nums lg:block">{partner ? <Secret /> : formatIDR(topup.credited)}</span>
+          <span className="hidden text-right tabular-nums lg:block">{formatIDR(topup.credited)}</span>
           <span className="hidden text-right tabular-nums lg:block">
-            <Bonus topup={topup} partner={partner} />
+            <Bonus topup={topup} />
           </span>
           <span className="hidden lg:block">
             <StatusCell topup={topup} open={open} />
@@ -239,11 +232,11 @@ export function TopupList({
     <section
       aria-labelledby="feed-title"
       aria-busy={loading}
-      className="flex min-h-0 flex-1 flex-col border border-border"
+      className="frame flex min-h-0 flex-1 flex-col border border-border bg-card"
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-dashed border-border px-3 py-2 sm:px-4">
-        <h2 id="feed-title" className="text-xs font-bold">
-          <span aria-hidden="true" className="text-muted-foreground">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-dashed border-border bg-foreground/[0.025] px-3 py-2 sm:px-4">
+        <h2 id="feed-title" className="text-xs font-bold tracking-wide">
+          <span aria-hidden="true" className="text-success">
             {'> '}
           </span>
           feed topup

@@ -18,18 +18,17 @@ type Metric = {
 const METRICS: Metric[] = [
   { label: 'bersih hari ini', value: (p) => p.today.net },
   { label: 'order hari ini', value: (p) => p.today.orders, format: 'count' },
-  { label: 'bersih 7 hari', value: (p) => p.week.net, group: 'start', secret: true },
-  { label: 'order 7 hari', value: (p) => p.week.orders, format: 'count', secret: true },
-  { label: 'margin / order', value: (p) => (p.week.orders > 0 ? p.week.margin / p.week.orders : 0), secret: true },
-  { label: 'bonus 7 hari', value: (p) => -p.week.bonus, secret: true },
+  { label: 'bersih 7 hari', value: (p) => p.week.net, group: 'start' },
+  { label: 'order 7 hari', value: (p) => p.week.orders, format: 'count' },
+  { label: 'margin / order', value: (p) => (p.week.orders > 0 ? p.week.margin / p.week.orders : 0) },
+  { label: 'bonus 7 hari', value: (p) => -p.week.bonus },
   { label: 'saldo user', value: (p) => p.wallets.total, group: 'start', secret: true },
   { label: 'user bersaldo', value: (p) => p.wallets.users, format: 'count' },
 ]
 
 export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner?: boolean }) {
   const { projects } = stats
-  // A partner has no 7-day totals, so their composition bar uses today's net.
-  const shareOf = (source: OrderSource) => Math.max(0, partner ? projects[source].today.net : projects[source].week.net)
+  const shareOf = (source: OrderSource) => Math.max(0, projects[source].week.net)
   const shareTotal = shareOf('ping') + shareOf('nokosly')
   const pingShare = shareTotal > 0 ? shareOf('ping') / shareTotal : 0.5
 
@@ -77,7 +76,7 @@ export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner
 
       <div className="mt-auto flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between text-[11px] text-muted-foreground tabular-nums">
-          <span>{partner ? 'komposisi bersih hari ini' : 'komposisi bersih 7 hari'}</span>
+          <span>komposisi bersih 7 hari</span>
           <span>
             {Math.round(pingShare * 100)}% / {100 - Math.round(pingShare * 100)}%
           </span>
