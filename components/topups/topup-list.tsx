@@ -5,7 +5,7 @@ import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
 import { Secret } from '@/components/motion/secret'
-import { ENTER_EASE, haptic, revealInScroller } from '@/components/orders/touch'
+import { ENTER_EASE, haptic, revealInScroller, useScrollFold } from '@/components/orders/touch'
 import { TopupDetail } from '@/components/topups/topup-detail'
 import {
   ArrivalGlow,
@@ -209,6 +209,7 @@ export function TopupList({
   filtered,
   masked = false,
   onOpenChange,
+  onScrolledChange,
 }: {
   topups: FeedTopup[]
   now: string
@@ -216,9 +217,12 @@ export function TopupList({
   filtered: boolean
   masked?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Reports when the feed leaves or returns to its top, so the page can hand it the summary's height. */
+  onScrolledChange?: (scrolled: boolean) => void
 }) {
   const arrivals = useArrivals(topups)
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const handleScroll = useScrollFold(onScrolledChange)
   const nowMs = Date.parse(now)
 
   function toggle(key: string) {
@@ -276,6 +280,7 @@ export function TopupList({
       {topups.length > 0 ? (
         <ul
           data-scroller
+          onScroll={handleScroll}
           className={cn(
             'relative min-h-0 flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]',
             loading && 'opacity-50',

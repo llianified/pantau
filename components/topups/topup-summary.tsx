@@ -39,6 +39,49 @@ function conversion(summary: TopupFeed['summary']) {
   return created > 0 ? Math.round((Math.min(paid, created) / created) * 100) : null
 }
 
+function totalOf(summary: TopupFeed['summary'], key: Metric) {
+  return SOURCES.reduce((sum, s) => sum + (summary[s]?.[key] ?? 0), 0)
+}
+
+/** The summary squeezed into one tappable line while the full one is folded away; tapping scrolls the feed back up. */
+export function TopupMiniSummary({
+  summary,
+  masked = false,
+  onExpand,
+}: {
+  summary: TopupFeed['summary']
+  masked?: boolean
+  onExpand: () => void
+}) {
+  const issues = totalOf(summary, 'issues')
+  return (
+    <button
+      type="button"
+      onClick={onExpand}
+      aria-label="Tampilkan ringkasan lengkap"
+      className="flex h-8 w-full shrink-0 items-center gap-3 border border-dashed border-border px-2.5 text-[11px] text-muted-foreground lowercase tabular-nums transition-colors hover:border-foreground focus-visible:border-foreground focus-visible:outline-none pointer-coarse:h-9"
+    >
+      <span className="flex min-w-0 items-baseline gap-1.5">
+        <span className="truncate">masuk</span>
+        <span className="text-xs font-bold text-foreground">
+          <RollingNumber value={totalOf(summary, 'amount')} goodWhen="up" masked={masked} />
+        </span>
+      </span>
+      <span className="ml-auto flex shrink-0 items-baseline gap-1.5">
+        menunggu
+        <span className="font-bold text-foreground">{totalOf(summary, 'pending').toLocaleString('id-ID')}</span>
+      </span>
+      <span className={cn('flex shrink-0 items-baseline gap-1.5', issues > 0 && 'text-danger')}>
+        masalah
+        <span className="font-bold">{issues.toLocaleString('id-ID')}</span>
+      </span>
+      <span aria-hidden="true" className="shrink-0 text-foreground">
+        ↑
+      </span>
+    </button>
+  )
+}
+
 export function TopupSummaryBar({ summary, masked = false }: { summary: TopupFeed['summary']; masked?: boolean }) {
   const rate = conversion(summary)
 

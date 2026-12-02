@@ -5,7 +5,7 @@ import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
 import { OrderDetail } from '@/components/orders/order-detail'
-import { ENTER_EASE, haptic, revealInScroller } from '@/components/orders/touch'
+import { ENTER_EASE, haptic, revealInScroller, useScrollFold } from '@/components/orders/touch'
 import {
   ArrivalGlow,
   FOLD_PANEL,
@@ -24,9 +24,6 @@ const GRID =
   'lg:grid lg:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_6rem_6.5rem_8.5rem] lg:items-center lg:gap-3 xl:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1fr)_6rem_6.5rem_15rem]'
 
 const COLUMNS = ['waktu', 'layanan · negara', 'provider', 'user', 'nomor', 'harga', 'margin', 'status']
-
-// Roughly the height the folded summary hands to the list.
-const FOLD_HEADROOM = 240
 
 // Finished orders fade toward this floor over two hours; 0.7 keeps muted text above WCAG AA contrast on black.
 const DIM_FLOOR = 0.7
@@ -215,17 +212,8 @@ export function OrderList({
 }) {
   const arrivals = useArrivals(orders)
   const [openKey, setOpenKey] = useState<string | null>(null)
-  const scrolled = useRef(false)
+  const handleScroll = useScrollFold(onScrolledChange)
   const nowMs = Date.parse(now)
-
-  function handleScroll(event: React.UIEvent<HTMLUListElement>) {
-    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget
-    // Only fold when the list stays scrollable once it grows, or it would snap back to the top and unfold again.
-    const next = scrolled.current ? scrollTop > 2 : scrollTop > 24 && scrollHeight - clientHeight > FOLD_HEADROOM
-    if (next === scrolled.current) return
-    scrolled.current = next
-    onScrolledChange?.(next)
-  }
 
   function toggle(key: string) {
     const next = openKey === key ? null : key

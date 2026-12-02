@@ -1,7 +1,7 @@
 'use client'
 
 import type { Variants } from 'motion/react'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 export const ENTER_EASE = [0.16, 1, 0.3, 1] as const
 
@@ -56,6 +56,27 @@ export function useMediaQuery(query: string) {
 }
 
 /** Scrolls the nearest `[data-scroller]` just enough to bring `element` in, keeping its top edge visible. */
+// Roughly the height a folded page summary hands to the list below it.
+const FOLD_HEADROOM = 240
+
+/**
+ * Scroll handler for a feed list that reports when it leaves or returns to its top, so the page can fold its summary.
+ * It only folds when the list stays scrollable once it grows, or it would snap back to the top and unfold again.
+ */
+export function useScrollFold(onScrolledChange?: (scrolled: boolean) => void) {
+  const scrolled = useRef(false)
+  return useCallback(
+    (event: React.UIEvent<HTMLElement>) => {
+      const { scrollTop, scrollHeight, clientHeight } = event.currentTarget
+      const next = scrolled.current ? scrollTop > 2 : scrollTop > 24 && scrollHeight - clientHeight > FOLD_HEADROOM
+      if (next === scrolled.current) return
+      scrolled.current = next
+      onScrolledChange?.(next)
+    },
+    [onScrolledChange],
+  )
+}
+
 export function revealInScroller(element: HTMLElement, smooth: boolean) {
   const scroller = element.closest<HTMLElement>('[data-scroller]')
   if (!scroller) return
