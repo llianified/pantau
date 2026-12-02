@@ -6,7 +6,7 @@ import { formatDay, formatIDR } from '@/lib/format'
 import type { DailyPoint } from '@/lib/types'
 
 /** The last days as accordion rows, opened with the 3D fold so it can be judged next to the flat one. */
-export function FoldDemo({ daily, fold }: { daily: DailyPoint[]; fold: boolean }) {
+export function FoldDemo({ daily }: { daily: DailyPoint[] }) {
   const { openKey, toggle } = useAccordion<string>(null)
   const days = daily.slice(-4).reverse()
 
@@ -15,7 +15,6 @@ export function FoldDemo({ daily, fold }: { daily: DailyPoint[]; fold: boolean }
       {days.map((d) => (
         <AccordionItem
           key={d.day}
-          fold={fold}
           open={openKey === d.day}
           onToggle={() => toggle(d.day)}
           headerClassName="px-3 py-2.5 text-xs"

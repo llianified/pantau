@@ -8,8 +8,8 @@ import { OrderDetail } from '@/components/orders/order-detail'
 import { ENTER_EASE, haptic, revealInScroller } from '@/components/orders/touch'
 import {
   ArrivalGlow,
+  FOLD_PANEL,
   feedKey,
-  OPEN_TRANSITION,
   OpenRail,
   ToggleGlyph,
   useArrivals,
@@ -181,10 +181,7 @@ function OrderRow({
             role="region"
             aria-labelledby={headerId}
             className="overflow-hidden bg-secondary/30"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0, transition: { height: { ...OPEN_TRANSITION, duration: 0.32 }, opacity: { duration: 0.18 } } }}
-            transition={{ height: OPEN_TRANSITION, opacity: { duration: 0.2 } }}
+            {...FOLD_PANEL}
             onAnimationComplete={() => {
               if (open && itemRef.current) revealInScroller(itemRef.current, !reduceMotion)
             }}

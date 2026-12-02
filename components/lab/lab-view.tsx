@@ -7,7 +7,7 @@ import { DailyChart } from '@/components/dashboard/daily-chart'
 import { Panel, Swatch, Tag } from '@/components/dashboard/panel'
 import { TodayCard } from '@/components/dashboard/today-card'
 import { FoldDemo } from '@/components/lab/fold-demo'
-import { TiltPanel } from '@/components/lab/tilt-panel'
+import { TiltPanel } from '@/components/motion/tilt-panel'
 import { formatDay, formatIDR } from '@/lib/format'
 import type { Stats } from '@/lib/types'
 
@@ -24,7 +24,6 @@ const DailySkyline = dynamic(() => import('@/components/lab/daily-skyline').then
 export function LabView({ stats }: { stats: Stats }) {
   const reduceMotion = useReducedMotion() ?? false
   const [active, setActive] = useState<number | null>(null)
-  const [fold, setFold] = useState(true)
   const picked = active !== null ? stats.daily[active] : null
 
   return (
@@ -124,29 +123,16 @@ export function LabView({ stats }: { stats: Stats }) {
               </h2>
               <Tag tone="muted">hero card</Tag>
             </div>
-            <TiltPanel maxTilt={7}>
+            <TiltPanel maxTilt={7} touch>
               <TodayCard stats={stats} />
             </TiltPanel>
           </section>
 
-          <Panel
-            id="lab-fold"
-            title="d · accordion · fold 3d"
-            action={
-              <button
-                type="button"
-                aria-pressed={fold}
-                onClick={() => setFold((v) => !v)}
-                className="border border-border px-2 py-1 text-[11px] font-bold transition-colors hover:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
-              >
-                {fold ? 'fold: on' : 'fold: off'}
-              </button>
-            }
-          >
+          <Panel id="lab-fold" title="d · accordion · fold 3d" action={<Tag tone="success">live</Tag>}>
             <p className="text-xs text-pretty text-muted-foreground">
               # buka satu baris. detail berayun turun dari header, dipakai order, topup, saldo.
             </p>
-            <FoldDemo daily={stats.daily} fold={fold} />
+            <FoldDemo daily={stats.daily} />
           </Panel>
         </div>
       </main>
