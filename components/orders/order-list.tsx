@@ -5,7 +5,7 @@ import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
 import { OrderDetail } from '@/components/orders/order-detail'
-import { ENTER_EASE, haptic, revealInScroller, useScrollFold } from '@/components/orders/touch'
+import { haptic, revealInScroller, SYNC, useScrollFold } from '@/components/orders/touch'
 import {
   ArrivalGlow,
   FOLD_PANEL,
@@ -94,7 +94,7 @@ function OrderRow({
       )}
       initial={arrived && !reduceMotion ? { height: 0 } : false}
       animate={{ height: 'auto' }}
-      transition={{ duration: 0.45, ease: ENTER_EASE }}
+      transition={SYNC}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           event.stopPropagation()

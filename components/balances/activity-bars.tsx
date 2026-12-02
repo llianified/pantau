@@ -6,12 +6,11 @@ import { AccordionItem, DetailLine, DetailNote, useAccordion } from '@/component
 import { useIsPartner } from '@/components/viewer-context'
 import { Panel } from '@/components/dashboard/panel'
 import { secretText } from '@/components/motion/secret'
+import { SYNC } from '@/components/orders/touch'
 import { average, type BalanceSummary, formatPercent, share } from '@/lib/balance-summary'
 import { type ActivityId, IDLE_ACTIVITIES, SMALL_SIZES } from '@/lib/balance-types'
 import { formatIDR } from '@/lib/format'
 import { cn } from '@/lib/utils'
-
-const EASE = [0.16, 1, 0.3, 1] as const
 
 /** A partner's amounts are shares of the grand total, not rupiah, so every amount shows masked. */
 function useIDR() {
@@ -81,10 +80,11 @@ export function ActivityBars({ summary }: { summary: BalanceSummary }) {
                     className={cn('relative block h-4 bg-secondary lg:h-3', idle && 'outline outline-1 outline-danger/40')}
                   >
                     <motion.span
-                      className="flex h-full"
-                      initial={{ width: 0 }}
-                      animate={{ width: `${(row.total / max) * 100}%` }}
-                      transition={{ duration: 0.8, delay: 0.1 + index * 0.06, ease: EASE }}
+                      className="flex h-full origin-left transition-[width] duration-500 ease-out motion-reduce:transition-none"
+                      style={{ width: `${(row.total / max) * 100}%` }}
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={SYNC}
                     >
                       {SIZES_DESC.map((size) => {
                         const part = row.sizes[size.id].total

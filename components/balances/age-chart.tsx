@@ -3,7 +3,9 @@
 import { LayoutGroup, motion } from 'motion/react'
 import { useId } from 'react'
 import { Panel } from '@/components/dashboard/panel'
+import { BAR_SEGMENT, BAR_STACK } from '@/components/motion/bar-stack'
 import { secretText } from '@/components/motion/secret'
+import { SYNC } from '@/components/orders/touch'
 import { useScrub } from '@/components/touch/scrub'
 import { ScrubCursor, ScrubReadout } from '@/components/touch/scrub-parts'
 import { useIsPartner } from '@/components/viewer-context'
@@ -11,8 +13,6 @@ import { type BalanceSummary, formatCompactIDR, formatPercent, share } from '@/l
 import { AGE_WEEKS, IDLE_AFTER_DAYS } from '@/lib/balance-types'
 import { formatIDR } from '@/lib/format'
 import { cn } from '@/lib/utils'
-
-const BAR_SPRING = { type: 'spring', stiffness: 140, damping: 24 } as const
 
 // The first week bin whose every day is past the idle threshold.
 const FIRST_IDLE_WEEK = Math.ceil((IDLE_AFTER_DAYS + 1) / 7)
@@ -93,22 +93,20 @@ export function AgeChart({ summary }: { summary: BalanceSummary }) {
                 )}
               >
                 {scrub.index === i && <ScrubCursor />}
-                {big > 0 && (
-                  <motion.div
-                    className={idle ? 'bg-danger/70' : 'bg-foreground/70'}
-                    initial={{ height: 0 }}
-                    animate={{ height: `${(big / max) * 100}%` }}
-                    transition={{ ...BAR_SPRING, delay: 0.1 + i * 0.03 }}
-                  />
-                )}
-                {bin.small > 0 && (
-                  <motion.div
-                    className="hatch text-warning"
-                    initial={{ height: 0 }}
-                    animate={{ height: `${(bin.small / max) * 100}%` }}
-                    transition={{ ...BAR_SPRING, delay: 0.15 + i * 0.03 }}
-                  />
-                )}
+                <motion.div className={BAR_STACK} initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={SYNC}>
+                  {big > 0 && (
+                    <div
+                      className={cn(idle ? 'bg-danger/70' : 'bg-foreground/70', BAR_SEGMENT)}
+                      style={{ height: `${(big / max) * 100}%` }}
+                    />
+                  )}
+                  {bin.small > 0 && (
+                    <div
+                      className={cn('hatch text-warning', BAR_SEGMENT)}
+                      style={{ height: `${(bin.small / max) * 100}%` }}
+                    />
+                  )}
+                </motion.div>
               </div>
             )
           })}

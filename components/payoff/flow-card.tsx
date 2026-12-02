@@ -2,7 +2,7 @@
 
 import { motion } from 'motion/react'
 import { Panel, Row, Stat } from '@/components/dashboard/panel'
-import { ENTER_EASE } from '@/components/orders/touch'
+import { SYNC } from '@/components/orders/touch'
 import { AnimatedNumber, type NumberFormat } from '@/components/motion/animated-number'
 import { formatDateTime } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
@@ -57,7 +57,7 @@ export function FlowCard({ payoff }: { payoff: Payoff }) {
             className="flex shrink-0 items-center overflow-hidden whitespace-nowrap bg-foreground px-2 text-background"
             initial={{ width: 0 }}
             animate={{ width: `${pct}%` }}
-            transition={{ duration: 0.9, delay: 0.25, ease: ENTER_EASE }}
+            transition={SYNC}
           >
             gaji {pct}%
           </motion.span>

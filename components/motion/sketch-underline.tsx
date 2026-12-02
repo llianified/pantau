@@ -1,6 +1,7 @@
 'use client'
 
 import { motion, useReducedMotion } from 'motion/react'
+import { SYNC } from '@/components/orders/touch'
 import { cn } from '@/lib/utils'
 
 /** A slightly wobbly double stroke, like a pen underlining a figure twice; drawn in a 100 × 12 box and stretched to fit. */
@@ -21,7 +22,7 @@ export function SketchUnderline({ children, className }: { children: React.React
         preserveAspectRatio="none"
         className="pointer-events-none absolute inset-x-0 -bottom-2 h-2.5 w-full overflow-visible text-warning"
       >
-        {STROKES.map((d, index) => (
+        {STROKES.map((d) => (
           <motion.path
             key={d}
             d={d}
@@ -32,7 +33,7 @@ export function SketchUnderline({ children, className }: { children: React.React
             vectorEffect="non-scaling-stroke"
             initial={reduceMotion ? false : { pathLength: 0 }}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 0.45, delay: 0.5 + index * 0.25, ease: 'easeOut' }}
+            transition={SYNC}
           />
         ))}
       </svg>

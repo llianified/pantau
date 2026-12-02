@@ -4,7 +4,6 @@ import { logout } from '@/app/login/actions'
 import { HubMenu } from '@/components/dashboard/hub-menu'
 import type { HubPage, HubTabId } from '@/components/dashboard/hub-pages'
 import { Tag, type Tone } from '@/components/dashboard/panel'
-import { RefreshMeter } from '@/components/motion/refresh-meter'
 import { useHubPages } from '@/components/viewer-context'
 import { cn } from '@/lib/utils'
 
@@ -55,10 +54,8 @@ function HubNav({ page, preview }: { page: HubPage; preview: boolean }) {
 }
 
 export function DashboardHeader({
-  generatedAt,
   refreshing,
   hasError,
-  refreshSeconds,
   preview = false,
   page = 'dashboard',
   title = 'Pantau Hub',
@@ -67,10 +64,8 @@ export function DashboardHeader({
   nav = true,
 }: {
   nav?: boolean
-  generatedAt?: string
   refreshing: boolean
   hasError: boolean
-  refreshSeconds: number
   preview?: boolean
   page?: HubPage
   title?: string
@@ -122,8 +117,6 @@ export function DashboardHeader({
           <SessionAction preview={preview} />
         </div>
       </div>
-
-      <RefreshMeter cycleKey={generatedAt} seconds={refreshSeconds} status={status} />
     </header>
   )
 }

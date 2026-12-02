@@ -109,6 +109,9 @@
     position: fixed;
     inset: 0;
     pointer-events: none;
+    /* Its own compositor layer, so the full-screen overlay is painted once instead of on every scroll and animation. */
+    transform: translateZ(0);
+    contain: strict;
     background: repeating-linear-gradient(
       to bottom,
       transparent 0,

@@ -2,7 +2,7 @@
 
 import { LayoutGroup, motion, useAnimate, useReducedMotion } from 'motion/react'
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
-import { ENTER_EASE, haptic, SNAP_SPRING } from '@/components/orders/touch'
+import { haptic, SNAP_SPRING, SYNC } from '@/components/orders/touch'
 import { cn } from '@/lib/utils'
 
 export type TabDef<T extends string> = { readonly id: T; readonly label: string }
@@ -180,13 +180,13 @@ export function SwipePanes<T extends string>({
 export function TabPane<T extends string>({
   id,
   active,
-  order,
   className,
   children,
 }: {
   id: T
   active: T
-  order: number
+  /** Grid position; panes all enter together, so it no longer delays anything. */
+  order?: number
   className?: string
   children: React.ReactNode
 }) {
@@ -202,7 +202,7 @@ export function TabPane<T extends string>({
       animate(
         scope.current,
         reduceMotion ? { opacity: [0, 1] } : { opacity: [0, 1], x: [direction * 28, 0] },
-        { duration: 0.34, ease: ENTER_EASE },
+        SYNC,
       )
     }
     wasActive.current = isActive
@@ -217,7 +217,7 @@ export function TabPane<T extends string>({
       aria-labelledby={`tab-${id}`}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: order * 0.07, ease: ENTER_EASE }}
+      transition={SYNC}
       className={cn(
         'h-full min-h-0 flex-col overflow-y-auto overscroll-contain lg:flex',
         isActive ? 'flex' : 'hidden',

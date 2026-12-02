@@ -5,14 +5,13 @@ import { useId } from 'react'
 import { Legend } from '@/components/dashboard/finance-panels'
 import { Panel } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
+import { BAR_SEGMENT, BAR_STACK } from '@/components/motion/bar-stack'
+import { SYNC } from '@/components/orders/touch'
 import { ScrubCursor, ScrubReadout } from '@/components/touch/scrub-parts'
 import { useScrub } from '@/components/touch/scrub'
 import type { FinanceDay } from '@/lib/finance-types'
 import { formatDay, formatIDR } from '@/lib/format'
 import { cn } from '@/lib/utils'
-
-// Critically damped so the tallest bar settles on the top gridline instead of overshooting it.
-const BAR_SPRING = { type: 'spring', stiffness: 140, damping: 24 } as const
 
 /** Each bar is the day's omzet: provider cost at the bottom, then what is left after bonus, then the bonus on top. */
 function split(d: FinanceDay) {
@@ -90,7 +89,6 @@ export function FinanceDailyChart({ days, partner = false }: { days: FinanceDay[
               const isToday = i === lastIndex
               const breathe = isToday && !reduceMotion
               const lit = scrub.index === null ? isToday : scrub.index === i
-              const delay = 0.1 + i * (days.length > 14 ? 0.015 : 0.03)
               return (
                 <motion.div
                   key={d.day}
@@ -102,30 +100,31 @@ export function FinanceDailyChart({ days, partner = false }: { days: FinanceDay[
                   transition={breathe ? { duration: 2.4, repeat: Infinity, ease: 'easeInOut' } : undefined}
                 >
                   {scrub.index === i && <ScrubCursor />}
-                  {bonus > 0 && (
-                    <motion.div
-                      className={cn('bg-danger transition-opacity duration-150', !lit && 'opacity-50')}
-                      initial={{ height: 0 }}
-                      animate={{ height: `${(bonus / max) * 100}%` }}
-                      transition={{ ...BAR_SPRING, delay: delay + 0.1 }}
-                    />
-                  )}
-                  {net > 0 && (
-                    <motion.div
-                      className="hatch border border-b-0 border-current"
-                      initial={{ height: 0 }}
-                      animate={{ height: `${(net / max) * 100}%` }}
-                      transition={{ ...BAR_SPRING, delay: delay + 0.05 }}
-                    />
-                  )}
-                  {cost > 0 && (
-                    <motion.div
-                      className="bg-current"
-                      initial={{ height: 0 }}
-                      animate={{ height: `${(cost / max) * 100}%` }}
-                      transition={{ ...BAR_SPRING, delay }}
-                    />
-                  )}
+                  <motion.div
+                    className={BAR_STACK}
+                    initial={reduceMotion ? false : { scaleY: 0 }}
+                    animate={{ scaleY: 1 }}
+                    transition={SYNC}
+                  >
+                    {bonus > 0 && (
+                      <div
+                        className={cn(
+                          'shrink-0 bg-danger [transition:height_500ms_ease-out,opacity_150ms] motion-reduce:transition-none',
+                          !lit && 'opacity-50',
+                        )}
+                        style={{ height: `${(bonus / max) * 100}%` }}
+                      />
+                    )}
+                    {net > 0 && (
+                      <div
+                        className={cn('hatch border border-b-0 border-current', BAR_SEGMENT)}
+                        style={{ height: `${(net / max) * 100}%` }}
+                      />
+                    )}
+                    {cost > 0 && (
+                      <div className={cn('bg-current', BAR_SEGMENT)} style={{ height: `${(cost / max) * 100}%` }} />
+                    )}
+                  </motion.div>
                 </motion.div>
               )
             })}

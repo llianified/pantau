@@ -9,7 +9,7 @@ import { OrderFilters } from '@/components/orders/order-filters'
 import { OrderInsights } from '@/components/orders/order-insights'
 import { OrderList } from '@/components/orders/order-list'
 import { OrderMiniSummary, OrderSummary } from '@/components/orders/order-summary'
-import { useMediaQuery } from '@/components/orders/touch'
+import { SYNC, useMediaQuery } from '@/components/orders/touch'
 import {
   DEFAULT_FEED_QUERY,
   type FeedQuery,
@@ -109,10 +109,8 @@ export function OrderFeedView({
     <MotionConfig reducedMotion="user">
       <main ref={mainRef} className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
         <DashboardHeader
-          generatedAt={data?.generatedAt}
           refreshing={isValidating}
           hasError={Boolean(error) || sourceErrors.length > 0}
-          refreshSeconds={REFRESH_MS / 1000}
           preview={preview}
           page="order"
           title="Order Live"
@@ -139,7 +137,7 @@ export function OrderFeedView({
               animate={
                 foldSummary ? { height: 0, opacity: 0, marginBottom: -12 } : { height: 'auto', opacity: 1, marginBottom: 0 }
               }
-              transition={{ type: 'spring', duration: 0.5, bounce: 0 }}
+              transition={SYNC}
               inert={foldSummary}
             >
               <OrderSummary summary={data.summary} />
@@ -153,7 +151,7 @@ export function OrderFeedView({
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: 'auto', opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  transition={{ type: 'spring', duration: 0.5, bounce: 0 }}
+                  transition={SYNC}
                 >
                   <OrderMiniSummary summary={data.summary} onExpand={scrollFeedToTop} />
                 </motion.div>

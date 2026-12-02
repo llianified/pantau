@@ -2,27 +2,18 @@
 
 import { type HTMLMotionProps, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
-import { ENTER_EASE } from '@/components/orders/touch'
+import { ENTER_EASE, SYNC } from '@/components/orders/touch'
 import { cn } from '@/lib/utils'
 
-export const OPEN_TRANSITION = { type: 'spring', duration: 0.5, bounce: 0 } as const
+export const OPEN_TRANSITION = SYNC
 
-/** A detail panel that grows and swings down from its row header like a hinged flap. */
+/** A detail panel that grows and swings down from its row header like a hinged flap; every property on one clock. */
 export const FOLD_PANEL = {
   style: { transformOrigin: 'top', transformPerspective: 700 },
   initial: { height: 0, opacity: 0, rotateX: -80 },
   animate: { height: 'auto', opacity: 1, rotateX: 0 },
-  exit: {
-    height: 0,
-    opacity: 0,
-    rotateX: -80,
-    transition: {
-      height: { ...OPEN_TRANSITION, duration: 0.32 },
-      opacity: { duration: 0.18 },
-      rotateX: { ...OPEN_TRANSITION, duration: 0.3 },
-    },
-  },
-  transition: { height: OPEN_TRANSITION, opacity: { duration: 0.2 }, rotateX: OPEN_TRANSITION },
+  exit: { height: 0, opacity: 0, rotateX: -80 },
+  transition: SYNC,
 } satisfies HTMLMotionProps<'div'>
 
 /** A plus that turns into a cross; the frame stays square so the column edge never wobbles. */
@@ -41,7 +32,7 @@ export function ToggleGlyph({ open }: { open: boolean }) {
         className="block text-[13px] leading-none font-bold"
         initial={false}
         animate={{ rotate: open ? 135 : 0 }}
-        transition={{ type: 'spring', stiffness: 520, damping: 26 }}
+        transition={SYNC}
       >
         +
       </motion.span>
