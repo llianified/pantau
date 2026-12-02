@@ -129,27 +129,29 @@ export function DailyChart({ stats }: { stats: Stats }) {
         </div>
       </div>
 
-      <table className="sr-only">
-        <caption>Margin harian Ping dan Nokosly</caption>
-        <thead>
-          <tr>
-            <th scope="col">Tanggal</th>
-            <th scope="col">Ping</th>
-            <th scope="col">Nokosly</th>
-            <th scope="col">Bonus</th>
-          </tr>
-        </thead>
-        <tbody>
-          {daily.map((d) => (
-            <tr key={d.day}>
-              <th scope="row">{formatDay(d.day)}</th>
-              <td>{formatIDR(d.ping)}</td>
-              <td>{formatIDR(d.nokosly)}</td>
-              <td>{formatIDR(-(d.pingBonus + d.nokoslyBonus))}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Margin harian Ping dan Nokosly</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tanggal</th>
+              <th scope="col">Ping</th>
+              <th scope="col">Nokosly</th>
+              <th scope="col">Bonus</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {daily.map((d) => (
+              <tr key={d.day}>
+                <th scope="row">{formatDay(d.day)}</th>
+                <td>{formatIDR(d.ping)}</td>
+                <td>{formatIDR(d.nokosly)}</td>
+                <td>{formatIDR(-(d.pingBonus + d.nokoslyBonus))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Panel>
   )
 }

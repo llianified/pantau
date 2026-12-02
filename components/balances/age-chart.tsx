@@ -127,27 +127,29 @@ export function AgeChart({ summary }: { summary: BalanceSummary }) {
         </div>
       </div>
 
-      <table className="sr-only">
-        <caption>Saldo user per minggu sejak transaksi terakhir</caption>
-        <thead>
-          <tr>
-            <th scope="col">Minggu</th>
-            <th scope="col">User</th>
-            <th scope="col">Total saldo</th>
-            <th scope="col">Saldo di bawah 5rb</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ages.map((bin) => (
-            <tr key={bin.week}>
-              <th scope="row">{weekLabel(bin.week)}</th>
-              <td>{bin.users}</td>
-              <td>{idr(bin.total)}</td>
-              <td>{idr(bin.small)}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Saldo user per minggu sejak transaksi terakhir</caption>
+          <thead>
+            <tr>
+              <th scope="col">Minggu</th>
+              <th scope="col">User</th>
+              <th scope="col">Total saldo</th>
+              <th scope="col">Saldo di bawah 5rb</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {ages.map((bin) => (
+              <tr key={bin.week}>
+                <th scope="row">{weekLabel(bin.week)}</th>
+                <td>{bin.users}</td>
+                <td>{idr(bin.total)}</td>
+                <td>{idr(bin.small)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Panel>
   )
 }

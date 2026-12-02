@@ -146,33 +146,35 @@ export function FinanceDailyChart({ days, partner = false }: { days: FinanceDay[
         </div>
       </div>
 
-      <table className="sr-only">
-        <caption>Keuangan harian Ping</caption>
-        <thead>
-          <tr>
-            <th scope="col">Tanggal</th>
-            <th scope="col">Omzet</th>
-            <th scope="col">Modal</th>
-            <th scope="col">Bonus</th>
-            <th scope="col">Bersih</th>
-            <th scope="col">Order</th>
-            <th scope="col">Topup dibayar</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((d) => (
-            <tr key={d.day}>
-              <th scope="row">{formatDay(d.day)}</th>
-              <td>{formatIDR(d.revenue)}</td>
-              <td>{formatIDR(-d.cost)}</td>
-              <td>{formatIDR(-(d.promo + d.correction))}</td>
-              <td>{formatIDR(netOf(d))}</td>
-              <td>{d.orders}</td>
-              <td>{`${d.topupPaid} · ${partner ? 'nominal disembunyikan' : formatIDR(d.topupAmount)}`}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Keuangan harian Ping</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tanggal</th>
+              <th scope="col">Omzet</th>
+              <th scope="col">Modal</th>
+              <th scope="col">Bonus</th>
+              <th scope="col">Bersih</th>
+              <th scope="col">Order</th>
+              <th scope="col">Topup dibayar</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {days.map((d) => (
+              <tr key={d.day}>
+                <th scope="row">{formatDay(d.day)}</th>
+                <td>{formatIDR(d.revenue)}</td>
+                <td>{formatIDR(-d.cost)}</td>
+                <td>{formatIDR(-(d.promo + d.correction))}</td>
+                <td>{formatIDR(netOf(d))}</td>
+                <td>{d.orders}</td>
+                <td>{`${d.topupPaid} · ${partner ? 'nominal disembunyikan' : formatIDR(d.topupAmount)}`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Panel>
   )
 }
