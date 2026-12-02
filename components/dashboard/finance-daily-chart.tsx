@@ -23,7 +23,7 @@ function split(d: FinanceDay) {
 
 const netOf = (d: FinanceDay) => d.revenue - d.cost - d.promo - d.correction
 
-export function FinanceDailyChart({ days }: { days: FinanceDay[] }) {
+export function FinanceDailyChart({ days, partner = false }: { days: FinanceDay[]; partner?: boolean }) {
   const reduceMotion = useReducedMotion()
   const uid = useId()
   const scrub = useScrub(days.length)
@@ -168,7 +168,7 @@ export function FinanceDailyChart({ days }: { days: FinanceDay[] }) {
               <td>{formatIDR(-(d.promo + d.correction))}</td>
               <td>{formatIDR(netOf(d))}</td>
               <td>{d.orders}</td>
-              <td>{`${d.topupPaid} · ${formatIDR(d.topupAmount)}`}</td>
+              <td>{`${d.topupPaid} · ${partner ? 'nominal disembunyikan' : formatIDR(d.topupAmount)}`}</td>
             </tr>
           ))}
         </tbody>

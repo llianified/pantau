@@ -32,7 +32,7 @@ export const HUB_TABS = [
 
 export type HubTabId = (typeof HUB_TABS)[number]['id']
 
-/** A friend sees every hub tab; user balance amounts show masked, keuangan shows as it is by the owner's choice. */
+/** A friend sees every hub tab; user balance amounts and keuangan's topup amounts show masked. */
 const PARTNER_TAB_IDS: readonly HubTabId[] = ['hari-ini', 'proyek', 'grafik', 'saldo', 'keuangan']
 
 export function hubTabsFor(partner: boolean) {

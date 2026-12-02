@@ -52,7 +52,7 @@ function PeriodSwitch({ value, onChange }: { value: FinancePeriodId; onChange: (
   )
 }
 
-export function FinanceCard({ endpoint }: { endpoint: string }) {
+export function FinanceCard({ endpoint, partner = false }: { endpoint: string; partner?: boolean }) {
   const [periodId, setPeriodId] = useState<FinancePeriodId>('7-hari')
   const { data, error } = useSWR(endpoint, fetchFinance, { refreshInterval: REFRESH_MS, keepPreviousData: true })
   const period = data?.periods[periodId]
@@ -74,9 +74,9 @@ export function FinanceCard({ endpoint }: { endpoint: string }) {
 
       {data && period && summary ? (
         <div className="grid content-start gap-2 lg:grid-cols-3">
-          <FinanceDailyChart days={data.daily.slice(-chartDays(periodId))} />
+          <FinanceDailyChart days={data.daily.slice(-chartDays(periodId))} partner={partner} />
           <SalesPanel period={period} summary={summary} />
-          <TopupPanel period={period} summary={summary} />
+          <TopupPanel period={period} summary={summary} partner={partner} />
           <BonusPanel period={period} summary={summary} vouchersAvailable={data.vouchersAvailable} />
         </div>
       ) : (

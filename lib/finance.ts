@@ -115,7 +115,14 @@ export async function getFinance(now = new Date()): Promise<Finance> {
   return { generatedAt: now.toISOString(), periods: byPeriod, daily, vouchersAvailable: vouchers[0]?.available ?? 0 }
 }
 
-/** By the owner's choice a partner sees the keuangan figures as they are; this is where to mask them later. */
-export function financeForViewer(finance: Finance, _role: Role): Finance {
-  return finance
+/**
+ * A partner sees the keuangan tab like the owner, except the rupiah paid in topups: those sums never leave the server
+ * for them, so the konversi topup panel shows them masked. Topup counts and the conversion rate stay exact.
+ */
+export function financeForViewer(finance: Finance, role: Role | null): Finance {
+  if (role === 'owner') return finance
+  const periods = Object.fromEntries(
+    Object.entries(finance.periods).map(([id, period]) => [id, { ...period, topups: { ...period.topups, paidAmount: 0 } }]),
+  ) as Record<FinancePeriodId, FinancePeriod>
+  return { ...finance, periods, daily: finance.daily.map((day) => ({ ...day, topupAmount: 0 })) }
 }

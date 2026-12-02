@@ -81,7 +81,8 @@ export function SalesPanel({ period, summary }: { period: FinancePeriod; summary
   )
 }
 
-export function TopupPanel({ period, summary }: { period: FinancePeriod; summary: Summary }) {
+/** A partner gets the rupiah amounts blanked by the server, so they show masked; counts and conversion stay. */
+export function TopupPanel({ period, summary, partner = false }: { period: FinancePeriod; summary: Summary; partner?: boolean }) {
   const { topups } = period
   return (
     <Panel id="fin-topup-title" title="konversi topup · ping" bodyClassName="gap-3">
@@ -111,10 +112,10 @@ export function TopupPanel({ period, summary }: { period: FinancePeriod; summary
         />
       </div>
       <div className="flex flex-col">
-        <Row label={`dibayar · ${count(topups.paid)}`} value={<AnimatedNumber value={topups.paidAmount} />} />
+        <Row label={`dibayar · ${count(topups.paid)}`} value={<AnimatedNumber value={topups.paidAmount} masked={partner} />} />
         <Row label="kedaluwarsa" value={<AnimatedNumber value={topups.expired} format="count" />} />
         <Row label="gagal" value={<AnimatedNumber value={topups.failed} format="count" />} />
-        <Row label="rata-rata topup" value={<AnimatedNumber value={summary.averageTopup} />} total />
+        <Row label="rata-rata topup" value={<AnimatedNumber value={summary.averageTopup} masked={partner} />} total />
       </div>
       <p className="mt-auto text-[11px] text-muted-foreground text-pretty">
         {`# tidak dihitung: ${topups.replaced.toLocaleString('id-ID')} QRIS diganti user`}

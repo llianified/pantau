@@ -3,7 +3,7 @@ export const PARTNER_HOME = '/investasi'
 /**
  * Pages a partner may open, laid out like the owner's with user balance amounts masked. Each page's API strips those
  * figures on the server before they leave it (statsForViewer, orderFeedForViewer, topupFeedForViewer, balancesForViewer,
- * sharingForViewer and financeForViewer, which by the owner's choice mask nothing on investasi and the hub's keuangan tab). Gaji stays owner-only, so it and its API are missing here on purpose. A new page or API stays
+ * sharingForViewer, which by the owner's choice masks nothing on investasi, and financeForViewer, which masks only the topup amounts on the hub's keuangan tab). Gaji stays owner-only, so it and its API are missing here on purpose. A new page or API stays
  * owner-only until it is added here together with its own *ForViewer filter.
  */
 const PARTNER_PATHS = new Set([

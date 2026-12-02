@@ -104,7 +104,7 @@ export function Dashboard({
                 <BalancesCard stats={data} saldoHref={preview ? '/dev/saldo' : '/saldo'} partner={partner} />
               </TabPane>
               <TabPane id="keuangan" order={4} active={tab} className="lg:col-span-12 lg:col-start-1 lg:row-start-3 lg:h-auto lg:overflow-visible">
-                <FinanceCard endpoint={financeEndpoint} />
+                <FinanceCard endpoint={financeEndpoint} partner={partner} />
               </TabPane>
             </SwipePanes>
             <DashboardTabs tabs={tabs} active={tab} onChange={setTab} />
