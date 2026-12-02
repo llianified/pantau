@@ -52,6 +52,8 @@ export type ProjectStats = {
   yesterday: Period
   /** The last 7 complete days, today excluded. */
   week: Period
+  /** The 7 complete days before `week`, to tell whether the week is up or down. */
+  prevWeek: Period
   wallets: { total: number; users: number }
 }
 
@@ -66,6 +68,7 @@ export type Stats = {
     today: Period
     yesterday: Period
     week: Period
+    prevWeek: Period
     avgNetPerDay: number
   }
   liabilities: {
