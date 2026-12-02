@@ -36,7 +36,7 @@ function SplitBar({ parts }: { parts: { value: number; className: string }[] }) 
   )
 }
 
-function Legend({ items }: { items: { label: string; className: string }[] }) {
+export function Legend({ items }: { items: { label: string; className: string }[] }) {
   return (
     <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
       {items.map((item) => (

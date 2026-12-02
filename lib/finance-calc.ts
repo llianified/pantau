@@ -31,6 +31,17 @@ export function bonusLines(rows: LedgerBonusRow[]): BonusLine[] {
   return [...lines.values()].sort((a, b) => (a.kind === b.kind ? b.amount - a.amount : a.kind === 'promo' ? -1 : 1))
 }
 
+/** Totals a set of ledger bonus rows into promo spend and corrections, using the same labels as the bonus lines. */
+export function bonusTotals(rows: LedgerBonusRow[]) {
+  let promo = 0
+  let correction = 0
+  for (const line of bonusLines(rows)) {
+    if (line.kind === 'promo') promo += line.amount
+    else correction += line.amount
+  }
+  return { promo, correction }
+}
+
 function percentOf(part: number, whole: number) {
   return whole > 0 ? (part / whole) * 100 : null
 }

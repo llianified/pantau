@@ -20,10 +20,24 @@ export type FinancePeriod = {
   bonus: BonusLine[]
 }
 
+/** One WIB day of Ping's sales, bonus spend and paid topups, in rupiah. */
+export type FinanceDay = {
+  day: string
+  orders: number
+  revenue: number
+  cost: number
+  promo: number
+  correction: number
+  topupPaid: number
+  topupAmount: number
+}
+
 /** Ping's money flows for the hub's keuangan tab. Every figure is a sum or a count; no user rows. */
 export type Finance = {
   generatedAt: string
   periods: Record<FinancePeriodId, FinancePeriod>
+  /** The last 30 WIB days, oldest first, today last; days without activity are zero. */
+  daily: FinanceDay[]
   /** Mission vouchers still waiting to be used, a promo cost that has not landed yet. */
   vouchersAvailable: number
 }

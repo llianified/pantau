@@ -1,14 +1,29 @@
 import { pingDb } from '@/lib/db'
-import { bonusLines, type LedgerBonusRow } from '@/lib/finance-calc'
-import { FINANCE_PERIODS, type Finance, type FinancePeriod, type FinancePeriodId } from '@/lib/finance-types'
+import { bonusLines, bonusTotals, type LedgerBonusRow } from '@/lib/finance-calc'
+import {
+  FINANCE_PERIODS,
+  type Finance,
+  type FinanceDay,
+  type FinancePeriod,
+  type FinancePeriodId,
+} from '@/lib/finance-types'
+import { addDays } from '@/lib/format'
 import { startOfTodayInJakarta } from '@/lib/order-types'
 import type { Role } from '@/lib/session'
 
 const DAY_MS = 86_400_000
+const DAILY_DAYS = 30
 
 type SalesRow = { id: FinancePeriodId; orders: number; revenue: number; cost: number }
 type TopupRow = { id: FinancePeriodId; paid: number; paid_amount: number; expired: number; failed: number; replaced: number; pending: number }
 type BonusRow = LedgerBonusRow & { id: FinancePeriodId }
+type DailySalesRow = { day: string; orders: number; revenue: number; cost: number }
+type DailyTopupRow = { day: string; paid: number; amount: number }
+type DailyBonusRow = LedgerBonusRow & { day: string }
+
+function jakartaDay(now: Date) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(now)
+}
 
 /** Ping's sales, topup outcomes and bonus spend for today and the last 7 and 30 days (WIB days, today included). */
 export async function getFinance(now = new Date()): Promise<Finance> {
@@ -18,7 +33,7 @@ export async function getFinance(now = new Date()): Promise<Finance> {
   const periods = sql`with p(id, since) as (values
     ('hari-ini', ${hariIni}::timestamptz), ('7-hari', ${tujuh}::timestamptz), ('30-hari', ${tigaPuluh}::timestamptz))`
 
-  const [sales, topups, bonus, vouchers] = await Promise.all([
+  const [sales, topups, bonus, vouchers, dailySales, dailyTopups, dailyBonus] = await Promise.all([
     sql<SalesRow[]>`${periods}
       select p.id, count(o.id)::int as orders,
         coalesce(sum(o.price_idr), 0)::float8 as revenue,
@@ -42,7 +57,38 @@ export async function getFinance(now = new Date()): Promise<Finance> {
     sql<{ available: number }[]>`
       select count(*)::int as available from mission_vouchers
       where status = 'AVAILABLE' and (expires_at is null or expires_at > now())`,
+    sql<DailySalesRow[]>`
+      select to_char((completed_at at time zone 'Asia/Jakarta')::date, 'YYYY-MM-DD') as day, count(*)::int as orders,
+        coalesce(sum(price_idr), 0)::float8 as revenue,
+        coalesce(sum(provider_cost_usd * fx_rate), 0)::float8 as cost
+      from orders where status = 'COMPLETED' and completed_at >= ${tigaPuluh}
+      group by 1`,
+    sql<DailyTopupRow[]>`
+      select to_char((created_at at time zone 'Asia/Jakarta')::date, 'YYYY-MM-DD') as day, count(*)::int as paid,
+        coalesce(sum(coalesce(total_amount, requested_amount)), 0)::float8 as amount
+      from payments where status = 'PAID' and created_at >= ${tigaPuluh}
+      group by 1`,
+    sql<DailyBonusRow[]>`
+      select to_char((created_at at time zone 'Asia/Jakarta')::date, 'YYYY-MM-DD') as day,
+        type::text as type, reference_type as ref, count(*)::int as count, coalesce(sum(amount), 0)::float8 as amount
+      from wallet_ledger where type in ('ADJUSTMENT', 'REFUND') and created_at >= ${tigaPuluh}
+      group by 1, 2, 3`,
   ])
+
+  const todayIso = jakartaDay(now)
+  const daily = Array.from({ length: DAILY_DAYS }, (_, i) => addDays(todayIso, i - DAILY_DAYS + 1)).map((day): FinanceDay => {
+    const s = dailySales.find((row) => row.day === day)
+    const t = dailyTopups.find((row) => row.day === day)
+    return {
+      day,
+      orders: s?.orders ?? 0,
+      revenue: s?.revenue ?? 0,
+      cost: s?.cost ?? 0,
+      ...bonusTotals(dailyBonus.filter((row) => row.day === day)),
+      topupPaid: t?.paid ?? 0,
+      topupAmount: t?.amount ?? 0,
+    }
+  })
 
   const byPeriod = Object.fromEntries(
     FINANCE_PERIODS.map(({ id }): [FinancePeriodId, FinancePeriod] => {
@@ -66,7 +112,7 @@ export async function getFinance(now = new Date()): Promise<Finance> {
     }),
   ) as Record<FinancePeriodId, FinancePeriod>
 
-  return { generatedAt: now.toISOString(), periods: byPeriod, vouchersAvailable: vouchers[0]?.available ?? 0 }
+  return { generatedAt: now.toISOString(), periods: byPeriod, daily, vouchersAvailable: vouchers[0]?.available ?? 0 }
 }
 
 /** By the owner's choice a partner sees the keuangan figures as they are; this is where to mask them later. */

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import useSWR from 'swr'
+import { FinanceDailyChart } from '@/components/dashboard/finance-daily-chart'
 import { BonusPanel, SalesPanel, TopupPanel } from '@/components/dashboard/finance-panels'
 import { summarizeFinance } from '@/lib/finance-calc'
 import { FINANCE_PERIODS, type Finance, type FinancePeriodId } from '@/lib/finance-types'
@@ -9,6 +10,12 @@ import { cn } from '@/lib/utils'
 
 // These sums span up to 30 days, so they refresh slower than the hub's live 5-second figures.
 const REFRESH_MS = 30_000
+
+/** A single day has nothing to compare against, so "hari ini" still charts the week it ends. */
+function chartDays(periodId: FinancePeriodId) {
+  const days = FINANCE_PERIODS.find((period) => period.id === periodId)?.days ?? 7
+  return Math.max(7, days)
+}
 
 async function fetchFinance(url: string): Promise<Finance> {
   const res = await fetch(url, { cache: 'no-store' })
@@ -67,6 +74,7 @@ export function FinanceCard({ endpoint }: { endpoint: string }) {
 
       {data && period && summary ? (
         <div className="grid content-start gap-2 lg:grid-cols-3">
+          <FinanceDailyChart days={data.daily.slice(-chartDays(periodId))} />
           <SalesPanel period={period} summary={summary} />
           <TopupPanel period={period} summary={summary} />
           <BonusPanel period={period} summary={summary} vouchersAvailable={data.vouchersAvailable} />
