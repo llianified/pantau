@@ -30,6 +30,8 @@ const PARTNER_PATHS = new Set([
   '/api/saldo',
   '/api/investasi',
   '/api/keuangan',
+  // The hub's jam ramai heatmap; busyHoursForViewer cuts it to PARTNER_HISTORY_DAYS.
+  '/api/jam-ramai',
 ])
 
 export function isPartnerPath(pathname: string) {
