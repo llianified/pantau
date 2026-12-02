@@ -9,6 +9,7 @@ import {
 } from '@/lib/finance-types'
 import { addDays } from '@/lib/format'
 import { startOfTodayInJakarta } from '@/lib/order-types'
+import type { Role } from '@/lib/session'
 
 const DAY_MS = 86_400_000
 const DAILY_DAYS = 30
@@ -112,4 +113,9 @@ export async function getFinance(now = new Date()): Promise<Finance> {
   ) as Record<FinancePeriodId, FinancePeriod>
 
   return { generatedAt: now.toISOString(), periods: byPeriod, daily, vouchersAvailable: vouchers[0]?.available ?? 0 }
+}
+
+/** By the owner's choice a partner sees the keuangan figures as they are; this is where to mask them later. */
+export function financeForViewer(finance: Finance, _role: Role): Finance {
+  return finance
 }

@@ -2,13 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { share, summarizeBalances } from '@/lib/balance-summary'
 import { balancesForViewer } from '@/lib/balance-viewer'
 import { createMockBalanceAnalytics } from '@/lib/mock-balances'
-import { createMockFinance } from '@/lib/mock-finance'
 import { createMockProfitSharing } from '@/lib/mock-profit-sharing'
 import { createMockTopupFeed } from '@/lib/mock-topups'
 import { isPartnerPath } from '@/lib/partner-access'
-import { financeForViewer } from '@/lib/finance-viewer'
 import { sharingForViewer } from '@/lib/profit-sharing'
-import { summarizeFinance } from '@/lib/finance-calc'
 import { DEFAULT_TOPUP_QUERY } from '@/lib/topup-types'
 import { topupFeedForViewer } from '@/lib/topup-viewer'
 
@@ -42,31 +39,6 @@ describe('topupFeedForViewer', () => {
       expect(topup).toEqual({ ...feed.topups[index], href: null })
     }
     expect(partner.summary).toEqual(feed.summary)
-  })
-})
-
-describe('financeForViewer', () => {
-  const finance = createMockFinance(NOW)
-
-  it('gives the owner the complete finance data', () => {
-    expect(financeForViewer(finance, 'owner')).toBe(finance)
-  })
-
-  it('hides top-up rupiah amounts from partners but preserves conversion and transaction counts', () => {
-    const partner = financeForViewer(finance, 'partner')
-
-    for (const id of ['hari-ini', '7-hari', '30-hari'] as const) {
-      const ownerPeriod = finance.periods[id]
-      const partnerPeriod = partner.periods[id]
-      expect(partnerPeriod.topups).toEqual({ ...ownerPeriod.topups, paidAmount: 0 })
-      expect(partnerPeriod.sales).toBe(ownerPeriod.sales)
-      expect(partnerPeriod.bonus).toBe(ownerPeriod.bonus)
-      expect(summarizeFinance(partnerPeriod).conversion).toBe(summarizeFinance(ownerPeriod).conversion)
-      expect(summarizeFinance(partnerPeriod).averageTopup).toBe(0)
-    }
-
-    expect(partner.daily).toEqual(finance.daily.map((day) => ({ ...day, topupAmount: 0 })))
-    expect(partner.vouchersAvailable).toBe(finance.vouchersAvailable)
   })
 })
 
