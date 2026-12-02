@@ -4,7 +4,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { useRef, useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
-import { useMediaQuery } from '@/components/orders/touch'
+import { SYNC, useMediaQuery } from '@/components/orders/touch'
 import { TopupFilters } from '@/components/topups/topup-filters'
 import { TopupList } from '@/components/topups/topup-list'
 import { TopupMiniSummary, TopupSummaryBar } from '@/components/topups/topup-summary'
@@ -75,10 +75,8 @@ export function TopupFeedView({
     <MotionConfig reducedMotion="user">
       <main ref={mainRef} className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
         <DashboardHeader
-          generatedAt={data?.generatedAt}
           refreshing={isValidating}
           hasError={Boolean(error) || sourceErrors.length > 0}
-          refreshSeconds={REFRESH_MS / 1000}
           preview={preview}
           page="topup"
           title="Topup Live"
@@ -103,7 +101,7 @@ export function TopupFeedView({
               animate={
                 foldSummary ? { height: 0, opacity: 0, marginBottom: -12 } : { height: 'auto', opacity: 1, marginBottom: 0 }
               }
-              transition={{ type: 'spring', duration: 0.5, bounce: 0 }}
+              transition={SYNC}
               inert={foldSummary}
             >
               <TopupSummaryBar summary={data.summary} masked={data.amountsHidden} />
@@ -116,7 +114,7 @@ export function TopupFeedView({
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: 'auto', opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  transition={{ type: 'spring', duration: 0.5, bounce: 0 }}
+                  transition={SYNC}
                 >
                   <TopupMiniSummary summary={data.summary} masked={data.amountsHidden} onExpand={scrollFeedToTop} />
                 </motion.div>

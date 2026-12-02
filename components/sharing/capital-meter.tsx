@@ -1,6 +1,7 @@
 'use client'
 
 import { motion, useReducedMotion } from 'motion/react'
+import { SYNC } from '@/components/orders/touch'
 import { formatUSD } from '@/lib/format'
 
 const SEGMENTS = 24
@@ -48,8 +49,8 @@ export function CapitalMeter({ label, remainingUsd, depositUsd }: { label: strin
                 animate={{ opacity: lit ? (edge ? [1, 0.4, 1] : 1) : 0.15 }}
                 transition={
                   edge
-                    ? { duration: 1.4, repeat: Infinity, ease: 'easeInOut', delay: 0.15 + i * 0.02 }
-                    : { duration: 0.25, delay: lit ? 0.15 + i * 0.02 : 0 }
+                    ? { duration: 1.4, repeat: Infinity, ease: 'easeInOut' }
+                    : SYNC
                 }
               />
             )

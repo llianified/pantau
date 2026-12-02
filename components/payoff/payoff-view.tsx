@@ -58,10 +58,8 @@ export function PayoffView({
     <MotionConfig reducedMotion="user">
       <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
         <DashboardHeader
-          generatedAt={data?.generatedAt}
           refreshing={isValidating}
           hasError={Boolean(error)}
-          refreshSeconds={REFRESH_MS / 1000}
           preview={preview}
           page="gaji"
           title="Gaji & Lunas"

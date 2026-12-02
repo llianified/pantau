@@ -5,23 +5,24 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 
 export const ENTER_EASE = [0.16, 1, 0.3, 1] as const
 
+/**
+ * The one clock every enter, fold and grow runs on. Things that move in the same moment start and settle together
+ * instead of cascading, so nothing waits on a neighbour.
+ */
+export const SYNC = { duration: 0.42, ease: ENTER_EASE } as const
+
 export const SNAP_SPRING = { type: 'spring', stiffness: 520, damping: 42, mass: 0.8 } as const
 
-/** Children of an opened order print in line by line, like a terminal writing to the screen. */
+/** Children of a panel print in all at once; kept as variants so nested lines inherit `hidden`/`show`. */
 export const PANEL_VARIANTS: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.045, delayChildren: 0.05 } },
+  show: {},
 }
 
+// Opacity and transform only, so every line animates on the compositor without repainting or relayout.
 export const LINE_VARIANTS: Variants = {
-  hidden: { opacity: 0, clipPath: 'inset(0 100% 0 0)' },
-  show: {
-    opacity: 1,
-    clipPath: 'inset(0 0% 0 0)',
-    transition: { duration: 0.4, ease: ENTER_EASE },
-    // A lingering clip would cut off focus rings and the pulse around the live step.
-    transitionEnd: { clipPath: 'none' },
-  },
+  hidden: { opacity: 0, x: -6 },
+  show: { opacity: 1, x: 0, transition: SYNC },
 }
 
 /** A short tick on devices with a vibration motor; silently ignored everywhere else. */

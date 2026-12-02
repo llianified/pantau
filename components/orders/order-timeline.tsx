@@ -1,15 +1,11 @@
 'use client'
 
 import { motion, useReducedMotion } from 'motion/react'
-import { LINE_VARIANTS } from '@/components/orders/touch'
+import { LINE_VARIANTS, SYNC } from '@/components/orders/touch'
 import { formatTime } from '@/lib/format'
 import { formatClock, msBetween, orderTimeline, type StepState, timelineReach } from '@/lib/order-detail'
 import type { FeedOrder } from '@/lib/order-types'
 import { cn } from '@/lib/utils'
-
-// The rail is drawn like a plotter, at a constant speed, so each node lights up exactly when the line reaches it.
-const SECONDS_PER_STEP = 0.16
-const RAIL_DELAY = 0.12
 
 const STATE_TEXT: Record<StepState, string> = {
   done: 'selesai',
@@ -76,7 +72,7 @@ function Countdown({ order, nowMs }: { order: FeedOrder; nowMs: number }) {
 
 export type RailStep = { key: string; label: string; at: string | null; state: StepState }
 
-/** Steps on a rail drawn like a plotter; each node lights up as the line reaches it. */
+/** Steps on a rail; the line draws in and every node pops in on the same clock as the panel around it. */
 export function StepRail({
   steps,
   label,
@@ -106,7 +102,7 @@ export function StepRail({
         style={{ left: inset, width: `${reach * column}%` }}
           initial={reduceMotion ? false : { scaleX: 0 }}
           animate={{ scaleX: 1 }}
-          transition={{ duration: reach * SECONDS_PER_STEP, ease: 'linear', delay: RAIL_DELAY }}
+          transition={SYNC}
         />
 
         {steps.map((step, index) => {
@@ -114,7 +110,6 @@ export function StepRail({
             .slice(0, index)
             .reduce<string | null>((last, s) => s.at ?? last, null)
           const delta = step.at ? msBetween(previous, step.at) : null
-          const delay = RAIL_DELAY + index * SECONDS_PER_STEP
           return (
             <li key={step.key} className="flex min-w-0 flex-col items-center gap-1 px-0.5 text-center">
               <span className="relative flex size-2.75 items-center justify-center">
@@ -123,7 +118,7 @@ export function StepRail({
                   className={cn('size-2.75', nodeClass(step.state, live))}
                   initial={reduceMotion ? false : { scale: 0 }}
                   animate={{ scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 700, damping: 20, delay }}
+                  transition={SYNC}
                 />
                 {step.state === 'current' && !reduceMotion && (
                   <motion.span
@@ -131,7 +126,7 @@ export function StepRail({
                     className={cn('absolute inset-0 border', LIVE_RING[live])}
                     initial={{ scale: 1, opacity: 0 }}
                     animate={{ scale: [1, 2.8], opacity: [0.9, 0] }}
-                    transition={{ duration: 1.3, ease: 'easeOut', repeat: Number.POSITIVE_INFINITY, delay }}
+                    transition={{ duration: 1.3, ease: 'easeOut', repeat: Number.POSITIVE_INFINITY }}
                   />
                 )}
               </span>

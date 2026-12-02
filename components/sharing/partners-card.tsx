@@ -3,7 +3,7 @@
 import { motion } from 'motion/react'
 import { Panel, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
-import { ENTER_EASE, LINE_VARIANTS } from '@/components/orders/touch'
+import { LINE_VARIANTS, SYNC } from '@/components/orders/touch'
 import { AccordionItem, DetailLine, useAccordion } from '@/components/touch/accordion-item'
 import { SketchUnderline } from '@/components/motion/sketch-underline'
 import { rateText, returnText } from '@/components/sharing/return-label'
@@ -68,10 +68,10 @@ function DepositHeader({ partner, label, transferDay }: { partner: SharingPartne
       </span>
       <span aria-hidden="true" className="relative block h-1 bg-border">
         <motion.span
-          className="absolute inset-y-0 left-0 bg-foreground"
-          initial={{ width: 0 }}
-          animate={{ width: `${used * 100}%` }}
-          transition={{ duration: 0.9, delay: 0.2, ease: ENTER_EASE }}
+          className="absolute inset-0 origin-left bg-foreground"
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: used }}
+          transition={SYNC}
         />
       </span>
     </motion.span>

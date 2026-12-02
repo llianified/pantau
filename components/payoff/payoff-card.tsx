@@ -4,7 +4,7 @@ import { LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { useId, useState } from 'react'
 import { Panel, Stat, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
-import { haptic, SNAP_SPRING } from '@/components/orders/touch'
+import { haptic, SNAP_SPRING, SYNC } from '@/components/orders/touch'
 import { ScrubReadout } from '@/components/touch/scrub-parts'
 import { addDays, formatDay, formatIDR } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
@@ -77,7 +77,7 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
                   transition={
                     isNext
                       ? { duration: 1.2, repeat: Infinity, ease: 'easeInOut' }
-                      : { duration: 0.25, delay: isFilled ? 0.2 + i * 0.025 : 0 }
+                      : SYNC
                   }
                 />
               )
