@@ -1,4 +1,4 @@
-import { buildStats, jakartaClock, type ProviderUsage, statsDays } from '@/lib/build-stats'
+import { buildStats, jakartaClock, type ProviderApiCalls, type ProviderUsage, statsDays } from '@/lib/build-stats'
 import { config } from '@/lib/config'
 import type { DailyPoint, ProviderBalance, Stats } from '@/lib/types'
 
@@ -14,6 +14,13 @@ const MOCK_USAGE = [
   { id: 'sms-hub', name: 'SMS-Hub', spentUsd: 49.5, done: 58, failed: 14 },
   { id: 'hero-sms', name: 'Hero-SMS', spentUsd: 6.3, done: 11, failed: 2 },
   { id: 'grizzly', name: 'Grizzly', spentUsd: 3.1, done: 12, failed: 15 },
+]
+
+// The last hour of Ping's API calls: 5SIM is healthy, SMS-Hub answers slowly, Hero-SMS fails too often.
+const MOCK_API: ProviderApiCalls[] = [
+  { id: '5sim', calls: 4_566, ok: 4_434, p95Ms: 772 },
+  { id: 'sms-hub', calls: 1_289, ok: 1_247, p95Ms: 3_420 },
+  { id: 'hero-sms', calls: 412, ok: 371, p95Ms: 690 },
 ]
 
 const MOCK_WALLETS = {
@@ -61,7 +68,7 @@ export function createMockStats(now = new Date()): Stats {
   }))
 
   return {
-    ...buildStats({ now, daily, wallets: MOCK_WALLETS, providers, usage, fxRate }),
+    ...buildStats({ now, daily, wallets: MOCK_WALLETS, providers, usage, api: MOCK_API, fxRate }),
     alerts: { orderIssues: 2, topupIssues: 0 },
   }
 }

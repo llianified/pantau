@@ -1,7 +1,14 @@
-import { buildStats, jakartaClock, type ProviderUsage, statsDays } from '@/lib/build-stats'
+import { buildStats, jakartaClock, type ProviderApiCalls, type ProviderUsage, statsDays } from '@/lib/build-stats'
 import { config } from '@/lib/config'
 import { startOfTodayInJakarta } from '@/lib/order-types'
-import { type DayRow, loadRawData, type NokoslyRaw, type PingRaw, type ProviderUsageRow } from '@/lib/sources'
+import {
+  type DayRow,
+  loadRawData,
+  type NokoslyRaw,
+  type PingRaw,
+  type ProviderApiRow,
+  type ProviderUsageRow,
+} from '@/lib/sources'
 import type { Role } from '@/lib/session'
 import type { DailyPoint, ProjectStats, ProviderBalance, Stats } from '@/lib/types'
 
@@ -77,6 +84,12 @@ function toUsage(rows: ProviderUsageRow[], names: Map<string, string>): Provider
     .filter((usage) => !config.excludedProviders.includes(usage.id))
 }
 
+function toApiCalls(rows: ProviderApiRow[]): ProviderApiCalls[] {
+  return rows
+    .map((row) => ({ id: providerKey(row.provider), calls: row.calls, ok: row.ok, p95Ms: row.p95_ms }))
+    .filter((calls) => !config.excludedProviders.includes(calls.id))
+}
+
 function indexByDay(rows: DayRow[]) {
   return new Map(rows.map((r) => [r.day, r]))
 }
@@ -110,6 +123,7 @@ export async function getStats(): Promise<Stats> {
       ...toUsage(ping.usage, new Map()),
       ...toUsage(nokosly.usage, new Map(nokosly.providers.map((p) => [p.id, p.name]))),
     ],
+    api: toApiCalls(ping.api),
     fxRate,
   })
 }

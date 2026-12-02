@@ -21,6 +21,19 @@ export type ProviderHealth = {
   failed: number
   lowRunway: boolean
   lowSuccess: boolean
+  /** How Ping's calls to this provider's API went over the last hour; absent when Ping made none. */
+  api?: ProviderApiHealth
+}
+
+export type ProviderApiHealth = {
+  calls: number
+  /** Share of calls that succeeded, 0–1. */
+  okRate: number
+  /** 95th percentile response time in milliseconds. */
+  p95Ms: number
+  /** Flags only count once `config.minApiCalls` calls were made, so a quiet hour does not raise them. */
+  lowOk: boolean
+  slow: boolean
 }
 
 /** Counts behind the "masalah" filters of the order and topup pages; null when the count could not be read. */

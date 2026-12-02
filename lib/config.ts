@@ -23,6 +23,10 @@ export const config = {
   /** Today's success rate below this is flagged, once at least `minEndedOrders` of today's orders have ended. */
   minSuccessRate: numberFromEnv(process.env.MIN_SUCCESS_PERCENT, 70) / 100,
   minEndedOrders: numberFromEnv(process.env.MIN_ENDED_ORDERS, 10),
+  /** A provider API answering fewer of the last hour's calls than this, or slower than `slowApiMs` at p95, is flagged. */
+  minApiSuccessRate: numberFromEnv(process.env.MIN_API_SUCCESS_PERCENT, 95) / 100,
+  slowApiMs: numberFromEnv(process.env.SLOW_API_MS, 3_000),
+  minApiCalls: numberFromEnv(process.env.MIN_API_CALLS, 30),
   fallbackFxRate: 18_400,
   timeZone: 'Asia/Jakarta',
 }

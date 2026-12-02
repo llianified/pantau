@@ -1,7 +1,15 @@
 import { config } from '@/lib/config'
 import { addDays } from '@/lib/format'
 import type { OrderSource } from '@/lib/order-types'
-import type { DailyPoint, Period, ProjectStats, ProviderBalance, ProviderHealth, Stats } from '@/lib/types'
+import type {
+  DailyPoint,
+  Period,
+  ProjectStats,
+  ProviderApiHealth,
+  ProviderBalance,
+  ProviderHealth,
+  Stats,
+} from '@/lib/types'
 
 export const CHART_DAYS = 14
 export const WEEK_DAYS = 7
@@ -9,8 +17,27 @@ export const WEEK_DAYS = 7
 /** One provider's usage from one source, keyed like `ProviderBalance.id`. */
 export type ProviderUsage = { id: string; name: string; spentUsd: number; done: number; failed: number }
 
+/** Ping's API calls to one provider over the last hour, keyed like `ProviderBalance.id`. */
+export type ProviderApiCalls = { id: string; calls: number; ok: number; p95Ms: number }
+
+export function buildApiHealth({ calls, ok, p95Ms }: ProviderApiCalls): ProviderApiHealth {
+  const okRate = calls > 0 ? ok / calls : 1
+  const enough = calls >= config.minApiCalls
+  return {
+    calls,
+    okRate,
+    p95Ms,
+    lowOk: enough && okRate < config.minApiSuccessRate,
+    slow: enough && p95Ms > config.slowApiMs,
+  }
+}
+
 /** Joins each provider's spend and today's outcomes (Ping + Nokosly) with its balance; busiest providers first. */
-export function buildProviderHealth(providers: ProviderBalance[], usage: ProviderUsage[]): ProviderHealth[] {
+export function buildProviderHealth(
+  providers: ProviderBalance[],
+  usage: ProviderUsage[],
+  api: ProviderApiCalls[] = [],
+): ProviderHealth[] {
   const totals = new Map<string, ProviderUsage>()
   for (const p of providers) totals.set(p.id, { id: p.id, name: p.name, spentUsd: 0, done: 0, failed: 0 })
   for (const u of usage) {
@@ -24,6 +51,7 @@ export function buildProviderHealth(providers: ProviderBalance[], usage: Provide
       const burnUsdPerDay = total.spentUsd / WEEK_DAYS
       const runwayDays = balance && burnUsdPerDay > 0 ? Math.max(0, balance.usd) / burnUsdPerDay : null
       const ended = total.done + total.failed
+      const calls = api.find((a) => a.id === total.id)
       return {
         id: total.id,
         name: total.name,
@@ -33,6 +61,7 @@ export function buildProviderHealth(providers: ProviderBalance[], usage: Provide
         failed: total.failed,
         lowRunway: runwayDays !== null && runwayDays < config.lowRunwayDays,
         lowSuccess: ended >= config.minEndedOrders && total.done / ended < config.minSuccessRate,
+        ...(calls && { api: buildApiHealth(calls) }),
       }
     })
     .sort((a, b) => b.burnUsdPerDay - a.burnUsdPerDay || b.done + b.failed - (a.done + a.failed))
@@ -70,6 +99,7 @@ export function buildStats({
   wallets,
   providers,
   usage,
+  api = [],
   fxRate,
 }: {
   now: Date
@@ -77,6 +107,7 @@ export function buildStats({
   wallets: Record<OrderSource, { total: number; users: number }>
   providers: ProviderBalance[]
   usage: ProviderUsage[]
+  api?: ProviderApiCalls[]
   fxRate: number
 }): Stats {
   const { today, dayProgress } = jakartaClock(now)
@@ -116,7 +147,7 @@ export function buildStats({
     },
     providers,
     providersIdr: providers.reduce((sum, p) => sum + p.idr, 0),
-    providerHealth: buildProviderHealth(providers, usage),
+    providerHealth: buildProviderHealth(providers, usage, api),
     alerts: null,
     daily: daily.slice(-CHART_DAYS),
   }
