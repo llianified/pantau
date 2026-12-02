@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
 import Link from 'next/link'
 import { logout } from '@/app/login/actions'
-import { HubMenu } from '@/components/dashboard/hub-menu'
+import { MobileDock } from '@/components/dashboard/mobile-dock'
 import type { HubPage, HubTabId } from '@/components/dashboard/hub-pages'
 import { Tag, type Tone } from '@/components/dashboard/panel'
 import { useHubPages } from '@/components/viewer-context'
@@ -75,48 +75,45 @@ export function DashboardHeader({
   const status = hasError ? 'err' : refreshing ? 'sync' : 'live'
 
   return (
-    <header className="relative flex h-11 shrink-0 items-center justify-between gap-3 border border-border px-2 text-xs">
+    <>
       <h1 className="sr-only">{title}</h1>
-
-      <div className="flex min-w-0 items-center">
-        {nav && (
-          <>
-            <HubMenu
-              page={page}
-              preview={preview}
-              activeTab={activeTab}
-              onSelectTab={onSelectTab}
-              className="md:hidden"
-            />
-            <HubNav page={page} preview={preview} />
-          </>
+      {/* Below md the top bar gives way to the floating dock at the bottom of the screen. */}
+      {nav && (
+        <MobileDock page={page} preview={preview} status={status} activeTab={activeTab} onSelectTab={onSelectTab} />
+      )}
+      <header
+        className={cn(
+          'relative h-11 shrink-0 items-center justify-between gap-3 border border-border px-2 text-xs',
+          nav ? 'hidden md:flex' : 'flex',
         )}
-      </div>
+      >
+        <div className="flex min-w-0 items-center">{nav && <HubNav page={page} preview={preview} />}</div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        <p aria-live="polite" className="flex items-center gap-1.5">
-          {preview && (
-            <Tag className="h-6">
-              dev<span className="sr-only"> preview, data contoh</span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <p aria-live="polite" className="flex items-center gap-1.5">
+            {preview && (
+              <Tag className="h-6">
+                dev<span className="sr-only"> preview, data contoh</span>
+              </Tag>
+            )}
+            <Tag tone={statusTone[status]} pulse={status === 'live'} className="h-6">
+              <motion.span
+                key={status}
+                className="inline-block"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+              >
+                {status}
+              </motion.span>
             </Tag>
-          )}
-          <Tag tone={statusTone[status]} pulse={status === 'live'} className="h-6">
-            <motion.span
-              key={status}
-              className="inline-block"
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-            >
-              {status}
-            </motion.span>
-          </Tag>
-        </p>
-        <div className={cn('items-center gap-1.5', nav ? 'hidden md:flex' : 'flex')}>
-          <span aria-hidden="true" className="h-4 w-px bg-border" />
-          <SessionAction preview={preview} />
+          </p>
+          <div className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-4 w-px bg-border" />
+            <SessionAction preview={preview} />
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   )
 }
