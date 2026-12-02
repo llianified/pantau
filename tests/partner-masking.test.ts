@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { share, summarizeBalances } from '@/lib/balance-summary'
 import { balancesForViewer } from '@/lib/balance-viewer'
+import { buyersForViewer } from '@/lib/buyers'
+import { createMockBuyers } from '@/lib/mock-buyers'
 import { financeForViewer } from '@/lib/finance'
 import { summarizeFinance } from '@/lib/finance-calc'
 import { FINANCE_PERIODS } from '@/lib/finance-types'
@@ -182,5 +184,20 @@ describe('sharingForViewer', () => {
     const anonymous = sharingForViewer(sharing, null)
     expect(anonymous.profit).toBeNull()
     for (const week of anonymous.weeks) expect(week.profit).toBeNull()
+    expect(sharing.costs?.ideal).not.toBeNull()
+    expect(anonymous.costs?.ideal).toBeNull()
+  })
+})
+
+describe('buyersForViewer', () => {
+  const buyers = createMockBuyers(NOW)
+
+  it('opens pembeli to a partner with the counts and cohorts, but no margin rupiah', () => {
+    expect(isPartnerPath('/api/pembeli')).toBe(true)
+    expect(buyersForViewer(buyers, 'owner')).toBe(buyers)
+    const partner = buyersForViewer(buyers, 'partner')
+    expect(partner.cohorts).toEqual(buyers.cohorts)
+    expect(partner.topShare).toBe(buyers.topShare)
+    expect(partner.pulse).toMatchObject({ active: buyers.pulse.active, lost: buyers.pulse.lost, lostMargin: 0, monthMargin: 0, topMargin: 0 })
   })
 })

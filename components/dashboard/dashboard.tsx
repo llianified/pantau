@@ -115,12 +115,9 @@ export function Dashboard({
               <TabPane id="keuangan" order={4} active={tab} className="lg:col-span-12 lg:col-start-1 lg:row-start-3 lg:h-auto lg:overflow-visible">
                 <FinanceCard endpoint={financeEndpoint} partner={partner} />
               </TabPane>
-              {/* Owner only: retention reaches back two months, past a partner's 7-day window. */}
-              {!partner && (
-                <TabPane id="pembeli" order={5} active={tab} className="lg:col-span-12 lg:col-start-1 lg:row-start-4 lg:h-auto lg:overflow-visible">
-                  <BuyersCard endpoint={buyersEndpoint} />
-                </TabPane>
-              )}
+              <TabPane id="pembeli" order={5} active={tab} className="lg:col-span-12 lg:col-start-1 lg:row-start-4 lg:h-auto lg:overflow-visible">
+                <BuyersCard endpoint={buyersEndpoint} partner={partner} />
+              </TabPane>
             </SwipePanes>
             <DashboardTabs tabs={tabs} active={tab} onChange={setTab} />
           </>

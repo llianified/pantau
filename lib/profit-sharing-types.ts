@@ -91,6 +91,54 @@ export type SharingProfit = {
   thisWeek: number
 }
 
+/**
+ * What comes off one weekly transfer, applied only at the end on its total: the potongan (feePercent of the transfer) and
+ * CashIn's flat fee once per partner transferred to. Ping still records the full `transfer`, so the friend's rights stay settled.
+ */
+export type SharingTransferCut = {
+  transfer: number
+  /** Partners transferred to, each paying the withdrawal fee once. */
+  transfers: number
+  fee: number
+  withdrawFee: number
+  received: number
+}
+
+/**
+ * The potongan that would just cover what the friends' capital costs to run over the recent weeks: the provider top-up fee
+ * on every dollar spent and the friends' part of the monthly running costs (their share of the business profit). CashIn's
+ * withdrawal fee is charged on its own, so it is not part of the percent.
+ */
+export type SharingIdealFee = {
+  /** First WIB day of the window and the days it covers, the running week up to now. */
+  from: string
+  days: number
+  transfer: number
+  usedUsd: number
+  /** Average top-up fee of the deposit accounts, in percent. */
+  topupPercent: number
+  topupCost: number
+  opsMonthlyUsd: number
+  /** Share of the business profit earned on the friends' capital (0–1); their part of the running costs. */
+  capitalShare: number
+  opsCost: number
+  /** (topupCost + opsCost) / transfer, in percent; null without a transfer yet. */
+  percent: number | null
+  /** `percent` rounded up to the next 0.5. */
+  suggestedPercent: number | null
+}
+
+export type SharingCosts = {
+  feePercent: number
+  withdrawFee: number
+  /** The next transfer day's cut, over what is still unpaid. */
+  next: SharingTransferCut
+  /** Each week's cut on what that week added, keyed by its Monday. */
+  weeks: Record<string, SharingTransferCut>
+  /** Null when the business profit is not sent (a request without a session). */
+  ideal: SharingIdealFee | null
+}
+
 export type ProfitSharing = {
   generatedAt: string
   enabled: boolean
@@ -145,4 +193,6 @@ export type ProfitSharing = {
   fxRate: number
   partners: SharingPartner[]
   weeks: SharingWeek[]
+  /** Pantau's own figures on top of Ping's: the transfer cut and the ideal potongan (lib/sharing-costs.ts). */
+  costs?: SharingCosts
 }

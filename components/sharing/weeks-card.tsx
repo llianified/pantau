@@ -3,7 +3,7 @@
 import { Panel, Swatch, Tag } from '@/components/dashboard/panel'
 import { Secret } from '@/components/motion/secret'
 import { AccordionItem, DetailLine, DetailNote, useAccordion } from '@/components/touch/accordion-item'
-import { formatDay, formatIDR, formatUSD } from '@/lib/format'
+import { formatDay, formatIDR, formatPercent, formatUSD } from '@/lib/format'
 import type { ProfitSharing, SharingWeek } from '@/lib/profit-sharing-types'
 import { cn } from '@/lib/utils'
 
@@ -72,6 +72,8 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
           <ul aria-label={`Modal partner yang terpakai order ${sharing.sharedProviders.join(' + ')} per minggu`}>
             {weeks.map((week) => {
               const kept = week.profit ? week.profit.capital - week.commission : null
+              const costs = sharing.costs
+              const cut = costs && (costs.feePercent > 0 || costs.withdrawFee > 0) ? costs.weeks[week.week] : undefined
               return (
                 <AccordionItem
                   key={week.week}
@@ -83,6 +85,21 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                 >
                   <DetailLine label="modal terpakai" value={formatUSD(week.usedUsd)} />
                   <DetailLine label="untung partner" value={formatIDR(week.commission)} strong />
+                  {costs && cut && cut.transfer > 0 && (
+                    <>
+                      <DetailLine label="total transfer minggu ini" value={formatIDR(cut.transfer)} />
+                      {costs.feePercent > 0 && (
+                        <DetailLine label={`− potongan ${formatPercent(costs.feePercent)}`} value={formatIDR(cut.fee)} />
+                      )}
+                      {cut.withdrawFee > 0 && (
+                        <DetailLine
+                          label={`− biaya tarik${cut.transfers > 1 ? ` × ${cut.transfers} partner` : ''}`}
+                          value={formatIDR(cut.withdrawFee)}
+                        />
+                      )}
+                      <DetailLine label="= diterima partner" value={formatIDR(cut.received)} strong />
+                    </>
+                  )}
                   <DetailLine
                     label={
                       <>
