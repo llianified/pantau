@@ -1,6 +1,7 @@
 import type postgres from 'postgres'
 import { nokoslyDb, pingDb } from '@/lib/db'
 import { maskEmail, maskPhone } from '@/lib/mask'
+import { rankServices, type ServiceRow } from '@/lib/order-services'
 import {
   FEED_LIMIT,
   type FeedOrder,
@@ -217,9 +218,42 @@ async function loadNokoslySummary(sql: Sql, start: Date): Promise<SourceSummary>
   return row
 }
 
+// Per service, the orders created today that have ended, and the margin of the completed ones (as in the summary).
+async function loadPingServices(sql: Sql, start: Date): Promise<ServiceRow[]> {
+  const rows = await sql<ServiceRow[]>`
+    select s.name as service,
+      count(*) filter (where o.status = 'COMPLETED')::int as done,
+      count(*) filter (where o.status in ('CANCELLED', 'EXPIRED', 'FAILED_UPSTREAM'))::int as failed,
+      coalesce(sum(o.price_idr - o.provider_cost_usd * o.fx_rate) filter (where o.status = 'COMPLETED'), 0)::float8 as margin
+    from orders o
+    left join services s on s.id = o.service_id
+    where o.created_at >= ${start}
+    group by 1`
+  return [...rows]
+}
+
+async function loadNokoslyServices(sql: Sql, start: Date): Promise<ServiceRow[]> {
+  const rows = await sql<ServiceRow[]>`
+    select s.name as service,
+      count(*) filter (where o.status = 'done')::int as done,
+      count(*) filter (where o.status in ('cancelled', 'expired', 'failed'))::int as failed,
+      coalesce(sum(o.price - coalesce(o.cost, 0)) filter (where o.status = 'done'), 0)::float8 as margin
+    from orders o
+    left join services s on s.id = o.service_id
+    where o.created_at >= ${start}
+    group by 1`
+  return [...rows]
+}
+
 const SOURCES = {
-  ping: { db: pingDb, orders: loadPingOrders, summary: loadPingSummary, label: 'Ping' },
-  nokosly: { db: nokoslyDb, orders: loadNokoslyOrders, summary: loadNokoslySummary, label: 'Nokosly' },
+  ping: { db: pingDb, orders: loadPingOrders, summary: loadPingSummary, services: loadPingServices, label: 'Ping' },
+  nokosly: {
+    db: nokoslyDb,
+    orders: loadNokoslyOrders,
+    summary: loadNokoslySummary,
+    services: loadNokoslyServices,
+    label: 'Nokosly',
+  },
 } as const
 
 /** Orders the "masalah" filter would show, Ping and Nokosly together; null when either database could not be read. */
@@ -239,16 +273,26 @@ export async function getOrderFeed(query: FeedQuery): Promise<OrderFeed> {
 
   const results = await Promise.all(
     sources.map(async (source) => {
-      const { db, orders, summary, label } = SOURCES[source]
+      const { db, orders, summary, services, label } = SOURCES[source]
       const wanted = query.source === 'semua' || query.source === source
       try {
         const sql = db()
-        const [list, totals] = await Promise.all([wanted ? orders(sql, query) : [], summary(sql, start)])
-        return { source, list, totals, error: null }
+        const [list, totals, serviceRows] = await Promise.all([
+          wanted ? orders(sql, query) : [],
+          summary(sql, start),
+          services(sql, start),
+        ])
+        return { source, list, totals, serviceRows, error: null }
       } catch (error) {
         console.error(`[orders] ${source} failed:`, error)
         const message = error instanceof Error ? error.message : 'gagal'
-        return { source, list: [] as FeedOrder[], totals: null, error: `Gagal baca DB ${label}: ${message}` }
+        return {
+          source,
+          list: [] as FeedOrder[],
+          totals: null,
+          serviceRows: [] as ServiceRow[],
+          error: `Gagal baca DB ${label}: ${message}`,
+        }
       }
     }),
   )
@@ -265,5 +309,12 @@ export async function getOrderFeed(query: FeedQuery): Promise<OrderFeed> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, FEED_LIMIT)
 
-  return { generatedAt: new Date().toISOString(), query, orders, summary, errors }
+  return {
+    generatedAt: new Date().toISOString(),
+    query,
+    orders,
+    summary,
+    services: rankServices(results.flatMap((r) => r.serviceRows)),
+    errors,
+  }
 }

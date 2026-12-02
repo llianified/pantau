@@ -8,6 +8,7 @@ import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { OrderFilters } from '@/components/orders/order-filters'
 import { OrderList } from '@/components/orders/order-list'
 import { OrderSummary } from '@/components/orders/order-summary'
+import { TopServices } from '@/components/orders/top-services'
 import { useMediaQuery } from '@/components/orders/touch'
 import {
   DEFAULT_FEED_QUERY,
@@ -126,7 +127,7 @@ export function OrderFeedView({
           <>
             {/* On small screens the summary folds away while an order is open, handing its height to the details. */}
             <motion.div
-              className="shrink-0 overflow-hidden"
+              className="flex shrink-0 flex-col gap-3 overflow-hidden"
               initial={false}
               animate={
                 foldSummary ? { height: 0, opacity: 0, marginBottom: -12 } : { height: 'auto', opacity: 1, marginBottom: 0 }
@@ -135,6 +136,7 @@ export function OrderFeedView({
               inert={foldSummary}
             >
               <OrderSummary summary={data.summary} />
+              <TopServices services={data.services ?? []} />
             </motion.div>
             <OrderFilters query={query} onChange={changeQuery} summary={data.summary} />
             {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
