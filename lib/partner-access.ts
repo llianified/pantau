@@ -1,6 +1,17 @@
 export const PARTNER_HOME = '/investasi'
 
 /**
+ * The furthest back a partner sees on the hub, keuangan, /orders and /topups: 7 days, today included. Each *ForViewer
+ * filter drops older days, periods and rows on the server, so nothing beyond this window leaves it for a partner.
+ */
+export const PARTNER_HISTORY_DAYS = 7
+
+/** Whether a row created at `createdAt` falls inside the partner's window, counted back from `now`. */
+export function withinPartnerHistory(createdAt: string, now: string | Date) {
+  return new Date(createdAt).getTime() >= new Date(now).getTime() - PARTNER_HISTORY_DAYS * 86_400_000
+}
+
+/**
  * Pages a partner may open, laid out like the owner's with user balance amounts masked. Each page's API strips those
  * figures on the server before they leave it (statsForViewer, orderFeedForViewer, balancesForViewer, sharingForViewer,
  * which by the owner's choice masks nothing on investasi, and financeForViewer and topupFeedForViewer, which mask the

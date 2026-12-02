@@ -70,17 +70,27 @@ export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner
       className="flex-1"
       bodyClassName="gap-3"
       action={
-        <p className="flex items-baseline gap-1.5 text-[11px] text-muted-foreground tabular-nums">
-          <span className="sr-only">Bersih 7 hari, dari 7 hari sebelumnya ke 7 hari terakhir:</span>
-          <span>{formatIDR(total.prevWeek.net)}</span>
-          <span aria-hidden="true">{'->'}</span>
-          <span className="font-bold text-foreground">{formatIDR(total.week.net)}</span>
-          <TrendDelta current={total.week.net} previous={total.prevWeek.net} className="text-[11px]" />
-        </p>
+        // A partner gets nothing older than 7 days, so the week before stays off their header.
+        partner ? (
+          <p className="flex items-baseline gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+            <span>bersih 7 hari</span>
+            <span className="font-bold text-foreground">{formatIDR(total.week.net)}</span>
+          </p>
+        ) : (
+          <p className="flex items-baseline gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+            <span className="sr-only">Bersih 7 hari, dari 7 hari sebelumnya ke 7 hari terakhir:</span>
+            <span>{formatIDR(total.prevWeek.net)}</span>
+            <span aria-hidden="true">{'->'}</span>
+            <span className="font-bold text-foreground">{formatIDR(total.week.net)}</span>
+            <TrendDelta current={total.week.net} previous={total.prevWeek.net} className="text-[11px]" />
+          </p>
+        )
       }
     >
       <table className="w-full text-xs @md:text-sm">
-        <caption className="sr-only">Perbandingan Ping dan Nokosly, dengan perubahan 7 hari dari 7 hari sebelumnya</caption>
+        <caption className="sr-only">
+          {partner ? 'Perbandingan Ping dan Nokosly' : 'Perbandingan Ping dan Nokosly, dengan perubahan 7 hari dari 7 hari sebelumnya'}
+        </caption>
         <thead>
           <tr className="text-muted-foreground">
             <th scope="col" className="pb-2 text-left font-normal">
@@ -114,7 +124,7 @@ export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner
                       format={metric.format ?? 'idr'}
                       masked={partner && metric.secret}
                     />
-                    {metric.previous && (
+                    {metric.previous && !partner && (
                       <TrendDelta
                         current={metric.value(projects[source])}
                         previous={metric.previous(projects[source])}

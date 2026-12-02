@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMockStats } from '@/lib/mock-stats'
+import { PARTNER_HISTORY_DAYS } from '@/lib/partner-access'
 import { statsForViewer } from '@/lib/stats'
 
 // Noon WIB, so the mock has today's orders on every provider.
@@ -20,9 +21,18 @@ describe('statsForViewer', () => {
 
   it('gives partners the 7-day totals and average, as the owner chose', () => {
     const partner = statsForViewer(stats, 'partner')
-    expect(partner.total).toEqual(stats.total)
+    expect(partner.total.week).toEqual(stats.total.week)
+    expect(partner.total.avgNetPerDay).toBe(stats.total.avgNetPerDay)
     expect(partner.projects.ping.week).toEqual(stats.projects.ping.week)
     expect(partner.projects.nokosly.yesterday).toEqual(stats.projects.nokosly.yesterday)
+  })
+
+  it('keeps the week before, 8 to 14 days ago, away from partners', () => {
+    const partner = statsForViewer(stats, 'partner')
+    const empty = { margin: 0, bonus: 0, net: 0, orders: 0 }
+    expect(partner.total.prevWeek).toEqual(empty)
+    expect(partner.projects.ping.prevWeek).toEqual(empty)
+    expect(partner.projects.nokosly.prevWeek).toEqual(empty)
   })
 
   it('keeps the user balance amounts away from partners', () => {
@@ -38,9 +48,10 @@ describe('statsForViewer', () => {
     expect(partner.liabilities.nokosly.users).toBe(stats.liabilities.nokosly.users)
   })
 
-  it('keeps the daily margin, as the owner chose', () => {
+  it('keeps the daily margin of the last 7 days only', () => {
     const partner = statsForViewer(stats, 'partner')
     expect(partner.total.today).toEqual(stats.total.today)
-    expect(partner.daily).toEqual(stats.daily)
+    expect(stats.daily.length).toBeGreaterThan(PARTNER_HISTORY_DAYS)
+    expect(partner.daily).toEqual(stats.daily.slice(-PARTNER_HISTORY_DAYS))
   })
 })

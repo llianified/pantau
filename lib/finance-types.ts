@@ -35,8 +35,9 @@ export type FinanceDay = {
 /** Ping's money flows for the hub's keuangan tab. Every figure is a sum or a count; no user rows. */
 export type Finance = {
   generatedAt: string
-  periods: Record<FinancePeriodId, FinancePeriod>
-  /** The last 30 WIB days, oldest first, today last; days without activity are zero. */
+  /** Every period for the owner; a partner gets only those within PARTNER_HISTORY_DAYS (financeForViewer). */
+  periods: Partial<Record<FinancePeriodId, FinancePeriod>>
+  /** The last 30 WIB days for the owner, 7 for a partner, oldest first, today last; days without activity are zero. */
   daily: FinanceDay[]
   /** Mission vouchers still waiting to be used, a promo cost that has not landed yet. */
   vouchersAvailable: number

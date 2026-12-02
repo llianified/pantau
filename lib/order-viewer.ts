@@ -1,8 +1,17 @@
 import type { OrderFeed } from '@/lib/order-types'
+import { withinPartnerHistory } from '@/lib/partner-access'
 import type { Role } from '@/lib/session'
 
-/** A partner sees every order with its cost and margin, like the owner, but without the links into the admin. */
+/**
+ * A partner sees every order of the last PARTNER_HISTORY_DAYS with its cost and margin, like the owner, but without the
+ * links into the admin. Older orders, which a quiet filter such as gagal or masalah would otherwise reach, stay out.
+ */
 export function orderFeedForViewer(feed: OrderFeed, role: Role | null): OrderFeed {
   if (role === 'owner') return feed
-  return { ...feed, orders: feed.orders.map((order) => ({ ...order, href: null })) }
+  return {
+    ...feed,
+    orders: feed.orders
+      .filter((order) => withinPartnerHistory(order.createdAt, feed.generatedAt))
+      .map((order) => ({ ...order, href: null })),
+  }
 }

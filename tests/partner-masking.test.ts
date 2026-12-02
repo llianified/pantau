@@ -8,7 +8,10 @@ import { createMockFinance } from '@/lib/mock-finance'
 import { createMockBalanceAnalytics } from '@/lib/mock-balances'
 import { createMockProfitSharing } from '@/lib/mock-profit-sharing'
 import { createMockTopupFeed } from '@/lib/mock-topups'
-import { isPartnerPath } from '@/lib/partner-access'
+import { createMockOrderFeed } from '@/lib/mock-orders'
+import { DEFAULT_FEED_QUERY } from '@/lib/order-types'
+import { orderFeedForViewer } from '@/lib/order-viewer'
+import { isPartnerPath, PARTNER_HISTORY_DAYS, withinPartnerHistory } from '@/lib/partner-access'
 import { sharingForViewer } from '@/lib/profit-sharing'
 import { DEFAULT_TOPUP_QUERY } from '@/lib/topup-types'
 import { topupFeedForViewer } from '@/lib/topup-viewer'
@@ -51,6 +54,34 @@ describe('topupFeedForViewer', () => {
   })
 })
 
+describe('partner history window', () => {
+  const eightDaysAgo = new Date(NOW.getTime() - 8 * 86_400_000).toISOString()
+  const sixDaysAgo = new Date(NOW.getTime() - 6 * 86_400_000).toISOString()
+
+  it('counts 7 days back from now', () => {
+    expect(withinPartnerHistory(sixDaysAgo, NOW)).toBe(true)
+    expect(withinPartnerHistory(eightDaysAgo, NOW)).toBe(false)
+  })
+
+  it('drops orders older than 7 days for partners only', () => {
+    const feed = createMockOrderFeed(DEFAULT_FEED_QUERY, NOW)
+    const withOld = { ...feed, orders: [...feed.orders, { ...feed.orders[0], id: 'old', createdAt: eightDaysAgo }] }
+    expect(orderFeedForViewer(withOld, 'owner').orders.some((order) => order.id === 'old')).toBe(true)
+    const partner = orderFeedForViewer(withOld, 'partner')
+    expect(partner.orders.some((order) => order.id === 'old')).toBe(false)
+    expect(partner.orders).toHaveLength(feed.orders.length)
+  })
+
+  it('drops top-ups older than 7 days for partners only', () => {
+    const feed = createMockTopupFeed(DEFAULT_TOPUP_QUERY, NOW)
+    const withOld = { ...feed, topups: [...feed.topups, { ...feed.topups[0], id: 'old', createdAt: eightDaysAgo }] }
+    expect(topupFeedForViewer(withOld, 'owner').topups.some((topup) => topup.id === 'old')).toBe(true)
+    const partner = topupFeedForViewer(withOld, 'partner')
+    expect(partner.topups.some((topup) => topup.id === 'old')).toBe(false)
+    expect(partner.topups).toHaveLength(feed.topups.length)
+  })
+})
+
 describe('balancesForViewer', () => {
   const data = createMockBalanceAnalytics()
 
@@ -83,18 +114,27 @@ describe('financeForViewer', () => {
 
   it('blanks only the topup rupiah for partners, keeping counts and the conversion rate', () => {
     const partner = financeForViewer(finance, 'partner')
-    for (const id of FINANCE_PERIODS.map((period) => period.id)) {
-      const owner = finance.periods[id]
-      const masked = partner.periods[id]
+    for (const { id } of FINANCE_PERIODS.filter((period) => period.days <= PARTNER_HISTORY_DAYS)) {
+      const owner = finance.periods[id]!
+      const masked = partner.periods[id]!
       expect(masked.topups).toEqual({ ...owner.topups, paidAmount: 0 })
       expect(masked.sales).toEqual(owner.sales)
       expect(masked.bonus).toEqual(owner.bonus)
       expect(summarizeFinance(masked).conversion).toBe(summarizeFinance(owner).conversion)
     }
+    const ownerDays = finance.daily.slice(-PARTNER_HISTORY_DAYS)
     for (const [index, day] of partner.daily.entries()) {
-      expect(day).toEqual({ ...finance.daily[index], topupAmount: 0 })
+      expect(day).toEqual({ ...ownerDays[index], topupAmount: 0 })
     }
-    expect(financeForViewer(finance, null).periods['7-hari'].topups.paidAmount).toBe(0)
+    expect(financeForViewer(finance, null).periods['7-hari']?.topups.paidAmount).toBe(0)
+  })
+
+  it('sends partners nothing older than 7 days: no 30-day period, only the last 7 daily bars', () => {
+    const partner = financeForViewer(finance, 'partner')
+    expect(Object.keys(partner.periods).sort()).toEqual(['7-hari', 'hari-ini'])
+    expect(partner.periods['30-hari']).toBeUndefined()
+    expect(finance.daily.length).toBeGreaterThan(PARTNER_HISTORY_DAYS)
+    expect(partner.daily.map((day) => day.day)).toEqual(finance.daily.slice(-PARTNER_HISTORY_DAYS).map((day) => day.day))
   })
 })
 
