@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { share, summarizeBalances } from '@/lib/balance-summary'
 import { balancesForViewer } from '@/lib/balance-viewer'
+import { financeForViewer } from '@/lib/finance'
+import { summarizeFinance } from '@/lib/finance-calc'
+import { FINANCE_PERIODS } from '@/lib/finance-types'
+import { createMockFinance } from '@/lib/mock-finance'
 import { createMockBalanceAnalytics } from '@/lib/mock-balances'
 import { createMockProfitSharing } from '@/lib/mock-profit-sharing'
 import { createMockTopupFeed } from '@/lib/mock-topups'
@@ -62,6 +66,30 @@ describe('balancesForViewer', () => {
       expect(bin.users).toBe(owner.ages[index].users)
       expect(bin.total).toBeCloseTo(owner.ages[index].total / owner.total, 9)
     }
+  })
+})
+
+describe('financeForViewer', () => {
+  const finance = createMockFinance(NOW)
+
+  it('gives the owner everything', () => {
+    expect(financeForViewer(finance, 'owner')).toBe(finance)
+  })
+
+  it('blanks only the topup rupiah for partners, keeping counts and the conversion rate', () => {
+    const partner = financeForViewer(finance, 'partner')
+    for (const id of FINANCE_PERIODS.map((period) => period.id)) {
+      const owner = finance.periods[id]
+      const masked = partner.periods[id]
+      expect(masked.topups).toEqual({ ...owner.topups, paidAmount: 0 })
+      expect(masked.sales).toEqual(owner.sales)
+      expect(masked.bonus).toEqual(owner.bonus)
+      expect(summarizeFinance(masked).conversion).toBe(summarizeFinance(owner).conversion)
+    }
+    for (const [index, day] of partner.daily.entries()) {
+      expect(day).toEqual({ ...finance.daily[index], topupAmount: 0 })
+    }
+    expect(financeForViewer(finance, null).periods['7-hari'].topups.paidAmount).toBe(0)
   })
 })
 
