@@ -15,7 +15,7 @@ export type FinancePeriod = {
   /** Completed orders in the period: what users paid and what the providers cost, in rupiah. */
   sales: { orders: number; revenue: number; cost: number }
   /** Topups created in the period, by how they ended. `replaced` QRIS were swapped for a new one by the user. */
-  topups: { paid: number; paidAmount: number | null; expired: number; failed: number; replaced: number; pending: number }
+  topups: { paid: number; paidAmount: number; expired: number; failed: number; replaced: number; pending: number }
   /** Balance credited back to users (ledger ADJUSTMENT + REFUND), split by where it came from. */
   bonus: BonusLine[]
 }
@@ -29,8 +29,8 @@ export type FinanceDay = {
   promo: number
   correction: number
   topupPaid: number
-  /** Null in partner responses; the rupiah amount is owner-only. */
-  topupAmount: number | null
+  /** Zero in partner responses; the rupiah amount is owner-only. */
+  topupAmount: number
 }
 
 /** Ping's money flows for the hub's keuangan tab. Every figure is a sum or a count; no user rows. */

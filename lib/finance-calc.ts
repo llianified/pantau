@@ -66,6 +66,6 @@ export function summarizeFinance({ sales, topups, bonus }: FinancePeriod) {
     net: margin - bonusTotal,
     ended,
     conversion: percentOf(topups.paid, ended),
-    averageTopup: topups.paidAmount === null ? null : topups.paid > 0 ? topups.paidAmount / topups.paid : 0,
+    averageTopup: topups.paid > 0 ? topups.paidAmount / topups.paid : 0,
   }
 }

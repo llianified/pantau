@@ -4,7 +4,7 @@ import type { Role } from '@/lib/session'
 function financePeriodForPartner(period: FinancePeriod): FinancePeriod {
   return {
     ...period,
-    topups: { ...period.topups, paidAmount: null },
+    topups: { ...period.topups, paidAmount: 0 },
   }
 }
 
@@ -22,6 +22,6 @@ export function financeForViewer(finance: Finance, role: Role): Finance {
       '7-hari': financePeriodForPartner(finance.periods['7-hari']),
       '30-hari': financePeriodForPartner(finance.periods['30-hari']),
     },
-    daily: finance.daily.map((day) => ({ ...day, topupAmount: null })),
+    daily: finance.daily.map((day) => ({ ...day, topupAmount: 0 })),
   }
 }

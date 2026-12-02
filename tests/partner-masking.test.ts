@@ -58,14 +58,14 @@ describe('financeForViewer', () => {
     for (const id of ['hari-ini', '7-hari', '30-hari'] as const) {
       const ownerPeriod = finance.periods[id]
       const partnerPeriod = partner.periods[id]
-      expect(partnerPeriod.topups).toEqual({ ...ownerPeriod.topups, paidAmount: null })
+      expect(partnerPeriod.topups).toEqual({ ...ownerPeriod.topups, paidAmount: 0 })
       expect(partnerPeriod.sales).toBe(ownerPeriod.sales)
       expect(partnerPeriod.bonus).toBe(ownerPeriod.bonus)
       expect(summarizeFinance(partnerPeriod).conversion).toBe(summarizeFinance(ownerPeriod).conversion)
-      expect(summarizeFinance(partnerPeriod).averageTopup).toBeNull()
+      expect(summarizeFinance(partnerPeriod).averageTopup).toBe(0)
     }
 
-    expect(partner.daily).toEqual(finance.daily.map((day) => ({ ...day, topupAmount: null })))
+    expect(partner.daily).toEqual(finance.daily.map((day) => ({ ...day, topupAmount: 0 })))
     expect(partner.vouchersAvailable).toBe(finance.vouchersAvailable)
   })
 })
