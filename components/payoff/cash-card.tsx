@@ -8,7 +8,7 @@ export function CashCard({ payoff }: { payoff: Payoff }) {
 
   return (
     <Panel id="cash-title" title="Kas seharusnya di rekening" className="flex-1">
-      <p className="text-glow text-3xl font-bold tracking-tighter tabular-nums @md:text-4xl">
+      <p className="text-2xl font-bold tracking-tight tabular-nums @md:text-3xl">
         <AnimatedNumber value={cash.expected} delta="right" />
       </p>
 

@@ -80,17 +80,10 @@ export function DashboardHeader({
   const status = hasError ? 'err' : refreshing ? 'sync' : 'live'
 
   return (
-    <header className="frame relative flex h-11 shrink-0 items-center justify-between gap-3 border border-border bg-card/85 px-2 text-xs backdrop-blur-sm">
+    <header className="relative flex h-11 shrink-0 items-center justify-between gap-3 border border-border px-2 text-xs">
       <h1 className="sr-only">{title}</h1>
 
       <div className="flex min-w-0 items-center">
-        <span aria-hidden="true" className="hidden shrink-0 items-center gap-2 pr-3 pl-1.5 lg:flex">
-          <span className="grid size-5 place-items-center bg-foreground text-[11px] font-bold text-background">p</span>
-          <span className="font-bold tracking-wide">
-            pantau<span className="text-muted-foreground">@hub</span>
-          </span>
-          <span className="ml-1.5 h-4 w-px bg-border" />
-        </span>
         {nav && (
           <>
             <HubMenu

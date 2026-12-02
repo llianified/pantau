@@ -240,7 +240,7 @@ export function HubMenu({
         <Menu.Positioner side="bottom" align="start" sideOffset={10} alignOffset={-9} collisionPadding={12} className="z-50">
           <Menu.Popup
             onKeyDown={jump}
-            className="w-[calc(100vw-1.5rem)] sm:w-[min(calc(100vw-2rem),22rem)] origin-[var(--transform-origin)] border border-foreground bg-popover font-mono text-xs shadow-2xl shadow-black/60 outline-none transition-[opacity,transform] duration-200 ease-out data-[ending-style]:-translate-y-1 data-[ending-style]:opacity-0 data-[starting-style]:-translate-y-1 data-[starting-style]:opacity-0"
+            className="w-[calc(100vw-1.5rem)] sm:w-[min(calc(100vw-2rem),22rem)] origin-[var(--transform-origin)] border border-foreground bg-background font-mono text-xs shadow-2xl shadow-black/60 outline-none transition-[opacity,transform] duration-200 ease-out data-[ending-style]:-translate-y-1 data-[ending-style]:opacity-0 data-[starting-style]:-translate-y-1 data-[starting-style]:opacity-0"
           >
             <MenuBody pages={pages} page={page} preview={preview} activeTab={activeTab} onSelectTab={onSelectTab} />
           </Menu.Popup>
