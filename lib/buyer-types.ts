@@ -35,6 +35,8 @@ export type BuyerCohort = {
 export type Buyers = {
   generatedAt: string
   pulse: BuyerPulse
+  /** topMargin / monthMargin (0–1), null without margin; kept for partners, who get no margin rupiah. */
+  topShare: number | null
   /** Oldest first, the current week last. */
   cohorts: BuyerCohort[]
   errors: Partial<Record<OrderSource, string>>

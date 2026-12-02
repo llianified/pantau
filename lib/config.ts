@@ -17,6 +17,14 @@ export const config = {
    * newer Ping sends the list itself. Other providers carry only the manager's money.
    */
   sharingProviders: (process.env.SHARING_PROVIDERS || 'vak-sms').split(',').map((id) => id.trim()).filter(Boolean),
+  /** Potongan taken off each weekly partner transfer, in percent of its total; 0 until the owner sets SHARING_FEE_PERCENT. */
+  sharingFeePercent: Math.min(Math.max(numberFromEnv(process.env.SHARING_FEE_PERCENT, 0), 0), 100),
+  /** CashIn's fee per withdrawal; each partner's weekly transfer pays it once. */
+  sharingWithdrawFee: Math.max(numberFromEnv(process.env.SHARING_WITHDRAW_FEE, 5_000), 0),
+  /** Provider top-up fees as "provider:percent" pairs: smsbower takes 1%, Grizzly 0%, VAK-SMS's invoice ±1.6% (5.08 USDT for $5). */
+  topupFees: process.env.TOPUP_FEES || 'vak-sms:1.6,smsbower:1,grizzly-sms:0',
+  /** Monthly running costs in USD: Orange VPS BF26-3 $5.99 + SP26-6 $8.88. */
+  opsMonthlyUsd: Math.max(numberFromEnv(process.env.OPS_MONTHLY_USD, 14.87), 0),
   staleProviderHours: 72,
   /** A provider balance that lasts fewer days than this at the last 7 days' pace is flagged on the hub. */
   lowRunwayDays: numberFromEnv(process.env.LOW_RUNWAY_DAYS, 2),

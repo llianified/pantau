@@ -3,8 +3,10 @@ import { addDays } from '@/lib/format'
 import { activeDepositUsd, fullUnpaid, restOwed, unpaidThisWeek } from '@/lib/profit-sharing-calc'
 import { sharingNotes } from '@/lib/profit-sharing-notes'
 import type { ProfitSharing, SharingPartner, SharingWeek } from '@/lib/profit-sharing-types'
+import { computeSharingCosts, costSettingsFromConfig } from '@/lib/sharing-costs'
 
 const ORDER_FX = 16_420
+const MOCK_FEE_PERCENT = 2
 
 /** Oldest first; the last entry is the running week. `usedUsd` is the deposit-account provider cost that week. */
 const WEEKS = [
@@ -116,7 +118,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
   const commission = sum(partners.map((partner) => partner.commission))
   const capitalProfit = sum(weeks.map((week) => week.profit?.capital ?? 0))
 
-  return {
+  const sharing: ProfitSharing = {
     generatedAt: now.toISOString(),
     enabled: true,
     startDate: firstWeek,
@@ -157,4 +159,7 @@ export function createMockProfitSharing(now = new Date()): ProfitSharing {
     partners,
     weeks,
   }
+  // The preview shows a potongan even before the owner sets one, so the transfer lines can be reviewed.
+  const settings = { ...costSettingsFromConfig(), feePercent: config.sharingFeePercent || MOCK_FEE_PERCENT }
+  return { ...sharing, costs: computeSharingCosts(sharing, ['vak'], settings, now) }
 }

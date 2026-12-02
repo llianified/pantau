@@ -36,8 +36,10 @@ export const HUB_TABS = [
 
 export type HubTabId = (typeof HUB_TABS)[number]['id']
 
-/** A partner sees every hub tab but pembeli; user balance amounts and keuangan's topup amounts show masked. */
-const PARTNER_TAB_IDS: readonly HubTabId[] = ['hari-ini', 'proyek', 'grafik', 'saldo', 'keuangan']
+/**
+ * A partner sees every hub tab; user balance amounts, keuangan's topup amounts and pembeli's margin rupiah show masked.
+ */
+const PARTNER_TAB_IDS: readonly HubTabId[] = ['hari-ini', 'proyek', 'grafik', 'saldo', 'keuangan', 'pembeli']
 
 export function hubTabsFor(partner: boolean) {
   return partner ? HUB_TABS.filter((tab) => PARTNER_TAB_IDS.includes(tab.id)) : HUB_TABS

@@ -8,9 +8,9 @@ import { SketchUnderline } from '@/components/motion/sketch-underline'
 import { LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
 import { CapitalMeter } from '@/components/sharing/capital-meter'
 import { returnLabel } from '@/components/sharing/return-label'
-import { formatDateTime, formatDay, formatIDR, formatUSD } from '@/lib/format'
+import { formatDateTime, formatDay, formatIDR, formatPercent, formatUSD } from '@/lib/format'
 import { transferDayLabel } from '@/lib/profit-sharing-calc'
-import type { ProfitSharing, SharingProfit } from '@/lib/profit-sharing-types'
+import type { ProfitSharing, SharingCosts, SharingIdealFee, SharingProfit } from '@/lib/profit-sharing-types'
 import { cn } from '@/lib/utils'
 
 function transferState(unpaid: number) {
@@ -92,9 +92,59 @@ function OwnerProfit({ profit, since }: { profit: SharingProfit | null; since: s
   )
 }
 
+/** The next transfer's cut, taken off its total at the end: what the partners actually receive. */
+function TransferCut({ costs, transferDay }: { costs: SharingCosts; transferDay: string }) {
+  const { next, feePercent, withdrawFee } = costs
+  return (
+    <Block title={`potongan transfer ${transferDay}`}>
+      <Line label="total transfer" value={<Money value={next.transfer} />} />
+      {feePercent > 0 && <Line label={`− potongan ${formatPercent(feePercent)}`} value={<Money value={next.fee} />} />}
+      {next.withdrawFee > 0 && (
+        <Line
+          label={`− biaya tarik ${formatIDR(withdrawFee)}${next.transfers > 1 ? ` × ${next.transfers} partner` : ''}`}
+          value={<Money value={next.withdrawFee} />}
+        />
+      )}
+      <Line total label="= diterima partner" value={<Money value={next.received} />} />
+    </Block>
+  )
+}
+
+/** What the friends' capital costs to run over the recent weeks, as the potongan that would just cover it. */
+function IdealFee({ ideal, feePercent, withdrawFee }: { ideal: SharingIdealFee; feePercent: number; withdrawFee: number }) {
+  const days = Math.max(1, Math.round(ideal.days))
+  const current = feePercent > 0 ? `sekarang ${formatPercent(feePercent)}` : 'sekarang belum ada potongan'
+  return (
+    <>
+      <Block title="potongan ideal">
+        <Line label={`total transfer ${days} hari terakhir`} value={formatIDR(ideal.transfer)} />
+        <Line
+          label={`biaya topup ± ${formatPercent(ideal.topupPercent)} × ${formatUSD(ideal.usedUsd)}`}
+          value={formatIDR(ideal.topupCost)}
+        />
+        <Line
+          label={`VPS ${formatUSD(ideal.opsMonthlyUsd)}/bln · porsi modal partner ${formatPercent(ideal.capitalShare * 100)}`}
+          value={formatIDR(ideal.opsCost)}
+        />
+        <Line
+          total
+          label={ideal.percent === null ? '= biaya' : `= biaya · ${formatPercent(ideal.percent)} dari transfer`}
+          value={formatIDR(ideal.topupCost + ideal.opsCost)}
+        />
+      </Block>
+      <Note>
+        {ideal.suggestedPercent === null
+          ? 'belum ada transfer untuk menghitung potongan ideal.'
+          : `potongan ideal ± ${formatPercent(ideal.suggestedPercent)} dari total transfer mingguan (${current}). biaya tarik ${formatIDR(withdrawFee)} per transfer sudah dipotong terpisah, jadi tidak masuk persen ini.`}
+      </Note>
+    </>
+  )
+}
+
 export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
   const reduceMotion = useReducedMotion()
-  const { totals, capital, profit } = sharing
+  const { totals, capital, profit, costs } = sharing
+  const cuts = costs !== undefined && (costs.feePercent > 0 || costs.withdrawFee > 0)
   const since = formatDay(sharing.startDate, { day: 'numeric', month: 'short' })
   const source = sharing.sharedProviders.join(' + ')
   const state = transferState(totals.unpaid)
@@ -134,6 +184,11 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
       : []),
     ...(sharing.orders.uncosted > 0
       ? [`${sharing.orders.uncosted} order ${source} belum punya biaya provider atau kurs, jadi belum memakai modal partner sampai biayanya tercatat.`]
+      : []),
+    ...(costs && cuts
+      ? [
+          `Potongan${costs.feePercent > 0 ? ` ${formatPercent(costs.feePercent)}` : ''} diambil di akhir dari total transfer mingguan, bukan per order${costs.withdrawFee > 0 ? `, lalu biaya tarik CashIn ${formatIDR(costs.withdrawFee)} sekali per partner` : ''}. Di Ping tetap catat jumlah penuh sebelum potongan, supaya hak partner lunas.`,
+        ]
       : []),
   ]
 
@@ -192,6 +247,8 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             {`${sharing.orders.uncosted} order belum punya biaya provider; angka bisa naik.`}
           </motion.p>
         )}
+
+        {costs && cuts && totals.unpaid > 0 && <TransferCut costs={costs} transferDay={transferDay} />}
 
         <Block title="uang partner di pengelola">
           {totals.capitalRenewing > 0 && (
@@ -259,6 +316,8 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
         </motion.details>
 
         <OwnerProfit profit={profit} since={since} />
+
+        {costs?.ideal && <IdealFee ideal={costs.ideal} feePercent={costs.feePercent} withdrawFee={costs.withdrawFee} />}
 
         <motion.details variants={LINE_VARIANTS} className="group text-[11px] @md:text-xs">
           <summary className="cursor-pointer list-none font-bold opacity-80 outline-offset-2 hover:opacity-100 [&::-webkit-details-marker]:hidden">

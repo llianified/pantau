@@ -5,6 +5,7 @@ import { ALL_PROVIDERS_POOL, computeProfitSharing, wibStartMs, type SharingInves
 import type { ProfitSharing } from '@/lib/profit-sharing-types'
 import { loadNokoslyOrderCosts, loadPingOrderCosts } from '@/lib/queries.mjs'
 import type { Role } from '@/lib/session'
+import { computeSharingCosts, costSettingsFromConfig } from '@/lib/sharing-costs'
 import { getStats, providerKey, providerLabel } from '@/lib/stats'
 
 export const PROFIT_SHARING_ENV_KEYS = ['PING_ADMIN_URL', 'PING_PROFIT_SHARING_TOKEN', 'PING_DATABASE_URL', 'NOKOSLY_DATABASE_URL'] as const
@@ -210,6 +211,8 @@ export function sharingForViewer(sharing: ProfitSharing, role: Role | null): Pro
     ...sharing,
     profit: null,
     weeks: sharing.weeks.map((week) => ({ ...week, profit: null })),
+    // The ideal potongan is built from the business profit, so it goes with it.
+    ...(sharing.costs ? { costs: { ...sharing.costs, ideal: null } } : {}),
     partners: sharing.partners.map((partner) => (partner.returnModel === 'margin' ? partner : { ...partner, capitalProfit: null })),
   }
 }
@@ -246,7 +249,7 @@ async function loadProfitSharing(now: Date): Promise<ProfitSharing> {
         },
   )
   const orders = ping.enabled && investors.length > 0 ? await loadHeldOrders(ping.start_date, accounts, investors) : []
-  return computeProfitSharing({
+  const sharing = computeProfitSharing({
     enabled: ping.enabled,
     startDate: ping.start_date,
     investors,
@@ -256,4 +259,5 @@ async function loadProfitSharing(now: Date): Promise<ProfitSharing> {
     sharedProviders: accounts.labels,
     now,
   })
+  return { ...sharing, costs: computeSharingCosts(sharing, accounts.ids.map(providerKey), costSettingsFromConfig(), now) }
 }

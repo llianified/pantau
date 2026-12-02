@@ -2,6 +2,7 @@
 
 import useSWR from 'swr'
 import { Panel } from '@/components/dashboard/panel'
+import { Secret } from '@/components/motion/secret'
 import type { BuyerCohort, Buyers } from '@/lib/buyer-types'
 import { formatDay, formatIDR } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -147,14 +148,14 @@ function CohortTable({ cohorts }: { cohorts: BuyerCohort[] }) {
 /**
  * Who keeps buying: buyers this week against last, how many first-timers arrived, how many regulars went quiet and what
  * they used to bring in, how much of the margin rides on the biggest accounts, then weekly cohorts of new buyers and the
- * share of each that came back. Owner only; Ping and Nokosly together.
+ * share of each that came back. Ping and Nokosly together; a partner gets no margin rupiah (buyersForViewer).
  */
-export function BuyersCard({ endpoint }: { endpoint: string }) {
+export function BuyersCard({ endpoint, partner = false }: { endpoint: string; partner?: boolean }) {
   const { data, error } = useSWR(endpoint, fetchBuyers, { refreshInterval: REFRESH_MS, keepPreviousData: true })
   const sourceErrors = data ? Object.values(data.errors) : []
   const pulse = data?.pulse
   const delta = pulse ? pulse.active - pulse.prevActive : 0
-  const topShare = pulse && pulse.monthMargin > 0 ? pulse.topMargin / pulse.monthMargin : null
+  const topShare = data?.topShare ?? null
   const returnRate = data ? weekOneReturn(data.cohorts) : null
 
   return (
@@ -205,7 +206,11 @@ export function BuyersCard({ endpoint }: { endpoint: string }) {
               label="berhenti beli"
               value={count.format(pulse.lost)}
               warn={pulse.lost > pulse.newBuyers}
-              note={`dulu bawa ${shortIDR(pulse.lostMargin)} margin/minggu`}
+              note={
+                <>
+                  dulu bawa {partner ? <Secret /> : shortIDR(pulse.lostMargin)} margin/minggu
+                </>
+              }
             />
             <Figure
               label="10% teratas"

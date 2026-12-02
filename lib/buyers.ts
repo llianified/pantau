@@ -5,6 +5,7 @@ import { config } from '@/lib/config'
 import { nokoslyDb, pingDb } from '@/lib/db'
 import { addDays } from '@/lib/format'
 import type { OrderSource } from '@/lib/order-types'
+import type { Role } from '@/lib/session'
 
 type CohortRow = { cohort: string; week_offset: number; buyers: number }
 
@@ -80,7 +81,7 @@ export function cohortWeeks(now = new Date()) {
   return Array.from({ length: BUYER_COHORT_WEEKS }, (_, i) => addDays(thisWeek, -7 * (BUYER_COHORT_WEEKS - 1 - i)))
 }
 
-/** Buyer retention for the owner: who keeps buying, who stopped, and how much rides on the biggest buyers. */
+/** Buyer retention: who keeps buying, who stopped, and how much rides on the biggest buyers. */
 export async function getBuyers(now = new Date()): Promise<Buyers> {
   const weeks = cohortWeeks(now)
   const cohortsFrom = new Date(`${weeks[0]}T00:00:00+07:00`)
@@ -112,5 +113,18 @@ export async function getBuyers(now = new Date()): Promise<Buyers> {
     }
   }
 
-  return { generatedAt: now.toISOString(), pulse, cohorts, errors }
+  return { generatedAt: now.toISOString(), pulse, topShare: topShareOf(pulse), cohorts, errors }
+}
+
+export function topShareOf(pulse: Pick<BuyerPulse, 'monthMargin' | 'topMargin'>) {
+  return pulse.monthMargin > 0 ? pulse.topMargin / pulse.monthMargin : null
+}
+
+/**
+ * A partner sees the pembeli tab by the owner's choice: buyer counts, cohorts and the top 10% share as is, but none of the
+ * margin rupiah, which reach back 14 and 30 days, past the partner's window.
+ */
+export function buyersForViewer(buyers: Buyers, role: Role | null): Buyers {
+  if (role === 'owner') return buyers
+  return { ...buyers, pulse: { ...buyers.pulse, lostMargin: 0, monthMargin: 0, topMargin: 0 } }
 }
