@@ -1,4 +1,4 @@
-import { buildStats, chartDays, jakartaClock, type ProviderUsage } from '@/lib/build-stats'
+import { buildStats, jakartaClock, type ProviderUsage, statsDays } from '@/lib/build-stats'
 import { config } from '@/lib/config'
 import type { DailyPoint, ProviderBalance, Stats } from '@/lib/types'
 
@@ -45,7 +45,7 @@ function mockDay(day: string, scale = 1): DailyPoint {
 
 export function createMockStats(now = new Date()): Stats {
   const { today, dayProgress } = jakartaClock(now)
-  const daily = chartDays(today).map((day) => mockDay(day, day === today ? dayProgress : 1))
+  const daily = statsDays(today).map((day) => mockDay(day, day === today ? dayProgress : 1))
 
   const fxRate = config.fallbackFxRate
   const providers: ProviderBalance[] = MOCK_PROVIDERS.map((p, index) => ({

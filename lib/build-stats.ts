@@ -45,8 +45,12 @@ export function jakartaClock(now = new Date()) {
   return { today, dayProgress }
 }
 
-export function chartDays(today: string) {
-  return Array.from({ length: CHART_DAYS }, (_, i) => addDays(today, i - CHART_DAYS + 1))
+/** Today and the 14 complete days before it: this week and the week before, both whole, for the trend. */
+export const LOADED_DAYS = 2 * WEEK_DAYS + 1
+
+/** Days the stats are built from, oldest first; the chart shows only the last `CHART_DAYS` of them. */
+export function statsDays(today: string) {
+  return Array.from({ length: LOADED_DAYS }, (_, i) => addDays(today, i - LOADED_DAYS + 1))
 }
 
 function period(points: DailyPoint[], source: OrderSource): Period {
@@ -79,11 +83,13 @@ export function buildStats({
   const todayPoints = daily.filter((d) => d.day === today)
   const yesterdayPoints = daily.filter((d) => d.day === addDays(today, -1))
   const weekPoints = daily.filter((d) => d.day < today && d.day >= addDays(today, -WEEK_DAYS))
+  const prevWeekPoints = daily.filter((d) => d.day < addDays(today, -WEEK_DAYS) && d.day >= addDays(today, -2 * WEEK_DAYS))
 
   const project = (source: OrderSource): ProjectStats => ({
     today: period(todayPoints, source),
     yesterday: period(yesterdayPoints, source),
     week: period(weekPoints, source),
+    prevWeek: period(prevWeekPoints, source),
     wallets: wallets[source],
   })
 
@@ -100,6 +106,7 @@ export function buildStats({
       today: addPeriods(projects.ping.today, projects.nokosly.today),
       yesterday: addPeriods(projects.ping.yesterday, projects.nokosly.yesterday),
       week,
+      prevWeek: addPeriods(projects.ping.prevWeek, projects.nokosly.prevWeek),
       avgNetPerDay: week.net / WEEK_DAYS,
     },
     liabilities: {
@@ -111,6 +118,6 @@ export function buildStats({
     providersIdr: providers.reduce((sum, p) => sum + p.idr, 0),
     providerHealth: buildProviderHealth(providers, usage),
     alerts: null,
-    daily,
+    daily: daily.slice(-CHART_DAYS),
   }
 }

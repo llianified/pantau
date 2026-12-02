@@ -1,7 +1,9 @@
 import { Panel, Swatch } from '@/components/dashboard/panel'
 import { AnimatedNumber, type NumberFormat } from '@/components/motion/animated-number'
+import { formatIDR } from '@/lib/format'
 import type { OrderSource } from '@/lib/order-types'
-import type { ProjectStats, Stats } from '@/lib/types'
+import { relativeChange } from '@/lib/trend'
+import type { Period, ProjectStats, Stats } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const SOURCES: OrderSource[] = ['ping', 'nokosly']
@@ -9,33 +11,76 @@ const SOURCES: OrderSource[] = ['ping', 'nokosly']
 type Metric = {
   label: string
   value: (p: ProjectStats) => number
+  /** The same figure for the 7 days before, shown as a change next to the value. */
+  previous?: (p: ProjectStats) => number
   format?: NumberFormat
   group?: 'start'
   /** Owner-only: the server blanks it for a partner, who sees it masked. */
   secret?: boolean
 }
 
+const perOrder = (period: Period) => (period.orders > 0 ? period.margin / period.orders : 0)
+
 const METRICS: Metric[] = [
   { label: 'bersih hari ini', value: (p) => p.today.net },
   { label: 'order hari ini', value: (p) => p.today.orders, format: 'count' },
-  { label: 'bersih 7 hari', value: (p) => p.week.net, group: 'start' },
-  { label: 'order 7 hari', value: (p) => p.week.orders, format: 'count' },
-  { label: 'margin / order', value: (p) => (p.week.orders > 0 ? p.week.margin / p.week.orders : 0) },
+  { label: 'bersih 7 hari', value: (p) => p.week.net, previous: (p) => p.prevWeek.net, group: 'start' },
+  { label: 'order 7 hari', value: (p) => p.week.orders, previous: (p) => p.prevWeek.orders, format: 'count' },
+  { label: 'margin / order', value: (p) => perOrder(p.week), previous: (p) => perOrder(p.prevWeek) },
   { label: 'bonus 7 hari', value: (p) => -p.week.bonus },
   { label: 'saldo user', value: (p) => p.wallets.total, group: 'start', secret: true },
   { label: 'user bersaldo', value: (p) => p.wallets.users, format: 'count' },
 ]
 
+const MAX_SHOWN_PERCENT = 999
+
+/** ▲/▼ percent change against the 7 days before; every metric that shows one is better when it goes up. */
+function TrendDelta({ current, previous, className }: { current: number; previous: number; className?: string }) {
+  const change = relativeChange(current, previous)
+  if (change === null) return null
+  const percent = Math.min(Math.round(Math.abs(change) * 100), MAX_SHOWN_PERCENT)
+  if (percent === 0) {
+    return (
+      <span className={cn('text-[10px] font-normal text-muted-foreground', className)}>
+        ±0%<span className="sr-only"> dari 7 hari sebelumnya</span>
+      </span>
+    )
+  }
+  const up = change > 0
+  return (
+    <span className={cn('text-[10px] font-normal', up ? 'text-success' : 'text-danger', className)}>
+      <span aria-hidden="true">{up ? '▲' : '▼'}</span>
+      <span className="sr-only">{up ? 'naik ' : 'turun '}</span>
+      {percent}
+      {percent === MAX_SHOWN_PERCENT && '+'}%<span className="sr-only"> dari 7 hari sebelumnya</span>
+    </span>
+  )
+}
+
 export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner?: boolean }) {
-  const { projects } = stats
+  const { projects, total } = stats
   const shareOf = (source: OrderSource) => Math.max(0, projects[source].week.net)
   const shareTotal = shareOf('ping') + shareOf('nokosly')
   const pingShare = shareTotal > 0 ? shareOf('ping') / shareTotal : 0.5
 
   return (
-    <Panel id="projects-title" title="Per proyek" className="flex-1" bodyClassName="gap-3">
+    <Panel
+      id="projects-title"
+      title="Per proyek"
+      className="flex-1"
+      bodyClassName="gap-3"
+      action={
+        <p className="flex items-baseline gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+          <span className="sr-only">Bersih 7 hari, dari 7 hari sebelumnya ke 7 hari terakhir:</span>
+          <span>{formatIDR(total.prevWeek.net)}</span>
+          <span aria-hidden="true">{'->'}</span>
+          <span className="font-bold text-foreground">{formatIDR(total.week.net)}</span>
+          <TrendDelta current={total.week.net} previous={total.prevWeek.net} className="text-[11px]" />
+        </p>
+      }
+    >
       <table className="w-full text-xs @md:text-sm">
-        <caption className="sr-only">Perbandingan Ping dan Nokosly</caption>
+        <caption className="sr-only">Perbandingan Ping dan Nokosly, dengan perubahan 7 hari dari 7 hari sebelumnya</caption>
         <thead>
           <tr className="text-muted-foreground">
             <th scope="col" className="pb-2 text-left font-normal">
@@ -62,11 +107,21 @@ export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner
               </th>
               {SOURCES.map((source) => (
                 <td key={source} className="py-1.5 pl-2 text-right font-bold">
-                  <AnimatedNumber
-                    value={metric.value(projects[source])}
-                    format={metric.format ?? 'idr'}
-                    masked={partner && metric.secret}
-                  />
+                  {/* Phones stack the change under the value; the desktop grid has no height to spare, so it sits beside it. */}
+                  <span className="inline-flex flex-col items-end gap-0.5 lg:flex-row-reverse lg:items-baseline lg:gap-1.5">
+                    <AnimatedNumber
+                      value={metric.value(projects[source])}
+                      format={metric.format ?? 'idr'}
+                      masked={partner && metric.secret}
+                    />
+                    {metric.previous && (
+                      <TrendDelta
+                        current={metric.value(projects[source])}
+                        previous={metric.previous(projects[source])}
+                        className="leading-none"
+                      />
+                    )}
+                  </span>
                 </td>
               ))}
             </tr>

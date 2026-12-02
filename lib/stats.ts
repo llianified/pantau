@@ -1,4 +1,4 @@
-import { buildStats, chartDays, jakartaClock, type ProviderUsage } from '@/lib/build-stats'
+import { buildStats, jakartaClock, type ProviderUsage, statsDays } from '@/lib/build-stats'
 import { config } from '@/lib/config'
 import { startOfTodayInJakarta } from '@/lib/order-types'
 import { type DayRow, loadRawData, type NokoslyRaw, type PingRaw, type ProviderUsageRow } from '@/lib/sources'
@@ -91,7 +91,7 @@ export async function getStats(): Promise<Stats> {
   const nokoMargin = indexByDay(nokosly.dailyMargin)
   const nokoBonus = indexByDay(nokosly.dailyBonus)
 
-  const daily: DailyPoint[] = chartDays(jakartaClock(now).today).map((day) => ({
+  const daily: DailyPoint[] = statsDays(jakartaClock(now).today).map((day) => ({
     day,
     ping: pingMargin.get(day)?.value ?? 0,
     nokosly: nokoMargin.get(day)?.value ?? 0,
