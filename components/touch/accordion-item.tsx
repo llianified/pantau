@@ -25,6 +25,7 @@ export function AccordionItem({
   className,
   headerClassName,
   glyph = true,
+  fold = false,
 }: {
   open: boolean
   onToggle: () => void
@@ -33,6 +34,8 @@ export function AccordionItem({
   className?: string
   headerClassName?: string
   glyph?: boolean
+  /** The panel swings down from its header in 3D instead of only growing. */
+  fold?: boolean
 }) {
   const reduceMotion = useReducedMotion()
   const id = useId()
@@ -80,14 +83,20 @@ export function AccordionItem({
             role="region"
             aria-labelledby={`${id}-header`}
             className="overflow-hidden bg-secondary/30"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
+            style={fold ? { transformOrigin: 'top', transformPerspective: 700 } : undefined}
+            initial={{ height: 0, opacity: 0, ...(fold && { rotateX: -80 }) }}
+            animate={{ height: 'auto', opacity: 1, ...(fold && { rotateX: 0 }) }}
             exit={{
               height: 0,
               opacity: 0,
-              transition: { height: { ...OPEN_TRANSITION, duration: 0.3 }, opacity: { duration: 0.16 } },
+              ...(fold && { rotateX: -80 }),
+              transition: {
+                height: { ...OPEN_TRANSITION, duration: 0.3 },
+                opacity: { duration: 0.16 },
+                rotateX: { ...OPEN_TRANSITION, duration: 0.28 },
+              },
             }}
-            transition={{ height: OPEN_TRANSITION, opacity: { duration: 0.2 } }}
+            transition={{ height: OPEN_TRANSITION, opacity: { duration: 0.2 }, rotateX: OPEN_TRANSITION }}
             onAnimationComplete={() => {
               if (open && itemRef.current) revealInScroller(itemRef.current, !reduceMotion)
             }}

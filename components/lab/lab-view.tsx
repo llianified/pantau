@@ -5,6 +5,8 @@ import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { DailyChart } from '@/components/dashboard/daily-chart'
 import { Panel, Swatch, Tag } from '@/components/dashboard/panel'
+import { TodayCard } from '@/components/dashboard/today-card'
+import { FoldDemo } from '@/components/lab/fold-demo'
 import { TiltPanel } from '@/components/lab/tilt-panel'
 import { formatDay, formatIDR } from '@/lib/format'
 import type { Stats } from '@/lib/types'
@@ -22,6 +24,7 @@ const DailySkyline = dynamic(() => import('@/components/lab/daily-skyline').then
 export function LabView({ stats }: { stats: Stats }) {
   const reduceMotion = useReducedMotion() ?? false
   const [active, setActive] = useState<number | null>(null)
+  const [fold, setFold] = useState(true)
   const picked = active !== null ? stats.daily[active] : null
 
   return (
@@ -108,6 +111,43 @@ export function LabView({ stats }: { stats: Stats }) {
               <DailyChart stats={stats} />
             </TiltPanel>
           </section>
+        </div>
+
+        <div className="grid gap-3 lg:grid-cols-2">
+          <section aria-labelledby="lab-today" className="flex min-h-[26rem] flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border border-border px-3 py-2 sm:px-4">
+              <h2 id="lab-today" className="text-xs font-bold">
+                <span aria-hidden="true" className="text-muted-foreground">
+                  {'> '}
+                </span>
+                c · kartu hari ini · tilt
+              </h2>
+              <Tag tone="muted">hero card</Tag>
+            </div>
+            <TiltPanel maxTilt={7}>
+              <TodayCard stats={stats} />
+            </TiltPanel>
+          </section>
+
+          <Panel
+            id="lab-fold"
+            title="d · accordion · fold 3d"
+            action={
+              <button
+                type="button"
+                aria-pressed={fold}
+                onClick={() => setFold((v) => !v)}
+                className="border border-border px-2 py-1 text-[11px] font-bold transition-colors hover:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+              >
+                {fold ? 'fold: on' : 'fold: off'}
+              </button>
+            }
+          >
+            <p className="text-xs text-pretty text-muted-foreground">
+              # buka satu baris. detail berayun turun dari header, dipakai order, topup, saldo.
+            </p>
+            <FoldDemo daily={stats.daily} fold={fold} />
+          </Panel>
         </div>
       </main>
     </MotionConfig>
