@@ -29,7 +29,7 @@ export function LoginForm() {
         </div>
         {state.error && (
           <p id="password-error" role="alert" className="flex items-center gap-2 text-sm">
-            <span className="bg-danger px-1.5 text-xs font-bold text-background">ERR</span>
+            <span className="bg-foreground px-1.5 text-xs font-bold text-background">ERR</span>
             {state.error}
           </p>
         )}

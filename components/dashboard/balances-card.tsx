@@ -23,7 +23,7 @@ export function BalancesCard({
   return (
     <div className="flex flex-1 flex-col gap-2">
       <Panel id="liab-title" title="Saldo user tersimpan" className="shrink-0" bodyClassName="gap-2">
-        <p className="text-glow text-3xl font-bold tracking-tighter tabular-nums">
+        <p className="text-2xl font-bold tracking-tight tabular-nums">
           <AnimatedNumber value={liabilities.total} delta="right" masked={partner} />
         </p>
         <div className="flex flex-col">

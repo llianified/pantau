@@ -106,7 +106,7 @@ function OrderRow({
       {arrived && <ArrivalGlow />}
 
       {/* An open header sticks to the top of the feed so its order stays named while the details scroll past. */}
-      <h3 className={cn(open && 'sticky top-0 z-10 bg-card')}>
+      <h3 className={cn(open && 'sticky top-0 z-10 bg-background')}>
         <button
           ref={buttonRef}
           id={headerId}
@@ -225,11 +225,11 @@ export function OrderList({
     <section
       aria-labelledby="feed-title"
       aria-busy={loading}
-      className="frame flex min-h-0 flex-1 flex-col border border-border bg-card"
+      className="flex min-h-0 flex-1 flex-col border border-border"
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-dashed border-border bg-foreground/[0.025] px-3 py-2 sm:px-4">
-        <h2 id="feed-title" className="text-xs font-bold tracking-wide">
-          <span aria-hidden="true" className="text-success">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-dashed border-border px-3 py-2 sm:px-4">
+        <h2 id="feed-title" className="text-xs font-bold">
+          <span aria-hidden="true" className="text-muted-foreground">
             {'> '}
           </span>
           feed order

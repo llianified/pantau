@@ -47,32 +47,28 @@ export function TopupSummaryBar({ summary }: { summary: TopupFeed['summary'] }) 
         Ringkasan topup hari ini
       </h2>
       {/* Mobile merges the metrics into one divided block; from sm up each metric gets its own box. */}
-      <dl className="grid grid-cols-4 border border-dashed border-border bg-card sm:gap-2 sm:border-0 sm:bg-transparent lg:grid-cols-6">
+      <dl className="grid grid-cols-4 border border-dashed border-border sm:gap-2 sm:border-0 lg:grid-cols-6">
         {METRICS.map((metric, index) => {
           const total = SOURCES.reduce((sum, s) => sum + (summary[s]?.[metric.key] ?? 0), 0)
           const flagged = metric.alert && total > 0
           const next = METRICS[index + 1]
           const dividerRight = next !== undefined && Boolean(metric.money) === Boolean(next.money)
-          const hero = metric.key === 'amount'
-          const quiet = hero ? 'text-muted-foreground sm:text-background/70' : 'text-muted-foreground'
           return (
             <div
               key={metric.key}
               className={cn(
-                'flex min-w-0 flex-col gap-0.5 border-dashed px-2.5 py-1.5 sm:gap-1 sm:border sm:border-solid sm:bg-card sm:px-3 sm:py-2.5',
+                'flex min-w-0 flex-col gap-0.5 border-dashed px-2.5 py-1.5 sm:gap-1 sm:border sm:py-2',
                 metric.money && 'border-b',
                 dividerRight && 'border-r',
-                flagged ? 'border-danger bg-danger/10 text-danger sm:bg-danger/10' : 'border-border',
-                hero && 'sm:border-foreground sm:bg-foreground sm:text-background',
+                flagged ? 'border-danger bg-danger/10 text-danger sm:bg-transparent' : 'border-border',
                 metric.className,
               )}
             >
-              <dt className={cn('truncate text-[11px] sm:text-xs', quiet)}>{metric.label}</dt>
+              <dt className="truncate text-[11px] text-muted-foreground sm:text-xs">{metric.label}</dt>
               <dd
                 className={cn(
-                  'truncate font-bold tracking-tight tabular-nums',
-                  metric.money ? 'text-lg sm:text-2xl' : 'text-base sm:text-xl',
-                  flagged && 'text-glow',
+                  'truncate font-bold tabular-nums',
+                  metric.money ? 'text-lg sm:text-xl' : 'text-base sm:text-lg',
                 )}
               >
                 <RollingNumber
@@ -81,19 +77,16 @@ export function TopupSummaryBar({ summary }: { summary: TopupFeed['summary'] }) 
                   goodWhen={metric.goodWhen}
                 />
                 {metric.key === 'paid' && rate !== null && (
-                  <span className="ml-1.5 text-[11px] font-normal tracking-normal text-muted-foreground sm:text-xs">
+                  <span className="ml-1.5 text-[11px] font-normal text-muted-foreground sm:text-xs">
                     <span className="sr-only">konversi </span>
                     {rate}%
                   </span>
                 )}
               </dd>
-              <dd className={cn('hidden flex-wrap gap-x-3 gap-y-0.5 text-[11px] tabular-nums sm:flex', quiet)}>
+              <dd className="hidden flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums sm:flex">
                 {SOURCES.map((source) => (
                   <span key={source} className="flex items-center gap-1">
-                    <Swatch
-                      source={source}
-                      className={cn('size-2', hero && (source === 'ping' ? 'sm:bg-background' : 'sm:border-background'))}
-                    />
+                    <Swatch source={source} className="size-2" />
                     <span className="sr-only">{source}:</span>
                     {format(summary[source]?.[metric.key] ?? null, metric.money)}
                   </span>
