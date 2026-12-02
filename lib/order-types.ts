@@ -65,6 +65,30 @@ export type ServiceRank = {
   lowSuccess: boolean
 }
 
+/** One country's orders created today, Ping and Nokosly together, ranked like the services. */
+export type CountryRank = {
+  country: string
+  /** Upper-case ISO 3166 alpha-2 code, when either project records one. */
+  iso: string | null
+  done: number
+  failed: number
+  margin: number
+  lowSuccess: boolean
+}
+
+/** One hour of the day in WIB: today's orders created in it, and how many were created in the same hour yesterday. */
+export type HourBucket = {
+  hour: number
+  orders: number
+  done: number
+  /** Cancelled, expired or failed. */
+  failed: number
+  yesterday: number
+}
+
+/** Orders created today so far, against yesterday up to the same time of day. */
+export type OrderPace = { today: number; yesterday: number }
+
 export type OrderFeed = {
   generatedAt: string
   query: FeedQuery
@@ -72,6 +96,11 @@ export type OrderFeed = {
   summary: Record<OrderSource, SourceSummary | null>
   /** Today's best earning services, whatever the filter; empty when no project could be read. */
   services: ServiceRank[]
+  /** Today's best earning countries, whatever the filter. */
+  countries: CountryRank[]
+  /** All 24 hours of today in WIB, whatever the filter. */
+  hours: HourBucket[]
+  pace: OrderPace
   errors: Partial<Record<OrderSource, string>>
 }
 

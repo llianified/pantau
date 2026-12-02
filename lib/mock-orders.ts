@@ -1,5 +1,6 @@
 import { maskEmail, maskPhone } from '@/lib/mask'
-import { rankServices } from '@/lib/order-services'
+import { type HourRow, hourInJakarta, mergeHours } from '@/lib/order-hours'
+import { rankCountries, rankServices } from '@/lib/order-services'
 import {
   FEED_LIMIT,
   type FeedOrder,
@@ -14,6 +15,7 @@ import {
 const SLOT_MS = 3 * 60 * 1000
 const SLOTS = 420
 const ACTIVE_MS = 20 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
 
 const SERVICES = ['WhatsApp', 'Telegram', 'Shopee', 'Gojek', 'TikTok', 'Google', 'Instagram', 'Grab', 'Facebook', 'DANA']
 const COUNTRIES = [
@@ -165,6 +167,32 @@ function summarize(orders: FeedOrder[], source: OrderSource, start: number): Sou
   }
 }
 
+function isEnded(order: FeedOrder) {
+  return order.status === 'batal' || order.status === 'gagal'
+}
+
+// The feed looks back only SLOTS, so the hours walk their own slots back to the start of yesterday.
+function mockHours(nowMs: number, start: number) {
+  const from = start - DAY_MS
+  const rows: HourRow[] = []
+  for (let slot = Math.floor(nowMs / SLOT_MS); (slot + 1) * SLOT_MS > from; slot--) {
+    const order = mockOrder(slot, nowMs)
+    if (!order) continue
+    const created = Date.parse(order.createdAt)
+    if (created < from) continue
+    const today = created >= start
+    rows.push({
+      hour: hourInJakarta(created),
+      orders: today ? 1 : 0,
+      done: today && order.status === 'selesai' ? 1 : 0,
+      failed: today && isEnded(order) ? 1 : 0,
+      yesterday: today ? 0 : 1,
+      yesterdaySoFar: !today && created < nowMs - DAY_MS ? 1 : 0,
+    })
+  }
+  return mergeHours(rows)
+}
+
 export function createMockOrderFeed(query: FeedQuery, now = new Date()): OrderFeed {
   const nowMs = now.getTime()
   const current = Math.floor(nowMs / SLOT_MS)
@@ -175,21 +203,20 @@ export function createMockOrderFeed(query: FeedQuery, now = new Date()): OrderFe
   }
 
   const start = startOfTodayInJakarta(now).getTime()
+  const today = all.filter((o) => Date.parse(o.createdAt) >= start)
+  const tally = (o: FeedOrder) => ({
+    done: o.status === 'selesai' ? 1 : 0,
+    failed: isEnded(o) ? 1 : 0,
+    margin: o.margin ?? 0,
+  })
   return {
     generatedAt: now.toISOString(),
     query,
     orders: all.filter((o) => matches(o, query)).slice(0, FEED_LIMIT),
     summary: { ping: summarize(all, 'ping', start), nokosly: summarize(all, 'nokosly', start) },
-    services: rankServices(
-      all
-        .filter((o) => Date.parse(o.createdAt) >= start)
-        .map((o) => ({
-          service: o.service,
-          done: o.status === 'selesai' ? 1 : 0,
-          failed: o.status === 'batal' || o.status === 'gagal' ? 1 : 0,
-          margin: o.margin ?? 0,
-        })),
-    ),
+    services: rankServices(today.map((o) => ({ service: o.service, ...tally(o) }))),
+    countries: rankCountries(today.map((o) => ({ country: o.country, iso: o.countryIso, ...tally(o) }))),
+    ...mockHours(nowMs, start),
     errors: {},
   }
 }
