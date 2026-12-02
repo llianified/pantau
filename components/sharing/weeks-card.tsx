@@ -14,16 +14,28 @@ function Profit({ value }: { value: number | undefined }) {
   return value === undefined ? <Secret /> : formatIDR(value)
 }
 
-function WeekHeader({ week }: { week: SharingWeek }) {
+function WeekHeader({ week, peak }: { week: SharingWeek; peak: number }) {
+  const scale = peak > 0 ? Math.min(Math.max(week.commission / peak, 0), 1) : 0
   return (
     <span className={cn('text-xs @md:text-sm', GRID)}>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="truncate">{formatDay(week.week)}</span>
-        {week.current && (
-          <Tag tone="info" pulse>
-            berjalan
-          </Tag>
-        )}
+      <span className="flex min-w-0 flex-col gap-1.5">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="truncate">{formatDay(week.week)}</span>
+          {week.current && (
+            <Tag tone="info" pulse>
+              berjalan
+            </Tag>
+          )}
+        </span>
+        <span aria-hidden="true" className="block h-1 w-full max-w-40 bg-foreground/10">
+          <span
+            className={cn(
+              'block h-full transition-[width] duration-700 ease-out motion-reduce:transition-none',
+              week.current ? 'bg-info' : 'bg-foreground/70',
+            )}
+            style={{ width: `${scale * 100}%` }}
+          />
+        </span>
       </span>
       <span className="hidden text-right tabular-nums text-muted-foreground @md:block">{formatUSD(week.usedUsd)}</span>
       <span className="text-right tabular-nums">
@@ -49,6 +61,7 @@ function WeekHeader({ week }: { week: SharingWeek }) {
 export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
   const weeks = [...sharing.weeks].reverse().slice(0, 12)
   const accordion = useAccordion<string>()
+  const peak = Math.max(0, ...weeks.map((week) => week.commission))
 
   return (
     <Panel title="riwayat mingguan" id="sharing-weeks" className="h-full" bodyClassName="overflow-y-auto" scroller>
@@ -79,7 +92,7 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                   onToggle={() => accordion.toggle(week.week)}
                   className="border-b border-dashed border-border last:border-b-0"
                   headerClassName="px-3 py-2 pointer-coarse:py-3 sm:px-4"
-                  header={<WeekHeader week={week} />}
+                  header={<WeekHeader week={week} peak={peak} />}
                 >
                   <DetailLine label="modal terpakai" value={formatUSD(week.usedUsd)} />
                   <DetailLine label="untung teman" value={formatIDR(week.commission)} strong />
