@@ -99,7 +99,7 @@ export function TopupFeedView({
               transition={{ type: 'spring', duration: 0.5, bounce: 0 }}
               inert={foldSummary}
             >
-              <TopupSummaryBar summary={data.summary} />
+              <TopupSummaryBar summary={data.summary} masked={data.amountsHidden} />
             </motion.div>
             <TopupFilters query={query} onChange={changeQuery} summary={data.summary} />
             {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
@@ -109,6 +109,7 @@ export function TopupFeedView({
               now={data.generatedAt}
               loading={stale}
               filtered={!isDefaultTopupQuery(query)}
+              masked={data.amountsHidden}
               onOpenChange={setDetailOpen}
             />
           </>
