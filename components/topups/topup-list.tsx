@@ -109,7 +109,7 @@ function TopupRow({
       {arrived && <ArrivalGlow />}
 
       {/* An open header sticks to the top of the feed so its top-up stays named while the details scroll past. */}
-      <h3 className={cn(open && 'sticky top-0 z-10 bg-background')}>
+      <h3 className={cn(open && 'sticky top-0 z-10 bg-card')}>
         <button
           ref={buttonRef}
           id={headerId}
