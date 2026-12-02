@@ -45,10 +45,10 @@ export function FlowCard({ payoff }: { payoff: Payoff }) {
           }
           value={<RowValue value={since.nokoslyMargin} format="idr-signed" masked={partner} />}
         />
-        <Row label="bonus/adjustment ping" value={<RowValue value={-since.pingBonus} masked={partner} />} />
-        <Row label="adjustment nokosly" value={<RowValue value={-since.nokoslyBonus} masked={partner} />} />
+        <Row label="bonus ping" value={<RowValue value={-since.pingBonus} format="idr-signed" masked={partner} />} />
+        <Row label="bonus nokosly" value={<RowValue value={-since.nokoslyBonus} format="idr-signed" masked={partner} />} />
         <Row
-          label="margin bersih"
+          label="= margin bersih"
           value={<RowValue value={since.netMargin} format="idr-signed" masked={partner} />}
           total
         />
@@ -79,7 +79,7 @@ export function FlowCard({ payoff }: { payoff: Payoff }) {
       </div>
 
       <p className="mt-auto text-[11px] text-muted-foreground text-pretty">
-        # bonus & adjustment saldo user mengurangi margin. Margin bersih dibagi {pct}% gaji pengelola, {100 - pct}%
+        # bonus (termasuk adjustment saldo user) mengurangi margin. Margin bersih dibagi {pct}% gaji pengelola, {100 - pct}%
         pelunasan defisit.
       </p>
     </Panel>

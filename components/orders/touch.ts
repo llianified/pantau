@@ -56,7 +56,6 @@ export function useMediaQuery(query: string) {
   )
 }
 
-/** Scrolls the nearest `[data-scroller]` just enough to bring `element` in, keeping its top edge visible. */
 // Roughly the height a folded page summary hands to the list below it.
 const FOLD_HEADROOM = 240
 
@@ -78,13 +77,17 @@ export function useScrollFold(onScrolledChange?: (scrolled: boolean) => void) {
   )
 }
 
-export function revealInScroller(element: HTMLElement, smooth: boolean) {
+/**
+ * Scrolls the nearest `[data-scroller]` just enough to bring `element` in, keeping its top edge visible. `growBy` is
+ * height the element is about to gain, so the scroll can start while it is still growing.
+ */
+export function revealInScroller(element: HTMLElement, smooth: boolean, growBy = 0) {
   const scroller = element.closest<HTMLElement>('[data-scroller]')
   if (!scroller) return
   const box = scroller.getBoundingClientRect()
   const item = element.getBoundingClientRect()
   const above = item.top - box.top
-  const below = item.bottom - box.bottom
+  const below = item.bottom + growBy - box.bottom
   const top = above < 0 ? above : below > 0 ? Math.min(below, above) : 0
   if (top !== 0) scroller.scrollBy({ top, behavior: smooth ? 'smooth' : 'auto' })
 }

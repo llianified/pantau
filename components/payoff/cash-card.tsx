@@ -18,8 +18,8 @@ export function CashCard({ payoff }: { payoff: Payoff }) {
       </p>
 
       <div className="flex flex-col">
-        <Row label="saldo milik user" value={<AnimatedNumber value={cash.liabilities} masked={partner} />} />
-        <Row label="saldo di provider" value={<AnimatedNumber value={-cash.providersIdr} />} />
+        <Row label="saldo milik user" value={<AnimatedNumber value={cash.liabilities} format="idr-signed" masked={partner} />} />
+        <Row label="saldo di provider" value={<AnimatedNumber value={-cash.providersIdr} format="idr-signed" />} />
         <Row
           label={isPlus ? 'posisi plus' : 'sisa defisit'}
           value={<AnimatedNumber value={-remaining} format="idr-signed" />}

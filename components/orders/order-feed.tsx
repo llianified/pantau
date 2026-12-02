@@ -1,6 +1,6 @@
 'use client'
 
-import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { MotionConfig } from 'motion/react'
 import Link from 'next/link'
 import { useRef, useState } from 'react'
 import useSWR from 'swr'
@@ -9,7 +9,7 @@ import { OrderFilters } from '@/components/orders/order-filters'
 import { OrderInsights } from '@/components/orders/order-insights'
 import { OrderList } from '@/components/orders/order-list'
 import { OrderMiniSummary, OrderSummary } from '@/components/orders/order-summary'
-import { SYNC, useMediaQuery } from '@/components/orders/touch'
+import { SummaryFold, useSummaryFold } from '@/components/touch/summary-fold'
 import {
   DEFAULT_FEED_QUERY,
   type FeedQuery,
@@ -75,23 +75,16 @@ export function OrderFeedView({
   previewRole?: Role
 }) {
   const [query, setQuery] = useState<FeedQuery>(DEFAULT_FEED_QUERY)
-  const [detailOpen, setDetailOpen] = useState(false)
-  const [feedScrolled, setFeedScrolled] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
-  const cramped = useMediaQuery('(max-width: 1023px), (max-height: 760px)')
-  const foldSummary = cramped && (detailOpen || feedScrolled)
+  const fold = useSummaryFold(mainRef)
   const useInitial = isDefaultQuery(query) && initial !== null
 
   function changeQuery(next: FeedQuery) {
     setQuery(next)
     // The list remounts for a new filter at its top, which closes any open order.
-    setDetailOpen(false)
-    setFeedScrolled(false)
+    fold.reset()
   }
 
-  function scrollFeedToTop() {
-    mainRef.current?.querySelector('[data-scroller]')?.scrollTo({ top: 0, behavior: 'smooth' })
-  }
   const separator = endpoint.includes('?') ? '&' : '?'
 
   const { data, error, isValidating } = useSWR(`${endpoint}${separator}${feedQueryString(query)}`, fetchFeed, {
@@ -131,32 +124,17 @@ export function OrderFeedView({
         {data ? (
           <>
             {/* On small screens the summary folds away while an order is open, handing its height to the details. */}
-            <motion.div
-              className="flex shrink-0 flex-col gap-3 overflow-hidden"
-              initial={false}
-              animate={
-                foldSummary ? { height: 0, opacity: 0, marginBottom: -12 } : { height: 'auto', opacity: 1, marginBottom: 0 }
+            <SummaryFold
+              folded={fold.folded}
+              className="flex flex-col gap-3 overflow-hidden"
+              full={
+                <>
+                  <OrderSummary summary={data.summary} />
+                  <OrderInsights feed={data} />
+                </>
               }
-              transition={SYNC}
-              inert={foldSummary}
-            >
-              <OrderSummary summary={data.summary} />
-              <OrderInsights feed={data} />
-            </motion.div>
-            <AnimatePresence initial={false}>
-              {foldSummary && (
-                <motion.div
-                  key="mini-summary"
-                  className="shrink-0 overflow-hidden"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={SYNC}
-                >
-                  <OrderMiniSummary summary={data.summary} onExpand={scrollFeedToTop} />
-                </motion.div>
-              )}
-            </AnimatePresence>
+              mini={<OrderMiniSummary summary={data.summary} onExpand={fold.expand} />}
+            />
             <OrderFilters query={query} onChange={changeQuery} summary={data.summary} />
             {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
             <OrderList
@@ -165,8 +143,8 @@ export function OrderFeedView({
               now={data.generatedAt}
               loading={stale}
               filtered={!isDefaultQuery(query)}
-              onOpenChange={setDetailOpen}
-              onScrolledChange={setFeedScrolled}
+              onOpenChange={fold.onOpenChange}
+              onScrolledChange={fold.onScrolledChange}
             />
           </>
         ) : (

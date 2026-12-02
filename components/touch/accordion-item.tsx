@@ -2,8 +2,8 @@
 
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, useRef, useState } from 'react'
-import { haptic, LINE_VARIANTS, PANEL_VARIANTS, revealInScroller } from '@/components/orders/touch'
-import { FOLD_PANEL, OpenRail, ToggleGlyph, usePressScan } from '@/components/touch/row-parts'
+import { haptic, LINE_VARIANTS, PANEL_VARIANTS } from '@/components/orders/touch'
+import { FOLD_PANEL, OpenRail, ToggleGlyph, usePressScan, useRevealOnOpen } from '@/components/touch/row-parts'
 import { cn } from '@/lib/utils'
 
 /** One open item at a time, with the same tick as the order feed. */
@@ -37,6 +37,7 @@ export function AccordionItem({
   const reduceMotion = useReducedMotion()
   const id = useId()
   const itemRef = useRef<HTMLLIElement>(null)
+  const reveal = useRevealOnOpen(itemRef)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const press = usePressScan()
 
@@ -81,9 +82,7 @@ export function AccordionItem({
             aria-labelledby={`${id}-header`}
             className="overflow-hidden bg-secondary/30"
             {...FOLD_PANEL}
-            onAnimationComplete={() => {
-              if (open && itemRef.current) revealInScroller(itemRef.current, !reduceMotion)
-            }}
+            {...reveal}
           >
             <motion.div
               variants={PANEL_VARIANTS}

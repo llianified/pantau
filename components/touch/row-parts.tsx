@@ -2,7 +2,7 @@
 
 import { type HTMLMotionProps, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
-import { ENTER_EASE, SYNC } from '@/components/orders/touch'
+import { ENTER_EASE, revealInScroller, SYNC } from '@/components/orders/touch'
 import { cn } from '@/lib/utils'
 
 export const OPEN_TRANSITION = SYNC
@@ -15,6 +15,35 @@ export const FOLD_PANEL = {
   exit: { height: 0, opacity: 0, rotateX: -80 },
   transition: SYNC,
 } satisfies HTMLMotionProps<'div'>
+
+const isOpening = (definition: unknown) =>
+  typeof definition === 'object' && definition !== null && (definition as { height?: unknown }).height === 'auto'
+
+/**
+ * Spread on a row's FOLD_PANEL: the feed starts scrolling the row into view as the panel starts to grow, so opening and
+ * scrolling read as one move instead of the panel opening and the feed scrolling only afterwards. While another panel
+ * above is still folding shut the row's end position is not known yet, so that case settles when the open finishes.
+ */
+export function useRevealOnOpen(itemRef: React.RefObject<HTMLElement | null>) {
+  const reduceMotion = useReducedMotion()
+  const smooth = !reduceMotion
+  return {
+    onAnimationStart(definition: unknown) {
+      const item = itemRef.current
+      const panel = item?.querySelector<HTMLElement>(':scope > [role="region"]')
+      const scroller = item?.closest<HTMLElement>('[data-scroller]')
+      if (!item || !panel || !scroller || !isOpening(definition)) return
+      const top = item.getBoundingClientRect().top
+      const closingAbove = Array.from(scroller.querySelectorAll<HTMLElement>('[role="region"]')).some(
+        (other) => other !== panel && other.getBoundingClientRect().top < top,
+      )
+      if (!closingAbove) revealInScroller(item, smooth, panel.scrollHeight)
+    },
+    onAnimationComplete(definition: unknown) {
+      if (itemRef.current && isOpening(definition)) revealInScroller(itemRef.current, smooth)
+    },
+  }
+}
 
 /** A plus that turns into a cross; the frame stays square so the column edge never wobbles. */
 export function ToggleGlyph({ open }: { open: boolean }) {

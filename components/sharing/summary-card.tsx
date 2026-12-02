@@ -20,9 +20,16 @@ function transferState(unpaid: number) {
 }
 
 /** Rupiah that rolls to each new value; the delta sits over the dotted leader, so it masks the dots with the card colour. */
-function Money({ value, masked }: { value: number; masked?: boolean }) {
+function Money({ value, masked, signed }: { value: number; masked?: boolean; signed?: boolean }) {
   return (
-    <AnimatedNumber value={value} delta="left" deltaTone={false} deltaClassName="bg-foreground px-1" masked={masked} />
+    <AnimatedNumber
+      value={value}
+      format={signed ? 'idr-signed' : 'idr'}
+      delta="left"
+      deltaTone={false}
+      deltaClassName="bg-foreground px-1"
+      masked={masked}
+    />
   )
 }
 
@@ -74,19 +81,23 @@ function Note({ children }: { children: React.ReactNode }) {
 /** The manager's earnings; friends see them too, by the owner's choice (a `null` profit still renders masked). */
 function OwnerProfit({ profit, since }: { profit: SharingProfit | null; since: string }) {
   const masked = profit === null
-  const value = (pick: (p: SharingProfit) => number) => <Money value={profit ? pick(profit) : 0} masked={masked} />
+  const value = (pick: (p: SharingProfit) => number, signed = false) => (
+    <Money value={profit ? pick(profit) : 0} masked={masked} signed={signed} />
+  )
   return (
     <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-1.5 border-t border-dashed border-current/30 pt-3">
       <Note>
         {masked ? 'hanya terlihat oleh pengelola.' : 'untung pengelola, terbuka juga untuk partner.'}
       </Note>
       <Ledger>
-        <Line label="profit dari modal partner" value={value((p) => p.capital)} />
+        <Line label="margin modal partner" value={value((p) => p.capital)} />
         <Line label="− untung partner" value={value((p) => p.capital - p.managerNet)} />
         <Line total label="= untung pengelola" value={value((p) => p.managerNet)} />
-        <Line label={`total profit sejak ${since}`} value={value((p) => p.total)} />
-        <Line label="dari ping" value={value((p) => p.ping)} />
-        <Line label="dari nokosly" value={value((p) => p.nokosly)} />
+      </Ledger>
+      <Ledger>
+        <Line label="margin ping" value={value((p) => p.ping, true)} />
+        <Line label="margin nokosly" value={value((p) => p.nokosly, true)} />
+        <Line total label={`= margin sejak ${since}`} value={value((p) => p.total, true)} />
       </Ledger>
     </motion.div>
   )
@@ -116,26 +127,32 @@ function IdealFee({ ideal, feePercent, withdrawFee }: { ideal: SharingIdealFee; 
   const current = feePercent > 0 ? `sekarang ${formatPercent(feePercent)}` : 'sekarang belum ada potongan'
   return (
     <>
+      {/* One chain from cost to the suggested percent, so the percent shown is the one the sum lands on. */}
       <Block title="potongan ideal">
-        <Line label={`total transfer ${days} hari terakhir`} value={formatIDR(ideal.transfer)} />
         <Line
           label={`biaya topup ± ${formatPercent(ideal.topupPercent)} × ${formatUSD(ideal.usedUsd)}`}
           value={formatIDR(ideal.topupCost)}
         />
         <Line
-          label={`VPS ${formatUSD(ideal.opsMonthlyUsd)}/bln · porsi modal partner ${formatPercent(ideal.capitalShare * 100)}`}
+          label={`+ VPS ${formatUSD(ideal.opsMonthlyUsd)}/bln × ${formatPercent(ideal.capitalShare * 100)} porsi partner`}
           value={formatIDR(ideal.opsCost)}
         />
-        <Line
-          total
-          label={ideal.percent === null ? '= biaya' : `= biaya · ${formatPercent(ideal.percent)} dari transfer`}
-          value={formatIDR(ideal.topupCost + ideal.opsCost)}
-        />
+        <Line total label={`= biaya ${days} hari`} value={formatIDR(ideal.topupCost + ideal.opsCost)} />
+        {ideal.percent !== null && ideal.suggestedPercent !== null && (
+          <>
+            <Line label={`÷ transfer ${days} hari`} value={formatIDR(ideal.transfer)} />
+            <Line
+              total
+              label={`= potongan ideal · ${formatPercent(ideal.percent)} dibulatkan ke atas`}
+              value={formatPercent(ideal.suggestedPercent)}
+            />
+          </>
+        )}
       </Block>
       <Note>
         {ideal.suggestedPercent === null
           ? 'belum ada transfer untuk menghitung potongan ideal.'
-          : `potongan ideal ± ${formatPercent(ideal.suggestedPercent)} dari total transfer mingguan (${current}). biaya tarik ${formatIDR(withdrawFee)} per transfer sudah dipotong terpisah, jadi tidak masuk persen ini.`}
+          : `${current}. biaya tarik ${formatIDR(withdrawFee)} per transfer dipotong terpisah, jadi tidak masuk persen ini.`}
       </Note>
     </>
   )
@@ -254,8 +271,16 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           {totals.capitalRenewing > 0 && (
             <Line label={`modal diputar · ${renewing} deposit`} value={`± ${formatIDR(totals.capitalRenewing)}`} />
           )}
-          {totals.capitalUnspent > 0 && <Line label="modal belum terpakai" value={`± ${formatIDR(totals.capitalUnspent)}`} />}
-          <Line label="belum ditransfer" value={<Money value={Math.max(totals.unpaid, 0)} />} />
+          {totals.capitalUnspent > 0 && (
+            <Line
+              label={`${totals.capitalRenewing > 0 ? '+ ' : ''}modal belum terpakai`}
+              value={`± ${formatIDR(totals.capitalUnspent)}`}
+            />
+          )}
+          <Line
+            label={`${totals.capitalRenewing > 0 || totals.capitalUnspent > 0 ? '+ ' : ''}belum ditransfer`}
+            value={<Money value={Math.max(totals.unpaid, 0)} />}
+          />
           <Line total label="= total" value={`${moneyHeld > Math.max(totals.unpaid, 0) ? '± ' : ''}${formatIDR(moneyHeld)}`} />
         </Block>
 
@@ -307,7 +332,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
                       label={owedNow < 0 ? '− lebih ditransfer' : '+ belum ditransfer sekarang'}
                       value={formatIDR(Math.abs(owedNow))}
                     />
-                    <Line total label="= perlu ditransfer nanti" value={`± ${formatIDR(totals.fullUnpaid)}`} />
+                    <Line total label="= transfer nanti" value={`± ${formatIDR(totals.fullUnpaid)}`} />
                   </Ledger>
                 )}
               </>

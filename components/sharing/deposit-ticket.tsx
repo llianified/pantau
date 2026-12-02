@@ -118,8 +118,8 @@ function DepositDetails({ partner }: { partner: SharingPartner }) {
       {/* A running deposit keeps one forecast: what is left to transfer once it is spent. */}
       {!isSpent(partner) && !partner.renewing && partner.remainingUsd > 0 && (
         <DetailLine
-          // Short enough to stay on one line at phone width; a margin deposit's share of later orders comes on top.
-          label={partner.returnModel === 'margin' ? '= transfer nanti + margin' : '= transfer nanti'}
+          // A forecast, not a sum of the lines above, so no "=". A margin deposit's share of later orders comes on top.
+          label={partner.returnModel === 'margin' ? 'transfer nanti + margin' : 'transfer nanti'}
           value={<SketchUnderline>{`± ${formatIDR(toTransfer)}`}</SketchUnderline>}
           strong
         />

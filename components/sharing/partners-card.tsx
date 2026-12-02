@@ -149,11 +149,18 @@ function GroupDetails({ group, transferLabel }: { group: PartnerGroup; transferL
 
   if (single) return <DepositTicket deposit={deposit} title="rincian deposit" transferLabel={transferLabel} />
 
+  // The same three steps as each deposit's own record, summed, so the total adds up on the card.
+  const owed = group.deposits.reduce((total, { partner }) => total + partner.owed, 0)
+  const rolled = group.deposits.reduce((total, { partner }) => total + partner.rolled, 0)
+  const sent = group.deposits.reduce((total, { partner }) => total + partner.paid, 0) - rolled
+
   return (
     <>
-      <DetailLine label={`untung dari ${group.deposits.length} deposit`} value={formatIDR(group.commission)} />
+      <DetailLine label={`hak dari ${group.deposits.length} deposit`} value={formatIDR(owed)} />
+      <DetailLine label="− dikirim" value={formatIDR(sent)} />
+      {rolled > 0 && <DetailLine label="− diputar ke deposit baru" value={formatIDR(rolled)} />}
       <DetailLine
-        label={group.unpaid < 0 ? '= lebih ditransfer · total' : '= belum ditransfer · total'}
+        label={group.unpaid < 0 ? '= lebih ditransfer' : '= belum ditransfer'}
         value={formatIDR(Math.abs(group.unpaid))}
         tone={group.unpaid === 0 ? 'success' : undefined}
         strong
@@ -171,7 +178,7 @@ function GroupDetails({ group, transferLabel }: { group: PartnerGroup; transferL
 
 export function PartnersCard({ sharing }: { sharing: ProfitSharing }) {
   const groups = groupPartners(sharing.partners)
-  const transferLabel = transferDayLabel(sharing.generatedAt) === 'hari ini' ? 'tf hari ini' : 'tf senin'
+  const transferLabel = transferDayLabel(sharing.generatedAt) === 'hari ini' ? 'transfer hari ini' : 'transfer senin'
   const first = groups.find((group) => !group.done) ?? groups[0]
   const accordion = useAccordion<string>(first?.key ?? null)
   const settled = groups.reduce(
