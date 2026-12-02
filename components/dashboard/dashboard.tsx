@@ -7,6 +7,7 @@ import { BalancesCard } from '@/components/dashboard/balances-card'
 import { DailyChart } from '@/components/dashboard/daily-chart'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { DashboardTabs, SwipePanes, TabPane } from '@/components/dashboard/dashboard-tabs'
+import { FinanceCard } from '@/components/dashboard/finance-card'
 import { type HubTabId, hubTabsFor } from '@/components/dashboard/hub-pages'
 import { ProjectsCard } from '@/components/dashboard/projects-card'
 import { TodayCard } from '@/components/dashboard/today-card'
@@ -30,12 +31,14 @@ export function Dashboard({
   initial,
   initialError,
   endpoint = '/api/stats',
+  financeEndpoint = '/api/keuangan',
   preview = false,
   initialTab = 'hari-ini',
 }: {
   initial: Stats | null
   initialError: string | null
   endpoint?: string
+  financeEndpoint?: string
   preview?: boolean
   initialTab?: HubTabId
 }) {
@@ -80,7 +83,8 @@ export function Dashboard({
               tabs={tabs}
               active={tab}
               onChange={setTab}
-              className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-2 lg:gap-3"
+              // The first two rows fill the screen as before; keuangan sits below them and the grid scrolls to it.
+              className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-[repeat(2,calc((100%-0.75rem)/2))_auto] lg:gap-3 lg:overflow-y-auto"
             >
               <TabPane id="hari-ini" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-1">
                 <TodayCard stats={data} />
@@ -98,6 +102,9 @@ export function Dashboard({
                 className="lg:col-span-3 lg:col-start-10 lg:row-span-2 lg:row-start-1"
               >
                 <BalancesCard stats={data} saldoHref={preview ? '/dev/saldo' : '/saldo'} partner={partner} />
+              </TabPane>
+              <TabPane id="keuangan" order={4} active={tab} className="lg:col-span-12 lg:col-start-1 lg:row-start-3 lg:h-auto lg:overflow-visible">
+                <FinanceCard endpoint={financeEndpoint} />
               </TabPane>
             </SwipePanes>
             <DashboardTabs tabs={tabs} active={tab} onChange={setTab} />
