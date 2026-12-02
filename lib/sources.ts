@@ -6,12 +6,16 @@ export type DayRow = { day: string; value: number; orders?: number }
 /** One provider's orders: USD spent on completed orders over the last 7 days, and today's orders that have ended. */
 export type ProviderUsageRow = { provider: string; spent_usd: number; done: number; failed: number }
 
+/** Ping's calls to one provider's API over the last hour. */
+export type ProviderApiRow = { provider: string; calls: number; ok: number; p95_ms: number }
+
 export type PingRaw = {
   wallets: { total: number; users: number }
   providers: { provider: string; usd: number; observed_at: string | Date }[]
   dailyMargin: DayRow[]
   dailyBonus: DayRow[]
   usage: ProviderUsageRow[]
+  api: ProviderApiRow[]
 }
 
 export type NokoslyRaw = {
