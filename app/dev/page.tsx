@@ -30,6 +30,7 @@ export default async function DevPreviewPage({
         initial={statsForViewer(createMockStats(), role)}
         initialError={null}
         endpoint={previewEndpoint('stats', role)}
+        financeEndpoint={previewEndpoint('keuangan', role)}
         preview
         initialTab={initialTab}
       />

@@ -27,12 +27,13 @@ export const HUB_TABS = [
   { id: 'proyek', label: 'proyek' },
   { id: 'grafik', label: 'grafik' },
   { id: 'saldo', label: 'saldo' },
+  { id: 'keuangan', label: 'uang' },
 ] as const
 
 export type HubTabId = (typeof HUB_TABS)[number]['id']
 
-/** A friend sees every hub tab; the 7-day totals and user balance amounts in them show masked. */
-const PARTNER_TAB_IDS: readonly HubTabId[] = ['hari-ini', 'proyek', 'grafik', 'saldo']
+/** A friend sees every hub tab; user balance amounts show masked, keuangan shows as it is by the owner's choice. */
+const PARTNER_TAB_IDS: readonly HubTabId[] = ['hari-ini', 'proyek', 'grafik', 'saldo', 'keuangan']
 
 export function hubTabsFor(partner: boolean) {
   return partner ? HUB_TABS.filter((tab) => PARTNER_TAB_IDS.includes(tab.id)) : HUB_TABS
