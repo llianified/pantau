@@ -6,9 +6,9 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { OrderFilters } from '@/components/orders/order-filters'
+import { OrderInsights } from '@/components/orders/order-insights'
 import { OrderList } from '@/components/orders/order-list'
 import { OrderSummary } from '@/components/orders/order-summary'
-import { TopServices } from '@/components/orders/top-services'
 import { useMediaQuery } from '@/components/orders/touch'
 import {
   DEFAULT_FEED_QUERY,
@@ -136,7 +136,7 @@ export function OrderFeedView({
               inert={foldSummary}
             >
               <OrderSummary summary={data.summary} />
-              <TopServices services={data.services ?? []} />
+              <OrderInsights feed={data} />
             </motion.div>
             <OrderFilters query={query} onChange={changeQuery} summary={data.summary} />
             {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}

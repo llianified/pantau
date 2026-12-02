@@ -1,7 +1,9 @@
 import type postgres from 'postgres'
+import { config } from '@/lib/config'
 import { nokoslyDb, pingDb } from '@/lib/db'
 import { maskEmail, maskPhone } from '@/lib/mask'
-import { rankServices, type ServiceRow } from '@/lib/order-services'
+import { type HourRow, mergeHours } from '@/lib/order-hours'
+import { type CountryRow, rankCountries, rankServices, type ServiceRow } from '@/lib/order-services'
 import {
   FEED_LIMIT,
   type FeedOrder,
@@ -245,13 +247,79 @@ async function loadNokoslyServices(sql: Sql, start: Date): Promise<ServiceRow[]>
   return [...rows]
 }
 
+// Per country, the same counts as per service.
+async function loadPingCountries(sql: Sql, start: Date): Promise<CountryRow[]> {
+  const rows = await sql<CountryRow[]>`
+    select c.name as country, c.iso2 as iso,
+      count(*) filter (where o.status = 'COMPLETED')::int as done,
+      count(*) filter (where o.status in ('CANCELLED', 'EXPIRED', 'FAILED_UPSTREAM'))::int as failed,
+      coalesce(sum(o.price_idr - o.provider_cost_usd * o.fx_rate) filter (where o.status = 'COMPLETED'), 0)::float8 as margin
+    from orders o
+    left join countries c on c.id = o.country_id
+    where o.created_at >= ${start}
+    group by 1, 2`
+  return [...rows]
+}
+
+async function loadNokoslyCountries(sql: Sql, start: Date): Promise<CountryRow[]> {
+  const rows = await sql<CountryRow[]>`
+    select c.name as country, c.iso as iso,
+      count(*) filter (where o.status = 'done')::int as done,
+      count(*) filter (where o.status in ('cancelled', 'expired', 'failed'))::int as failed,
+      coalesce(sum(o.price - coalesce(o.cost, 0)) filter (where o.status = 'done'), 0)::float8 as margin
+    from orders o
+    left join countries c on c.id = o.country_id
+    where o.created_at >= ${start}
+    group by 1, 2`
+  return [...rows]
+}
+
+// Per hour of the day in WIB, orders created today and in the same hour yesterday; "so far" stops at this time yesterday.
+async function loadPingHours(sql: Sql, start: Date): Promise<HourRow[]> {
+  const rows = await sql<HourRow[]>`
+    select extract(hour from o.created_at::timestamptz at time zone ${config.timeZone})::int as hour,
+      count(*) filter (where o.created_at >= ${start})::int as orders,
+      count(*) filter (where o.created_at >= ${start} and o.status = 'COMPLETED')::int as done,
+      count(*) filter (where o.created_at >= ${start} and o.status in ('CANCELLED', 'EXPIRED', 'FAILED_UPSTREAM'))::int as failed,
+      count(*) filter (where o.created_at < ${start})::int as yesterday,
+      count(*) filter (where o.created_at < now() - interval '1 day')::int as "yesterdaySoFar"
+    from orders o
+    where o.created_at >= ${start}::timestamptz - interval '1 day'
+    group by 1`
+  return [...rows]
+}
+
+async function loadNokoslyHours(sql: Sql, start: Date): Promise<HourRow[]> {
+  const rows = await sql<HourRow[]>`
+    select extract(hour from o.created_at::timestamptz at time zone ${config.timeZone})::int as hour,
+      count(*) filter (where o.created_at >= ${start})::int as orders,
+      count(*) filter (where o.created_at >= ${start} and o.status = 'done')::int as done,
+      count(*) filter (where o.created_at >= ${start} and o.status in ('cancelled', 'expired', 'failed'))::int as failed,
+      count(*) filter (where o.created_at < ${start})::int as yesterday,
+      count(*) filter (where o.created_at < now() - interval '1 day')::int as "yesterdaySoFar"
+    from orders o
+    where o.created_at >= ${start}::timestamptz - interval '1 day'
+    group by 1`
+  return [...rows]
+}
+
 const SOURCES = {
-  ping: { db: pingDb, orders: loadPingOrders, summary: loadPingSummary, services: loadPingServices, label: 'Ping' },
+  ping: {
+    db: pingDb,
+    orders: loadPingOrders,
+    summary: loadPingSummary,
+    services: loadPingServices,
+    countries: loadPingCountries,
+    hours: loadPingHours,
+    label: 'Ping',
+  },
   nokosly: {
     db: nokoslyDb,
     orders: loadNokoslyOrders,
     summary: loadNokoslySummary,
     services: loadNokoslyServices,
+    countries: loadNokoslyCountries,
+    hours: loadNokoslyHours,
     label: 'Nokosly',
   },
 } as const
@@ -273,16 +341,18 @@ export async function getOrderFeed(query: FeedQuery): Promise<OrderFeed> {
 
   const results = await Promise.all(
     sources.map(async (source) => {
-      const { db, orders, summary, services, label } = SOURCES[source]
+      const { db, orders, summary, services, countries, hours, label } = SOURCES[source]
       const wanted = query.source === 'semua' || query.source === source
       try {
         const sql = db()
-        const [list, totals, serviceRows] = await Promise.all([
+        const [list, totals, serviceRows, countryRows, hourRows] = await Promise.all([
           wanted ? orders(sql, query) : [],
           summary(sql, start),
           services(sql, start),
+          countries(sql, start),
+          hours(sql, start),
         ])
-        return { source, list, totals, serviceRows, error: null }
+        return { source, list, totals, serviceRows, countryRows, hourRows, error: null }
       } catch (error) {
         console.error(`[orders] ${source} failed:`, error)
         const message = error instanceof Error ? error.message : 'gagal'
@@ -291,6 +361,8 @@ export async function getOrderFeed(query: FeedQuery): Promise<OrderFeed> {
           list: [] as FeedOrder[],
           totals: null,
           serviceRows: [] as ServiceRow[],
+          countryRows: [] as CountryRow[],
+          hourRows: [] as HourRow[],
           error: `Gagal baca DB ${label}: ${message}`,
         }
       }
@@ -315,6 +387,8 @@ export async function getOrderFeed(query: FeedQuery): Promise<OrderFeed> {
     orders,
     summary,
     services: rankServices(results.flatMap((r) => r.serviceRows)),
+    countries: rankCountries(results.flatMap((r) => r.countryRows)),
+    ...mergeHours(results.flatMap((r) => r.hourRows)),
     errors,
   }
 }

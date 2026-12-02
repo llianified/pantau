@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { config } from '@/lib/config'
 import { createMockOrderFeed } from '@/lib/mock-orders'
-import { rankServices, TOP_SERVICES } from '@/lib/order-services'
+import { rankCountries, rankServices, TOP_COUNTRIES, TOP_SERVICES } from '@/lib/order-services'
 import { DEFAULT_FEED_QUERY } from '@/lib/order-types'
 import { orderFeedForViewer } from '@/lib/order-viewer'
 
@@ -49,10 +49,41 @@ describe('rankServices', () => {
   })
 })
 
+describe('rankCountries', () => {
+  it('merges a country on its ISO code, whatever each project calls it', () => {
+    const [top] = rankCountries([
+      { country: 'Indonesia', iso: 'ID', done: 3, failed: 1, margin: 6_000 },
+      { country: 'indonesia ', iso: 'id', done: 2, failed: 0, margin: 4_000 },
+    ])
+    expect(top).toMatchObject({ country: 'Indonesia', iso: 'ID', done: 5, failed: 1, margin: 10_000 })
+  })
+
+  it('falls back to the name without a code and ranks like the services', () => {
+    const ranked = rankCountries([
+      { country: 'Vietnam', iso: null, done: 2, failed: 0, margin: 3_000 },
+      { country: 'vietnam', iso: '', done: 1, failed: 0, margin: 3_000 },
+      { country: 'Filipina', iso: 'PH', done: 9, failed: 0, margin: 5_000 },
+      { country: null, iso: null, done: 0, failed: 0, margin: 0 },
+    ])
+    expect(ranked.map((c) => [c.country, c.margin])).toEqual([
+      ['Vietnam', 6_000],
+      ['Filipina', 5_000],
+    ])
+  })
+
+  it('keeps only the top countries', () => {
+    const rows = Array.from({ length: TOP_COUNTRIES + 2 }, (_, i) => ({ country: `c${i}`, iso: null, done: 1, failed: 0, margin: i }))
+    expect(rankCountries(rows)).toHaveLength(TOP_COUNTRIES)
+  })
+})
+
 describe('order feed services', () => {
   it('gives partners the same ranking as the owner, margins included', () => {
     const feed = createMockOrderFeed(DEFAULT_FEED_QUERY, new Date('2026-11-30T05:00:00Z'))
     expect(feed.services.length).toBeGreaterThan(0)
-    expect(orderFeedForViewer(feed, 'partner').services).toEqual(feed.services)
+    expect(feed.countries.length).toBeGreaterThan(0)
+    const partner = orderFeedForViewer(feed, 'partner')
+    expect(partner.services).toEqual(feed.services)
+    expect(partner.countries).toEqual(feed.countries)
   })
 })
