@@ -111,10 +111,17 @@ export function TopupPanel({ period, summary }: { period: FinancePeriod; summary
         />
       </div>
       <div className="flex flex-col">
-        <Row label={`dibayar · ${count(topups.paid)}`} value={<AnimatedNumber value={topups.paidAmount} />} />
+        <Row
+          label={`dibayar · ${count(topups.paid)}`}
+          value={<AnimatedNumber value={topups.paidAmount ?? 0} masked={topups.paidAmount === null} />}
+        />
         <Row label="kedaluwarsa" value={<AnimatedNumber value={topups.expired} format="count" />} />
         <Row label="gagal" value={<AnimatedNumber value={topups.failed} format="count" />} />
-        <Row label="rata-rata topup" value={<AnimatedNumber value={summary.averageTopup} />} total />
+        <Row
+          label="rata-rata topup"
+          value={<AnimatedNumber value={summary.averageTopup ?? 0} masked={summary.averageTopup === null} />}
+          total
+        />
       </div>
       <p className="mt-auto text-[11px] text-muted-foreground text-pretty">
         {`# tidak dihitung: ${topups.replaced.toLocaleString('id-ID')} QRIS diganti user`}

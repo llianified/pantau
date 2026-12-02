@@ -168,7 +168,7 @@ export function FinanceDailyChart({ days }: { days: FinanceDay[] }) {
               <td>{formatIDR(-(d.promo + d.correction))}</td>
               <td>{formatIDR(netOf(d))}</td>
               <td>{d.orders}</td>
-              <td>{`${d.topupPaid} · ${formatIDR(d.topupAmount)}`}</td>
+              <td>{`${d.topupPaid} · ${d.topupAmount === null ? 'disembunyikan' : formatIDR(d.topupAmount)}`}</td>
             </tr>
           ))}
         </tbody>
