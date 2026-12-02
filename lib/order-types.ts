@@ -54,11 +54,24 @@ export type SourceSummary = {
   issues: number
 }
 
+/** One service's orders created today, Ping and Nokosly together; `margin` counts the completed ones. */
+export type ServiceRank = {
+  service: string
+  done: number
+  /** Cancelled, expired or failed. */
+  failed: number
+  margin: number
+  /** Its success rate is below the hub's threshold, once enough of its orders have ended. */
+  lowSuccess: boolean
+}
+
 export type OrderFeed = {
   generatedAt: string
   query: FeedQuery
   orders: FeedOrder[]
   summary: Record<OrderSource, SourceSummary | null>
+  /** Today's best earning services, whatever the filter; empty when no project could be read. */
+  services: ServiceRank[]
   errors: Partial<Record<OrderSource, string>>
 }
 

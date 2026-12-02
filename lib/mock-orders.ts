@@ -1,4 +1,5 @@
 import { maskEmail, maskPhone } from '@/lib/mask'
+import { rankServices } from '@/lib/order-services'
 import {
   FEED_LIMIT,
   type FeedOrder,
@@ -179,6 +180,16 @@ export function createMockOrderFeed(query: FeedQuery, now = new Date()): OrderFe
     query,
     orders: all.filter((o) => matches(o, query)).slice(0, FEED_LIMIT),
     summary: { ping: summarize(all, 'ping', start), nokosly: summarize(all, 'nokosly', start) },
+    services: rankServices(
+      all
+        .filter((o) => Date.parse(o.createdAt) >= start)
+        .map((o) => ({
+          service: o.service,
+          done: o.status === 'selesai' ? 1 : 0,
+          failed: o.status === 'batal' || o.status === 'gagal' ? 1 : 0,
+          margin: o.margin ?? 0,
+        })),
+    ),
     errors: {},
   }
 }
