@@ -5,6 +5,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { BalancesCard } from '@/components/dashboard/balances-card'
 import { BusyHoursCard } from '@/components/dashboard/busy-hours-card'
+import { BuyersCard } from '@/components/dashboard/buyers-card'
 import { DailyChart } from '@/components/dashboard/daily-chart'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { DashboardTabs, SwipePanes, TabPane } from '@/components/dashboard/dashboard-tabs'
@@ -35,6 +36,7 @@ export function Dashboard({
   endpoint = '/api/stats',
   financeEndpoint = '/api/keuangan',
   busyEndpoint = '/api/jam-ramai',
+  buyersEndpoint = '/api/pembeli',
   preview = false,
   initialTab = 'hari-ini',
 }: {
@@ -43,6 +45,7 @@ export function Dashboard({
   endpoint?: string
   financeEndpoint?: string
   busyEndpoint?: string
+  buyersEndpoint?: string
   preview?: boolean
   initialTab?: HubTabId
 }) {
@@ -85,8 +88,9 @@ export function Dashboard({
               tabs={tabs}
               active={tab}
               onChange={setTab}
-              // The first two rows fill the screen as before; keuangan sits below them and the grid scrolls to it.
-              className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-[repeat(2,calc((100%-0.75rem)/2))_auto] lg:gap-3 lg:overflow-y-auto"
+              // The first two rows fill the screen as before; keuangan and pembeli sit below them and the grid scrolls to them.
+              // Those rows are max-content: auto rows would only get the room left over, which is none.
+              className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-[repeat(2,calc((100%-0.75rem)/2))_max-content_max-content] lg:gap-3 lg:overflow-y-auto"
             >
               <TabPane id="hari-ini" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-1">
                 <TiltPanel maxTilt={7} touch>
@@ -111,6 +115,12 @@ export function Dashboard({
               <TabPane id="keuangan" order={4} active={tab} className="lg:col-span-12 lg:col-start-1 lg:row-start-3 lg:h-auto lg:overflow-visible">
                 <FinanceCard endpoint={financeEndpoint} partner={partner} />
               </TabPane>
+              {/* Owner only: retention reaches back two months, past a partner's 7-day window. */}
+              {!partner && (
+                <TabPane id="pembeli" order={5} active={tab} className="lg:col-span-12 lg:col-start-1 lg:row-start-4 lg:h-auto lg:overflow-visible">
+                  <BuyersCard endpoint={buyersEndpoint} />
+                </TabPane>
+              )}
             </SwipePanes>
             <DashboardTabs tabs={tabs} active={tab} onChange={setTab} />
           </>
