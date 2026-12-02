@@ -11,6 +11,7 @@ import { FinanceCard } from '@/components/dashboard/finance-card'
 import { type HubTabId, hubTabsFor } from '@/components/dashboard/hub-pages'
 import { ProjectsCard } from '@/components/dashboard/projects-card'
 import { TodayCard } from '@/components/dashboard/today-card'
+import { TiltPanel } from '@/components/motion/tilt-panel'
 import { useIsPartner } from '@/components/viewer-context'
 import type { Stats } from '@/lib/types'
 
@@ -87,7 +88,9 @@ export function Dashboard({
               className="min-h-0 flex-1 lg:grid lg:grid-cols-12 lg:grid-rows-[repeat(2,calc((100%-0.75rem)/2))_auto] lg:gap-3 lg:overflow-y-auto"
             >
               <TabPane id="hari-ini" order={0} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-1">
-                <TodayCard stats={data} />
+                <TiltPanel maxTilt={7} touch>
+                  <TodayCard stats={data} />
+                </TiltPanel>
               </TabPane>
               <TabPane id="proyek" order={1} active={tab} className="lg:col-span-5 lg:col-start-5 lg:row-start-1">
                 <ProjectsCard stats={data} partner={partner} />

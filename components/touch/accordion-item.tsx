@@ -3,7 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, useRef, useState } from 'react'
 import { haptic, LINE_VARIANTS, PANEL_VARIANTS, revealInScroller } from '@/components/orders/touch'
-import { OPEN_TRANSITION, OpenRail, ToggleGlyph, usePressScan } from '@/components/touch/row-parts'
+import { FOLD_PANEL, OpenRail, ToggleGlyph, usePressScan } from '@/components/touch/row-parts'
 import { cn } from '@/lib/utils'
 
 /** One open item at a time, with the same tick as the order feed. */
@@ -80,14 +80,7 @@ export function AccordionItem({
             role="region"
             aria-labelledby={`${id}-header`}
             className="overflow-hidden bg-secondary/30"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{
-              height: 0,
-              opacity: 0,
-              transition: { height: { ...OPEN_TRANSITION, duration: 0.3 }, opacity: { duration: 0.16 } },
-            }}
-            transition={{ height: OPEN_TRANSITION, opacity: { duration: 0.2 } }}
+            {...FOLD_PANEL}
             onAnimationComplete={() => {
               if (open && itemRef.current) revealInScroller(itemRef.current, !reduceMotion)
             }}

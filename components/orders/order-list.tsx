@@ -5,11 +5,11 @@ import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
 import { OrderDetail } from '@/components/orders/order-detail'
-import { ENTER_EASE, haptic, revealInScroller } from '@/components/orders/touch'
+import { ENTER_EASE, haptic, revealInScroller, useScrollFold } from '@/components/orders/touch'
 import {
   ArrivalGlow,
+  FOLD_PANEL,
   feedKey,
-  OPEN_TRANSITION,
   OpenRail,
   ToggleGlyph,
   useArrivals,
@@ -181,10 +181,7 @@ function OrderRow({
             role="region"
             aria-labelledby={headerId}
             className="overflow-hidden bg-secondary/30"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0, transition: { height: { ...OPEN_TRANSITION, duration: 0.32 }, opacity: { duration: 0.18 } } }}
-            transition={{ height: OPEN_TRANSITION, opacity: { duration: 0.2 } }}
+            {...FOLD_PANEL}
             onAnimationComplete={() => {
               if (open && itemRef.current) revealInScroller(itemRef.current, !reduceMotion)
             }}
@@ -203,15 +200,19 @@ export function OrderList({
   loading,
   filtered,
   onOpenChange,
+  onScrolledChange,
 }: {
   orders: FeedOrder[]
   now: string
   loading: boolean
   filtered: boolean
   onOpenChange?: (open: boolean) => void
+  /** Reports when the feed leaves or returns to its top, so the page can hand it the summary's height. */
+  onScrolledChange?: (scrolled: boolean) => void
 }) {
   const arrivals = useArrivals(orders)
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const handleScroll = useScrollFold(onScrolledChange)
   const nowMs = Date.parse(now)
 
   function toggle(key: string) {
@@ -272,6 +273,7 @@ export function OrderList({
       {orders.length > 0 ? (
         <ul
           data-scroller
+          onScroll={handleScroll}
           className={cn(
             'relative min-h-0 flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]',
             loading && 'opacity-50',

@@ -1,14 +1,14 @@
 'use client'
 
-import { MotionConfig, motion } from 'motion/react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { OrderFilters } from '@/components/orders/order-filters'
 import { OrderInsights } from '@/components/orders/order-insights'
 import { OrderList } from '@/components/orders/order-list'
-import { OrderSummary } from '@/components/orders/order-summary'
+import { OrderMiniSummary, OrderSummary } from '@/components/orders/order-summary'
 import { useMediaQuery } from '@/components/orders/touch'
 import {
   DEFAULT_FEED_QUERY,
@@ -76,14 +76,21 @@ export function OrderFeedView({
 }) {
   const [query, setQuery] = useState<FeedQuery>(DEFAULT_FEED_QUERY)
   const [detailOpen, setDetailOpen] = useState(false)
+  const [feedScrolled, setFeedScrolled] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
   const cramped = useMediaQuery('(max-width: 1023px), (max-height: 760px)')
-  const foldSummary = detailOpen && cramped
+  const foldSummary = cramped && (detailOpen || feedScrolled)
   const useInitial = isDefaultQuery(query) && initial !== null
 
   function changeQuery(next: FeedQuery) {
     setQuery(next)
-    // The list remounts for a new filter, which closes any open order.
+    // The list remounts for a new filter at its top, which closes any open order.
     setDetailOpen(false)
+    setFeedScrolled(false)
+  }
+
+  function scrollFeedToTop() {
+    mainRef.current?.querySelector('[data-scroller]')?.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const separator = endpoint.includes('?') ? '&' : '?'
 
@@ -100,7 +107,7 @@ export function OrderFeedView({
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
+      <main ref={mainRef} className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
         <DashboardHeader
           generatedAt={data?.generatedAt}
           refreshing={isValidating}
@@ -138,6 +145,20 @@ export function OrderFeedView({
               <OrderSummary summary={data.summary} />
               <OrderInsights feed={data} />
             </motion.div>
+            <AnimatePresence initial={false}>
+              {foldSummary && (
+                <motion.div
+                  key="mini-summary"
+                  className="shrink-0 overflow-hidden"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ type: 'spring', duration: 0.5, bounce: 0 }}
+                >
+                  <OrderMiniSummary summary={data.summary} onExpand={scrollFeedToTop} />
+                </motion.div>
+              )}
+            </AnimatePresence>
             <OrderFilters query={query} onChange={changeQuery} summary={data.summary} />
             {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
             <OrderList
@@ -147,6 +168,7 @@ export function OrderFeedView({
               loading={stale}
               filtered={!isDefaultQuery(query)}
               onOpenChange={setDetailOpen}
+              onScrolledChange={setFeedScrolled}
             />
           </>
         ) : (

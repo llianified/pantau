@@ -1,11 +1,29 @@
 'use client'
 
-import { motion, useReducedMotion } from 'motion/react'
+import { type HTMLMotionProps, motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
 import { ENTER_EASE } from '@/components/orders/touch'
 import { cn } from '@/lib/utils'
 
 export const OPEN_TRANSITION = { type: 'spring', duration: 0.5, bounce: 0 } as const
+
+/** A detail panel that grows and swings down from its row header like a hinged flap. */
+export const FOLD_PANEL = {
+  style: { transformOrigin: 'top', transformPerspective: 700 },
+  initial: { height: 0, opacity: 0, rotateX: -80 },
+  animate: { height: 'auto', opacity: 1, rotateX: 0 },
+  exit: {
+    height: 0,
+    opacity: 0,
+    rotateX: -80,
+    transition: {
+      height: { ...OPEN_TRANSITION, duration: 0.32 },
+      opacity: { duration: 0.18 },
+      rotateX: { ...OPEN_TRANSITION, duration: 0.3 },
+    },
+  },
+  transition: { height: OPEN_TRANSITION, opacity: { duration: 0.2 }, rotateX: OPEN_TRANSITION },
+} satisfies HTMLMotionProps<'div'>
 
 /** A plus that turns into a cross; the frame stays square so the column edge never wobbles. */
 export function ToggleGlyph({ open }: { open: boolean }) {

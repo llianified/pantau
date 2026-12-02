@@ -1,13 +1,13 @@
 'use client'
 
-import { MotionConfig, motion } from 'motion/react'
-import { useState } from 'react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { useRef, useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { useMediaQuery } from '@/components/orders/touch'
 import { TopupFilters } from '@/components/topups/topup-filters'
 import { TopupList } from '@/components/topups/topup-list'
-import { TopupSummaryBar } from '@/components/topups/topup-summary'
+import { TopupMiniSummary, TopupSummaryBar } from '@/components/topups/topup-summary'
 import {
   DEFAULT_TOPUP_QUERY,
   isDefaultTopupQuery,
@@ -42,14 +42,21 @@ export function TopupFeedView({
 }) {
   const [query, setQuery] = useState<TopupQuery>(DEFAULT_TOPUP_QUERY)
   const [detailOpen, setDetailOpen] = useState(false)
+  const [feedScrolled, setFeedScrolled] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
   const cramped = useMediaQuery('(max-width: 1023px), (max-height: 760px)')
-  const foldSummary = detailOpen && cramped
+  const foldSummary = cramped && (detailOpen || feedScrolled)
   const useInitial = isDefaultTopupQuery(query) && initial !== null
 
   function changeQuery(next: TopupQuery) {
     setQuery(next)
-    // The list remounts for a new filter, which closes any open top-up.
+    // The list remounts for a new filter at its top, which closes any open top-up.
     setDetailOpen(false)
+    setFeedScrolled(false)
+  }
+
+  function scrollFeedToTop() {
+    mainRef.current?.querySelector('[data-scroller]')?.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const separator = endpoint.includes('?') ? '&' : '?'
@@ -66,7 +73,7 @@ export function TopupFeedView({
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
+      <main ref={mainRef} className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
         <DashboardHeader
           generatedAt={data?.generatedAt}
           refreshing={isValidating}
@@ -101,6 +108,20 @@ export function TopupFeedView({
             >
               <TopupSummaryBar summary={data.summary} masked={data.amountsHidden} />
             </motion.div>
+            <AnimatePresence initial={false}>
+              {foldSummary && (
+                <motion.div
+                  key="mini-summary"
+                  className="shrink-0 overflow-hidden"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ type: 'spring', duration: 0.5, bounce: 0 }}
+                >
+                  <TopupMiniSummary summary={data.summary} masked={data.amountsHidden} onExpand={scrollFeedToTop} />
+                </motion.div>
+              )}
+            </AnimatePresence>
             <TopupFilters query={query} onChange={changeQuery} summary={data.summary} />
             {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
             <TopupList
@@ -111,6 +132,7 @@ export function TopupFeedView({
               filtered={!isDefaultTopupQuery(query)}
               masked={data.amountsHidden}
               onOpenChange={setDetailOpen}
+              onScrolledChange={setFeedScrolled}
             />
           </>
         ) : (

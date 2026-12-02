@@ -27,7 +27,7 @@ export function OrderFilters({
   summary: OrderFeed['summary']
 }) {
   return (
-    <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex shrink-0 items-center justify-between gap-2">
       <StatusChips
         options={STATUS_FILTERS}
         value={query.status}
@@ -36,7 +36,7 @@ export function OrderFilters({
         badges={{ aktif: count(summary, 'active'), masalah: count(summary, 'issues') }}
         alertKey="masalah"
       />
-      <SourceSegment value={query.source} onChange={(source) => onChange({ ...query, source })} />
+      <SourceSegment compact value={query.source} onChange={(source) => onChange({ ...query, source })} />
     </div>
   )
 }
