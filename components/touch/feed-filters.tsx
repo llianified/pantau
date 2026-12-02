@@ -107,14 +107,19 @@ export function StatusChips<T extends string>({
   )
 }
 
-/** semua / ping / nokosly, with an indicator that slides between the segments. */
+/**
+ * semua / ping / nokosly, with an indicator that slides between the segments.
+ * `compact` shows only the source swatches below `sm`, so the segment fits beside the status chips on a phone.
+ */
 export function SourceSegment({
   value,
   onChange,
+  compact = false,
   className,
 }: {
   value: SourceFilter
   onChange: (next: SourceFilter) => void
+  compact?: boolean
   className?: string
 }) {
   const uid = useId()
@@ -128,6 +133,7 @@ export function SourceSegment({
               key={source}
               type="button"
               aria-pressed={selected}
+              title={compact ? (source === 'semua' ? 'semua sumber' : source) : undefined}
               whileTap={{ scale: 0.95 }}
               onClick={() => {
                 if (selected) return
@@ -135,7 +141,8 @@ export function SourceSegment({
                 onChange(source)
               }}
               className={cn(
-                'relative isolate flex h-8 flex-1 items-center justify-center gap-1.5 border-r border-border px-3 text-xs transition-colors duration-200 select-none last:border-r-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground focus-visible:ring-inset pointer-coarse:h-10 sm:flex-none',
+                'relative isolate flex h-8 items-center justify-center gap-1.5 border-r border-border px-3 text-xs transition-colors duration-200 select-none last:border-r-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground focus-visible:ring-inset pointer-coarse:h-10 sm:flex-none',
+                compact ? 'flex-none' : 'flex-1',
                 selected ? 'font-bold text-background' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -147,13 +154,20 @@ export function SourceSegment({
                   transition={SNAP_SPRING}
                 />
               )}
-              {source !== 'semua' && (
-                <Swatch
-                  source={source as OrderSource}
-                  className={cn('size-2', selected && (source === 'ping' ? 'bg-background' : 'border-background'))}
-                />
-              )}
-              {source}
+              {source === 'semua'
+                ? compact && (
+                    <span aria-hidden="true" className="flex gap-0.5 sm:hidden">
+                      <Swatch source="ping" className={cn('size-2', selected && 'bg-background')} />
+                      <Swatch source="nokosly" className={cn('size-2', selected && 'border-background')} />
+                    </span>
+                  )
+                : (
+                    <Swatch
+                      source={source as OrderSource}
+                      className={cn('size-2', selected && (source === 'ping' ? 'bg-background' : 'border-background'))}
+                    />
+                  )}
+              <span className={cn(compact && 'sr-only sm:not-sr-only')}>{source}</span>
             </motion.button>
           )
         })}

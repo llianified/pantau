@@ -25,6 +25,9 @@ const GRID =
 
 const COLUMNS = ['waktu', 'layanan · negara', 'provider', 'user', 'nomor', 'harga', 'margin', 'status']
 
+// Roughly the height the folded summary hands to the list.
+const FOLD_HEADROOM = 240
+
 // Finished orders fade toward this floor over two hours; 0.7 keeps muted text above WCAG AA contrast on black.
 const DIM_FLOOR = 0.7
 const DIM_FROM_MS = 5 * 60_000
@@ -200,16 +203,29 @@ export function OrderList({
   loading,
   filtered,
   onOpenChange,
+  onScrolledChange,
 }: {
   orders: FeedOrder[]
   now: string
   loading: boolean
   filtered: boolean
   onOpenChange?: (open: boolean) => void
+  /** Reports when the feed leaves or returns to its top, so the page can hand it the summary's height. */
+  onScrolledChange?: (scrolled: boolean) => void
 }) {
   const arrivals = useArrivals(orders)
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const scrolled = useRef(false)
   const nowMs = Date.parse(now)
+
+  function handleScroll(event: React.UIEvent<HTMLUListElement>) {
+    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget
+    // Only fold when the list stays scrollable once it grows, or it would snap back to the top and unfold again.
+    const next = scrolled.current ? scrollTop > 2 : scrollTop > 24 && scrollHeight - clientHeight > FOLD_HEADROOM
+    if (next === scrolled.current) return
+    scrolled.current = next
+    onScrolledChange?.(next)
+  }
 
   function toggle(key: string) {
     const next = openKey === key ? null : key
@@ -269,6 +285,7 @@ export function OrderList({
       {orders.length > 0 ? (
         <ul
           data-scroller
+          onScroll={handleScroll}
           className={cn(
             'relative min-h-0 flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]',
             loading && 'opacity-50',
