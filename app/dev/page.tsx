@@ -31,6 +31,7 @@ export default async function DevPreviewPage({
         initialError={null}
         endpoint={previewEndpoint('stats', role)}
         financeEndpoint={previewEndpoint('keuangan', role)}
+        busyEndpoint={previewEndpoint('jam-ramai', role)}
         preview
         initialTab={initialTab}
       />

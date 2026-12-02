@@ -4,6 +4,7 @@ import { MotionConfig } from 'motion/react'
 import { useState } from 'react'
 import useSWR from 'swr'
 import { BalancesCard } from '@/components/dashboard/balances-card'
+import { BusyHoursCard } from '@/components/dashboard/busy-hours-card'
 import { DailyChart } from '@/components/dashboard/daily-chart'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { DashboardTabs, SwipePanes, TabPane } from '@/components/dashboard/dashboard-tabs'
@@ -33,6 +34,7 @@ export function Dashboard({
   initialError,
   endpoint = '/api/stats',
   financeEndpoint = '/api/keuangan',
+  busyEndpoint = '/api/jam-ramai',
   preview = false,
   initialTab = 'hari-ini',
 }: {
@@ -40,6 +42,7 @@ export function Dashboard({
   initialError: string | null
   endpoint?: string
   financeEndpoint?: string
+  busyEndpoint?: string
   preview?: boolean
   initialTab?: HubTabId
 }) {
@@ -93,8 +96,9 @@ export function Dashboard({
               <TabPane id="proyek" order={1} active={tab} className="lg:col-span-5 lg:col-start-5 lg:row-start-1">
                 <ProjectsCard stats={data} partner={partner} />
               </TabPane>
-              <TabPane id="grafik" order={2} active={tab} className="lg:col-span-9 lg:col-start-1 lg:row-start-2">
+              <TabPane id="grafik" order={2} active={tab} className="gap-3 lg:col-span-9 lg:flex-row lg:col-start-1 lg:row-start-2">
                 <DailyChart stats={data} />
+                <BusyHoursCard endpoint={busyEndpoint} />
               </TabPane>
               <TabPane
                 id="saldo"
