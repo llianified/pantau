@@ -6,6 +6,7 @@ import { FinanceDailyChart } from '@/components/dashboard/finance-daily-chart'
 import { BonusPanel, SalesPanel, TopupPanel } from '@/components/dashboard/finance-panels'
 import { summarizeFinance } from '@/lib/finance-calc'
 import { FINANCE_PERIODS, type Finance, type FinancePeriodId } from '@/lib/finance-types'
+import { PARTNER_HISTORY_DAYS } from '@/lib/partner-access'
 import { cn } from '@/lib/utils'
 
 // These sums span up to 30 days, so they refresh slower than the hub's live 5-second figures.
@@ -28,10 +29,23 @@ async function fetchFinance(url: string): Promise<Finance> {
   return body as Finance
 }
 
-function PeriodSwitch({ value, onChange }: { value: FinancePeriodId; onChange: (id: FinancePeriodId) => void }) {
+type PeriodOption = (typeof FINANCE_PERIODS)[number]
+
+// The server sends a partner no period beyond their window, so they never get a button for one.
+const PARTNER_PERIODS = FINANCE_PERIODS.filter((period) => period.days <= PARTNER_HISTORY_DAYS)
+
+function PeriodSwitch({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly PeriodOption[]
+  value: FinancePeriodId
+  onChange: (id: FinancePeriodId) => void
+}) {
   return (
     <div role="group" aria-label="Periode keuangan" className="flex shrink-0 border border-border">
-      {FINANCE_PERIODS.map((period) => {
+      {options.map((period) => {
         const selected = period.id === value
         return (
           <button
@@ -60,7 +74,7 @@ export function FinanceCard({ endpoint, partner = false }: { endpoint: string; p
 
   return (
     <div className="flex flex-1 flex-col gap-2">
-      <PeriodSwitch value={periodId} onChange={setPeriodId} />
+      <PeriodSwitch options={partner ? PARTNER_PERIODS : FINANCE_PERIODS} value={periodId} onChange={setPeriodId} />
 
       {error && (
         <p role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">

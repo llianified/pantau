@@ -9,17 +9,24 @@ import {
   type ProviderApiRow,
   type ProviderUsageRow,
 } from '@/lib/sources'
+import { PARTNER_HISTORY_DAYS } from '@/lib/partner-access'
 import type { Role } from '@/lib/session'
-import type { DailyPoint, ProjectStats, ProviderBalance, Stats } from '@/lib/types'
+import type { DailyPoint, Period, ProjectStats, ProviderBalance, Stats } from '@/lib/types'
 
-/** What a partner may see of one project: every margin figure and how many users hold a balance, never the balance amounts. */
+const NO_PERIOD: Period = { margin: 0, bonus: 0, net: 0, orders: 0 }
+
+/**
+ * What a partner may see of one project: every margin figure within PARTNER_HISTORY_DAYS and how many users hold a
+ * balance, never the balance amounts nor the week before (8 to 14 days ago).
+ */
 function projectForPartner(project: ProjectStats): ProjectStats {
-  return { ...project, wallets: { total: 0, users: project.wallets.users } }
+  return { ...project, prevWeek: NO_PERIOD, wallets: { total: 0, users: project.wallets.users } }
 }
 
 /**
- * A partner sees every margin figure the owner sees, the 7-day totals and average included, plus provider balances,
- * runway and spend. Only the stored user balance amounts never leave the server for them; the hub shows those masked.
+ * A partner sees every margin figure the owner sees for the last 7 days, the 7-day totals and average included, plus
+ * provider balances, runway and spend. Older figures (the week before and the older chart days) and the stored user
+ * balance amounts never leave the server for them; the hub shows the amounts masked and drops the week comparison.
  */
 export function statsForViewer(stats: Stats, role: Role | null): Stats {
   if (role === 'owner') return stats
@@ -27,11 +34,13 @@ export function statsForViewer(stats: Stats, role: Role | null): Stats {
   return {
     ...stats,
     projects: { ping: projectForPartner(stats.projects.ping), nokosly: projectForPartner(stats.projects.nokosly) },
+    total: { ...stats.total, prevWeek: NO_PERIOD },
     liabilities: {
       ping: { total: 0, users: liabilities.ping.users },
       nokosly: { total: 0, users: liabilities.nokosly.users },
       total: 0,
     },
+    daily: stats.daily.slice(-PARTNER_HISTORY_DAYS),
   }
 }
 

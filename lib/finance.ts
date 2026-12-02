@@ -9,6 +9,7 @@ import {
 } from '@/lib/finance-types'
 import { addDays } from '@/lib/format'
 import { startOfTodayInJakarta } from '@/lib/order-types'
+import { PARTNER_HISTORY_DAYS } from '@/lib/partner-access'
 import type { Role } from '@/lib/session'
 
 const DAY_MS = 86_400_000
@@ -116,13 +117,17 @@ export async function getFinance(now = new Date()): Promise<Finance> {
 }
 
 /**
- * A partner sees the keuangan tab like the owner, except the rupiah paid in topups: those sums never leave the server
- * for them, so the konversi topup panel shows them masked. Topup counts and the conversion rate stay exact.
+ * A partner sees the keuangan tab like the owner, except the rupiah paid in topups and anything older than
+ * PARTNER_HISTORY_DAYS: the 30-day period and the older daily bars never leave the server for them, and the topup sums
+ * are blanked so the konversi topup panel shows them masked. Topup counts and the conversion rate stay exact.
  */
 export function financeForViewer(finance: Finance, role: Role | null): Finance {
   if (role === 'owner') return finance
-  const periods = Object.fromEntries(
-    Object.entries(finance.periods).map(([id, period]) => [id, { ...period, topups: { ...period.topups, paidAmount: 0 } }]),
-  ) as Record<FinancePeriodId, FinancePeriod>
-  return { ...finance, periods, daily: finance.daily.map((day) => ({ ...day, topupAmount: 0 })) }
+  const periods: Finance['periods'] = {}
+  for (const { id, days } of FINANCE_PERIODS) {
+    const period = finance.periods[id]
+    if (period && days <= PARTNER_HISTORY_DAYS) periods[id] = { ...period, topups: { ...period.topups, paidAmount: 0 } }
+  }
+  const daily = finance.daily.slice(-PARTNER_HISTORY_DAYS).map((day) => ({ ...day, topupAmount: 0 }))
+  return { ...finance, periods, daily }
 }

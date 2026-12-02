@@ -23,7 +23,7 @@ export function DailyChart({ stats }: { stats: Stats }) {
   return (
     <Panel
       id="daily-title"
-      title="Margin harian · 14 hari"
+      title={`Margin harian · ${daily.length} hari`}
       className="flex-1"
       action={
         <div className="flex gap-3 text-xs text-muted-foreground">

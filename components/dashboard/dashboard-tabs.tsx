@@ -78,7 +78,7 @@ export function DashboardTabs<T extends string>({
               onClick={() => select(tab.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
               className={cn(
-                'relative flex h-11 items-center justify-center border-r border-border text-xs transition-colors duration-200 select-none last:border-r-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground focus-visible:ring-inset pointer-coarse:h-12',
+                'relative flex min-h-12 min-w-0 items-center justify-center border-r border-border py-1 text-xs transition-colors duration-200 select-none last:border-r-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground focus-visible:ring-inset pointer-coarse:min-h-14',
                 selected ? 'font-bold text-background' : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -90,11 +90,12 @@ export function DashboardTabs<T extends string>({
                   transition={SNAP_SPRING}
                 />
               )}
-              <span className="relative truncate px-1">
-                <span aria-hidden="true" className={cn(!selected && 'opacity-50')}>
-                  {index + 1}:
+              {/* Number above the label, like a bottom nav: five tabs share a phone's width, so one line cut "hari ini". */}
+              <span className="relative flex min-w-0 flex-col items-center gap-0.5 px-0.5 text-center leading-tight">
+                <span aria-hidden="true" className={cn('text-[10px] font-normal', !selected && 'opacity-50')}>
+                  {index + 1}
                 </span>
-                {tab.label}
+                <span className="text-balance break-words">{tab.label}</span>
               </span>
             </motion.button>
           )
