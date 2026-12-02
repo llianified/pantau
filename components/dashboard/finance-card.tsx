@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { useIsPartner } from '@/components/viewer-context'
 import useSWR from 'swr'
+import { useIsPartner } from '@/components/viewer-context'
 import { FinanceDailyChart } from '@/components/dashboard/finance-daily-chart'
 import { BonusPanel, SalesPanel, TopupPanel } from '@/components/dashboard/finance-panels'
 import { summarizeFinance } from '@/lib/finance-calc'
