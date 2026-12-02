@@ -34,7 +34,11 @@ export function FadeScroller({ className, style, children, ...props }: React.Com
     <div
       ref={ref}
       onScroll={update}
-      className={cn('overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className)}
+      className={cn(
+        // `relative` keeps sr-only (absolute) children inside the scroller; without it they escape and widen the page.
+        'relative overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        className,
+      )}
       style={{ ...style, maskImage: mask, WebkitMaskImage: mask }}
       {...props}
     >

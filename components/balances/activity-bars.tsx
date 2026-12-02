@@ -144,31 +144,33 @@ export function ActivityBars({ summary }: { summary: BalanceSummary }) {
 
       <SizeLegend className="mt-auto border-t border-dashed border-border pt-2" />
 
-      <table className="sr-only">
-        <caption>Saldo user per tingkat aktivitas</caption>
-        <thead>
-          <tr>
-            <th scope="col">Aktivitas</th>
-            <th scope="col">User</th>
-            <th scope="col">Total saldo</th>
-            <th scope="col">Rata-rata</th>
-            <th scope="col">Komposisi</th>
-          </tr>
-        </thead>
-        <tbody>
-          {summary.activities.map((row) => (
-            <tr key={row.id}>
-              <th scope="row">
-                {row.label} ({row.range})
-              </th>
-              <td>{row.users}</td>
-              <td>{idr(row.total)}</td>
-              <td>{idr(average(row))}</td>
-              <td>{formatPercent(share(row.total, summary.total))}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Saldo user per tingkat aktivitas</caption>
+          <thead>
+            <tr>
+              <th scope="col">Aktivitas</th>
+              <th scope="col">User</th>
+              <th scope="col">Total saldo</th>
+              <th scope="col">Rata-rata</th>
+              <th scope="col">Komposisi</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {summary.activities.map((row) => (
+              <tr key={row.id}>
+                <th scope="row">
+                  {row.label} ({row.range})
+                </th>
+                <td>{row.users}</td>
+                <td>{idr(row.total)}</td>
+                <td>{idr(average(row))}</td>
+                <td>{formatPercent(share(row.total, summary.total))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Panel>
   )
 }
