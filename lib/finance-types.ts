@@ -29,7 +29,6 @@ export type FinanceDay = {
   promo: number
   correction: number
   topupPaid: number
-  /** Zero in partner responses; the rupiah amount is owner-only. */
   topupAmount: number
 }
 

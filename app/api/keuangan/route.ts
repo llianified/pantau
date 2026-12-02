@@ -1,7 +1,6 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
-import { getFinance } from '@/lib/finance'
-import { financeForViewer } from '@/lib/finance-viewer'
+import { financeForViewer, getFinance } from '@/lib/finance'
 import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 
 export const dynamic = 'force-dynamic'
