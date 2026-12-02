@@ -10,10 +10,10 @@ export function TerminalBar({
   children?: React.ReactNode
 }) {
   return (
-    <div className="relative flex items-center justify-between gap-3 border border-border px-3 py-1.5 text-xs">
+    <div className="relative flex items-center justify-between gap-3 border border-border bg-foreground/[0.025] px-3 py-1.5 text-xs">
       <div className="flex min-w-0 items-center gap-3">
         <span aria-hidden="true" className="flex shrink-0 gap-1.5">
-          <span className="size-2.5 bg-foreground" />
+          <span className="size-2.5 bg-success" />
           <span className="size-2.5 border border-muted-foreground" />
           <span className="size-2.5 border border-muted-foreground" />
         </span>
