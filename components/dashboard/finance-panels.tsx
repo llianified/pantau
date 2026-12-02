@@ -75,7 +75,7 @@ export function SalesPanel({ period, summary }: { period: FinancePeriod; summary
         <Row label="modal provider" value={<AnimatedNumber value={-sales.cost} />} />
         <Row label="margin kotor" value={<AnimatedNumber value={summary.margin} />} total />
         <Row label="order selesai" value={<AnimatedNumber value={sales.orders} format="count" />} />
-        <Row label="omzet / order" value={<AnimatedNumber value={summary.revenuePerOrder} />} />
+        <Row label="omzet/order" value={<AnimatedNumber value={summary.revenuePerOrder} />} />
       </div>
     </Panel>
   )

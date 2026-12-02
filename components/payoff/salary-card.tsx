@@ -66,7 +66,7 @@ export function SalaryCard({ payoff }: { payoff: Payoff }) {
           />
           <Stat
             layout="row"
-            label="Perkiraan / bulan"
+            label="Perkiraan/bulan"
             value={<AnimatedNumber value={payoff.projection.salaryPerMonth} masked={partner} />}
           />
         </dl>

@@ -44,7 +44,7 @@ export function TodayCard({ stats }: { stats: Stats }) {
         <p className="text-xs opacity-70 text-pretty @md:text-sm">
           {'# bersih setelah bonus · '}
           {today.orders.toLocaleString('id-ID')} order selesai
-          {today.orders > 0 && ` · ${formatIDR(perOrder)}/order`}
+          {today.orders > 0 && ` · margin ${formatIDR(perOrder)}/order`}
         </p>
       </div>
 
@@ -70,7 +70,7 @@ export function TodayCard({ stats }: { stats: Stats }) {
         <Stat layout="row" label="Rata-rata 7 hari" value={<AnimatedNumber value={avgNetPerDay} />} />
         <Stat
           layout="row"
-          label="Perkiraan s/d 24:00"
+          label="Perkiraan s/d 24.00"
           value={projected === null ? '—' : <AnimatedNumber value={projected} />}
         />
       </dl>

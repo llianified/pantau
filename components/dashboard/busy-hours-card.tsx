@@ -48,7 +48,7 @@ function Readout({ focused, peak, quietestHour }: { focused: BusyCell | null; pe
         <span className="font-bold text-foreground">
           {WEEKDAYS[focused.weekday]} {clock(focused.hour)}
         </span>
-        <span>~{perHour(focused.average)} order/jam</span>
+        <span>± {perHour(focused.average)} order/jam</span>
         <span className="truncate">dari {focused.samples} hari</span>
       </>
     )
@@ -62,7 +62,7 @@ function Readout({ focused, peak, quietestHour }: { focused: BusyCell | null; pe
           {WEEKDAYS[peak.weekday]} {clock(peak.hour)}
         </span>
       </span>
-      <span>~{perHour(peak.average)} order/jam</span>
+      <span>± {perHour(peak.average)} order/jam</span>
       {quietestHour !== null && <span className="truncate">tersepi {clock(quietestHour)}</span>}
     </>
   )

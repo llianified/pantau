@@ -5,7 +5,7 @@ import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
 import { Secret } from '@/components/motion/secret'
-import { haptic, revealInScroller, SYNC, useScrollFold } from '@/components/orders/touch'
+import { haptic, SYNC, useScrollFold } from '@/components/orders/touch'
 import { TopupDetail } from '@/components/topups/topup-detail'
 import {
   ArrivalGlow,
@@ -15,6 +15,7 @@ import {
   ToggleGlyph,
   useArrivals,
   usePressScan,
+  useRevealOnOpen,
 } from '@/components/touch/row-parts'
 import { formatIDR, formatTime } from '@/lib/format'
 import { ISSUE_TONE, TOPUP_STATUS_TONE } from '@/lib/status-tones'
@@ -84,6 +85,7 @@ function TopupRow({
   const progress = useScramble(arrived)
   const id = useId()
   const itemRef = useRef<HTMLLIElement>(null)
+  const reveal = useRevealOnOpen(itemRef)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const press = usePressScan()
   const typed = (text: string, salt: number) => <Scrambled text={text} progress={progress} salt={salt} />
@@ -190,9 +192,7 @@ function TopupRow({
             aria-labelledby={headerId}
             className="overflow-hidden bg-secondary/30"
             {...FOLD_PANEL}
-            onAnimationComplete={() => {
-              if (open && itemRef.current) revealInScroller(itemRef.current, !reduceMotion)
-            }}
+            {...reveal}
           >
             <TopupDetail topup={topup} masked={masked} />
           </motion.div>

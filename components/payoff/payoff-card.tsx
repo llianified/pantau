@@ -120,7 +120,7 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
                     {m * 100}%
                   </span>
                   <span className={cn('tabular-nums', reached ? 'text-success' : 'text-muted-foreground')}>
-                    {reached ? 'tercapai' : days === null ? '—' : `~${shortDay(addDays(today, days))}`}
+                    {reached ? 'tercapai' : days === null ? '—' : `± ${shortDay(addDays(today, days))}`}
                   </span>
                 </motion.button>
               </li>
@@ -149,7 +149,7 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
       <dl className="grid grid-cols-3 gap-2">
         <Stat label="Perkiraan plus" value={isPlus ? 'sudah' : projection.eta ? shortDay(projection.eta) : '—'} />
         <Stat label="Sisa hari" value={projection.daysLeft === null ? '—' : `${projection.daysLeft} hari`} />
-        <Stat label="Cicilan / hari" value={<AnimatedNumber value={projection.payoffPerDay} />} />
+        <Stat label="Cicilan/hari" value={<AnimatedNumber value={projection.payoffPerDay} />} />
       </dl>
     </Panel>
   )

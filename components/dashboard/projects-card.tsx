@@ -26,7 +26,7 @@ const METRICS: Metric[] = [
   { label: 'order hari ini', value: (p) => p.today.orders, format: 'count' },
   { label: 'bersih 7 hari', value: (p) => p.week.net, previous: (p) => p.prevWeek.net, group: 'start' },
   { label: 'order 7 hari', value: (p) => p.week.orders, previous: (p) => p.prevWeek.orders, format: 'count' },
-  { label: 'margin / order', value: (p) => perOrder(p.week), previous: (p) => perOrder(p.prevWeek) },
+  { label: 'margin/order', value: (p) => perOrder(p.week), previous: (p) => perOrder(p.prevWeek) },
   { label: 'bonus 7 hari', value: (p) => -p.week.bonus },
   { label: 'saldo user', value: (p) => p.wallets.total, group: 'start', secret: true },
   { label: 'user bersaldo', value: (p) => p.wallets.users, format: 'count' },

@@ -1,13 +1,13 @@
 'use client'
 
-import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { MotionConfig } from 'motion/react'
 import { useRef, useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
-import { SYNC, useMediaQuery } from '@/components/orders/touch'
 import { TopupFilters } from '@/components/topups/topup-filters'
 import { TopupList } from '@/components/topups/topup-list'
 import { TopupMiniSummary, TopupSummaryBar } from '@/components/topups/topup-summary'
+import { SummaryFold, useSummaryFold } from '@/components/touch/summary-fold'
 import {
   DEFAULT_TOPUP_QUERY,
   isDefaultTopupQuery,
@@ -41,22 +41,14 @@ export function TopupFeedView({
   preview?: boolean
 }) {
   const [query, setQuery] = useState<TopupQuery>(DEFAULT_TOPUP_QUERY)
-  const [detailOpen, setDetailOpen] = useState(false)
-  const [feedScrolled, setFeedScrolled] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
-  const cramped = useMediaQuery('(max-width: 1023px), (max-height: 760px)')
-  const foldSummary = cramped && (detailOpen || feedScrolled)
+  const fold = useSummaryFold(mainRef)
   const useInitial = isDefaultTopupQuery(query) && initial !== null
 
   function changeQuery(next: TopupQuery) {
     setQuery(next)
     // The list remounts for a new filter at its top, which closes any open top-up.
-    setDetailOpen(false)
-    setFeedScrolled(false)
-  }
-
-  function scrollFeedToTop() {
-    mainRef.current?.querySelector('[data-scroller]')?.scrollTo({ top: 0, behavior: 'smooth' })
+    fold.reset()
   }
 
   const separator = endpoint.includes('?') ? '&' : '?'
@@ -95,31 +87,11 @@ export function TopupFeedView({
         {data ? (
           <>
             {/* On small screens the summary folds away while a top-up is open, handing its height to the details. */}
-            <motion.div
-              className="shrink-0 overflow-hidden"
-              initial={false}
-              animate={
-                foldSummary ? { height: 0, opacity: 0, marginBottom: -12 } : { height: 'auto', opacity: 1, marginBottom: 0 }
-              }
-              transition={SYNC}
-              inert={foldSummary}
-            >
-              <TopupSummaryBar summary={data.summary} masked={data.amountsHidden} />
-            </motion.div>
-            <AnimatePresence initial={false}>
-              {foldSummary && (
-                <motion.div
-                  key="mini-summary"
-                  className="shrink-0 overflow-hidden"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={SYNC}
-                >
-                  <TopupMiniSummary summary={data.summary} masked={data.amountsHidden} onExpand={scrollFeedToTop} />
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <SummaryFold
+              folded={fold.folded}
+              full={<TopupSummaryBar summary={data.summary} masked={data.amountsHidden} />}
+              mini={<TopupMiniSummary summary={data.summary} masked={data.amountsHidden} onExpand={fold.expand} />}
+            />
             <TopupFilters query={query} onChange={changeQuery} summary={data.summary} />
             {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
             <TopupList
@@ -129,8 +101,8 @@ export function TopupFeedView({
               loading={stale}
               filtered={!isDefaultTopupQuery(query)}
               masked={data.amountsHidden}
-              onOpenChange={setDetailOpen}
-              onScrolledChange={setFeedScrolled}
+              onOpenChange={fold.onOpenChange}
+              onScrolledChange={fold.onScrolledChange}
             />
           </>
         ) : (

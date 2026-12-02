@@ -9,9 +9,9 @@ import { cn } from '@/lib/utils'
 
 const GRID = 'grid items-center gap-3 grid-cols-[minmax(0,1fr)_auto] @md:grid-cols-[minmax(0,1fr)_7.5rem_7rem_7.5rem]'
 
-/** A week's profit; shown to friends too, masked only if it ever arrives as `null`. */
-function Profit({ value }: { value: number | undefined }) {
-  return value === undefined ? <Secret /> : formatIDR(value)
+/** A week's margin; shown to friends too, masked only if it ever arrives as `null`. */
+function Margin({ value, signed = false }: { value: number | undefined; signed?: boolean }) {
+  return value === undefined ? <Secret /> : formatIDR(value, { sign: signed })
 }
 
 function WeekHeader({ week }: { week: SharingWeek }) {
@@ -30,7 +30,7 @@ function WeekHeader({ week }: { week: SharingWeek }) {
         <span className="block font-bold">{formatIDR(week.commission)}</span>
         <span className="block text-[10px] text-muted-foreground @md:hidden">
           <span className={cn(week.profit && week.profit.total < 0 && 'text-danger')}>
-            profit <Profit value={week.profit?.total} />
+            margin <Margin value={week.profit?.total} />
           </span>
         </span>
       </span>
@@ -40,7 +40,7 @@ function WeekHeader({ week }: { week: SharingWeek }) {
           week.profit && week.profit.total < 0 && 'text-danger',
         )}
       >
-        <Profit value={week.profit?.total} />
+        <Margin value={week.profit?.total} />
       </span>
     </span>
   )
@@ -66,7 +66,7 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
             <span>minggu</span>
             <span className="hidden text-right @md:block">modal terpakai</span>
             <span className="text-right">untung partner</span>
-            <span className="hidden text-right @md:block">profit</span>
+            <span className="hidden text-right @md:block">margin</span>
           </div>
 
           <ul aria-label={`Modal partner yang terpakai order ${sharing.sharedProviders.join(' + ')} per minggu`}>
@@ -84,10 +84,43 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                   header={<WeekHeader week={week} />}
                 >
                   <DetailLine label="modal terpakai" value={formatUSD(week.usedUsd)} />
-                  <DetailLine label="untung partner" value={formatIDR(week.commission)} strong />
+                  <DetailLine
+                    label={
+                      <>
+                        <Swatch source="ping" className="size-2" />
+                        margin ping
+                      </>
+                    }
+                    value={<Margin value={week.profit?.ping} signed />}
+                    tone={week.profit && week.profit.ping < 0 ? 'danger' : undefined}
+                  />
+                  <DetailLine
+                    label={
+                      <>
+                        <Swatch source="nokosly" className="size-2" />
+                        margin nokosly
+                      </>
+                    }
+                    value={<Margin value={week.profit?.nokosly} signed />}
+                    tone={week.profit && week.profit.nokosly < 0 ? 'danger' : undefined}
+                  />
+                  <DetailLine
+                    label="= total margin"
+                    value={<Margin value={week.profit?.total} signed />}
+                    tone={week.profit && week.profit.total < 0 ? 'danger' : undefined}
+                    strong
+                  />
+                  <DetailLine label="margin modal partner" value={<Margin value={week.profit?.capital} />} />
+                  <DetailLine label="− untung partner" value={formatIDR(week.commission)} />
+                  <DetailLine
+                    label="= untung pengelola"
+                    value={<Margin value={kept ?? undefined} />}
+                    tone={kept === null ? undefined : kept < 0 ? 'danger' : 'success'}
+                    strong
+                  />
                   {costs && cut && cut.transfer > 0 && (
                     <>
-                      <DetailLine label="total transfer minggu ini" value={formatIDR(cut.transfer)} />
+                      <DetailLine label={`total transfer minggu ${week.current ? 'ini' : 'itu'}`} value={formatIDR(cut.transfer)} />
                       {costs.feePercent > 0 && (
                         <DetailLine label={`− potongan ${formatPercent(costs.feePercent)}`} value={formatIDR(cut.fee)} />
                       )}
@@ -100,32 +133,6 @@ export function WeeksCard({ sharing }: { sharing: ProfitSharing }) {
                       <DetailLine label="= diterima partner" value={formatIDR(cut.received)} strong />
                     </>
                   )}
-                  <DetailLine
-                    label={
-                      <>
-                        <Swatch source="ping" className="size-2" />
-                        profit ping
-                      </>
-                    }
-                    value={<Profit value={week.profit?.ping} />}
-                    tone={week.profit && week.profit.ping < 0 ? 'danger' : undefined}
-                  />
-                  <DetailLine
-                    label={
-                      <>
-                        <Swatch source="nokosly" className="size-2" />
-                        profit nokosly
-                      </>
-                    }
-                    value={<Profit value={week.profit?.nokosly} />}
-                    tone={week.profit && week.profit.nokosly < 0 ? 'danger' : undefined}
-                  />
-                  <DetailLine label="dari modal partner" value={<Profit value={week.profit?.capital} />} />
-                  <DetailLine
-                    label="sisa setelah untung partner"
-                    value={<Profit value={kept ?? undefined} />}
-                    tone={kept === null ? undefined : kept < 0 ? 'danger' : 'success'}
-                  />
                   {week.current && <DetailNote>minggu ini masih berjalan; angkanya naik tiap ada order baru.</DetailNote>}
                 </AccordionItem>
               )

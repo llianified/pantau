@@ -1,6 +1,6 @@
 # Repository Map
 
-pantau is a password-protected Next.js dashboard that watches ping! and nokosly in real time: margins, orders, top-ups, user balances, salary payoff and partner profit sharing. This file maps the code and defines the Git and PR policy and the validation policy.
+pantau is a password-protected Next.js dashboard that watches ping! and nokosly in real time: margins, orders, top-ups, user balances, salary payoff and partner profit sharing. This file maps the code and defines the UI copy rules, the Git and PR policy and the validation policy.
 
 > **Git gate, mandatory for every agent:** before any Git operation, read [Git and PRs](#git-and-prs). Start with `git status`, the current branch and recent history. Never commit or push `main`. Commit messages are checked by the installed `.githooks` hooks; run `pnpm git:hooks` if they are missing. Do not bypass hooks with `--no-verify`.
 
@@ -30,6 +30,18 @@ pantau is a password-protected Next.js dashboard that watches ping! and nokosly 
 ## UI review
 
 Review UI through `/dev` (`/dev/orders`, `/dev/topups`, `/dev/saldo`, `/dev/posisi`, `/dev/investasi`) in development. It renders the real components on `lib/mock-*.ts` data and needs no password or database. Add `?as=partner` to any of them for the partner's masked view. `/dev` is disabled outside `NODE_ENV=development` (`lib/dev-preview.ts`). Use the real routes only when the change touches sessions, roles or live queries, and say so.
+
+## UI copy
+
+UI text is Indonesian and renders lowercase. When wording differs between pages, the form used most across the app wins; change the odd one out instead of adding a third variant. Before adding copy, grep for how the same thing is already said.
+
+- **Terms:** `margin` is sale price minus provider cost, the business's earnings (never `profit`); `bersih` means after bonus; `bonus` covers bonus and user-balance adjustments on both apps (explain adjustments in a `#` note, not in the label); `untung` is only a partner's or the manager's share; `hak` is what a deposit owes the partner; `transfer` is written out, never `tf`.
+- **Money and signs:** always `formatIDR` (`rp12.345`, no space after `rp`); negatives use the minus sign `−` (U+2212), never a hyphen. Signed changes read `+rp`/`−rp`.
+- **Approximations:** `± ` with a space (`± 2,4 hari`, `± rp181.084`, `± 26 des`); never `~` or `≈`. `~$` in the hub menu is a shell prompt, not an approximation.
+- **Rates and ratios:** a per-unit rate has no spaces around the slash (`rp1.038/order`, `cicilan/hari`, `$14,87/bln`); a part of a whole is spaced (`rp558.483 / rp8.544.502`, `$0,00 / $7,29`).
+- **Time:** time of day uses a dot (`20.00`, `s/d 24.00`, `09.14 WIB`); a running timer or countdown keeps the colon (`04:09`).
+- **Breakdowns (ledgers):** every calculation shown on a card adds up on that card. Pick one style per ledger: when every line's direction is fixed, the first line is the base and each later line carries its operator in the label (`+ `, `− `, `× `, `÷ `) with an unsigned value; when a line can flip sign (margins), no line has an operator and every value is signed (`+rp`/`−rp`). The line that sums the lines above it starts with `= ` and is the bold total; a forecast or a figure not derived from the lines above never starts with `=`. One figure per chain: no second percentage or total that disagrees with the one the sum lands on.
+- **Notes:** explanatory text under a card starts with `# `; keep it to what the figures cannot say themselves.
 
 ## Git and PRs
 
