@@ -1,7 +1,7 @@
-export type HubPage = 'dashboard' | 'order' | 'topup' | 'saldo' | 'gaji' | 'investasi'
+export type HubPage = 'dashboard' | 'order' | 'topup' | 'saldo' | 'posisi' | 'investasi'
 
 /**
- * `partner` marks the pages a friend's account may open (each with its figures masked, see lib/partner-access.ts);
+ * `partner` marks the pages a partner account may open (each with its figures masked, see lib/partner-access.ts);
  * everything else stays owner-only. `blurb` is the one-line description the hub menu prints under each path.
  */
 export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: string; path: string; blurb: string; partner?: boolean }[] = [
@@ -15,10 +15,13 @@ export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: str
     id: 'saldo', label: 'saldo', href: '/saldo', devHref: '/dev/saldo', path: '~/saldo', blurb: 'saldo dan umur dana user',
     partner: true,
   },
-  { id: 'gaji', label: 'gaji', href: '/gaji', devHref: '/dev/gaji', path: '~/gaji', blurb: 'gaji dan pelunasan defisit' },
+  {
+    id: 'posisi', label: 'posisi', href: '/posisi', devHref: '/dev/posisi', path: '~/posisi', blurb: 'defisit, pelunasan, dan kas',
+    partner: true,
+  },
   {
     id: 'investasi', label: 'investasi', href: '/investasi', devHref: '/dev/investasi', path: '~/investasi',
-    blurb: 'modal teman dan komisinya', partner: true,
+    blurb: 'modal partner dan komisinya', partner: true,
   },
 ]
 
@@ -32,7 +35,7 @@ export const HUB_TABS = [
 
 export type HubTabId = (typeof HUB_TABS)[number]['id']
 
-/** A friend sees every hub tab; user balance amounts and keuangan's topup amounts show masked. */
+/** A partner sees every hub tab; user balance amounts and keuangan's topup amounts show masked. */
 const PARTNER_TAB_IDS: readonly HubTabId[] = ['hari-ini', 'proyek', 'grafik', 'saldo', 'keuangan']
 
 export function hubTabsFor(partner: boolean) {

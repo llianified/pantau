@@ -156,7 +156,7 @@ function MenuBody({
         className="flex items-center justify-between gap-2 border-t border-dashed border-border py-1 pr-1 pl-3 text-[10px] text-muted-foreground"
       >
         <span className="min-w-0 truncate">
-          {`# ${partner ? 'teman' : 'pengelola'}`}
+          {`# ${partner ? 'partner' : 'pengelola'}`}
           <span className="pointer-coarse:hidden">{` · tekan 1–${pages.length} · esc tutup`}</span>
         </span>
         {preview ? (

@@ -9,13 +9,14 @@ import { CashCard } from '@/components/payoff/cash-card'
 import { FlowCard } from '@/components/payoff/flow-card'
 import { PayoffCard } from '@/components/payoff/payoff-card'
 import { SalaryCard } from '@/components/payoff/salary-card'
+import { useIsPartner } from '@/components/viewer-context'
 import type { Payoff } from '@/lib/payoff-types'
 
 const REFRESH_MS = 10_000
 
 const TABS = [
   { id: 'gaji', label: 'gaji' },
-  { id: 'lunas', label: 'lunas' },
+  { id: 'lunas', label: 'pelunasan' },
   { id: 'arus', label: 'arus' },
   { id: 'kas', label: 'kas' },
 ] as const
@@ -36,7 +37,7 @@ async function fetchPayoff(url: string): Promise<Payoff> {
 export function PayoffView({
   initial,
   initialError,
-  endpoint = '/api/gaji',
+  endpoint = '/api/posisi',
   preview = false,
 }: {
   initial: Payoff | null
@@ -44,7 +45,9 @@ export function PayoffView({
   endpoint?: string
   preview?: boolean
 }) {
-  const [tab, setTab] = useState<TabId>('gaji')
+  const partner = useIsPartner()
+  // A partner's salary card is all masked, so they open on the deficit instead.
+  const [tab, setTab] = useState<TabId>(partner ? 'lunas' : 'gaji')
   const { data, error, isValidating } = useSWR(endpoint, fetchPayoff, {
     refreshInterval: REFRESH_MS,
     fallbackData: initial ?? undefined,
@@ -61,8 +64,8 @@ export function PayoffView({
           refreshing={isValidating}
           hasError={Boolean(error)}
           preview={preview}
-          page="gaji"
-          title="Gaji & Lunas"
+          page="posisi"
+          title="Posisi Usaha"
         />
 
         {errorMessage && (
@@ -96,7 +99,7 @@ export function PayoffView({
                 <CashCard payoff={data} />
               </TabPane>
             </SwipePanes>
-            <DashboardTabs tabs={TABS} active={tab} onChange={setTab} label="Bagian gaji & pelunasan" />
+            <DashboardTabs tabs={TABS} active={tab} onChange={setTab} label="Bagian posisi usaha" />
           </>
         ) : (
           !errorMessage && (

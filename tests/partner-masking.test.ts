@@ -6,12 +6,14 @@ import { summarizeFinance } from '@/lib/finance-calc'
 import { FINANCE_PERIODS } from '@/lib/finance-types'
 import { createMockFinance } from '@/lib/mock-finance'
 import { createMockBalanceAnalytics } from '@/lib/mock-balances'
+import { createMockPayoff } from '@/lib/mock-payoff'
 import { createMockProfitSharing } from '@/lib/mock-profit-sharing'
 import { createMockTopupFeed } from '@/lib/mock-topups'
 import { createMockOrderFeed } from '@/lib/mock-orders'
 import { DEFAULT_FEED_QUERY } from '@/lib/order-types'
 import { orderFeedForViewer } from '@/lib/order-viewer'
 import { isPartnerPath, PARTNER_HISTORY_DAYS, withinPartnerHistory } from '@/lib/partner-access'
+import { payoffForViewer } from '@/lib/payoff-viewer'
 import { sharingForViewer } from '@/lib/profit-sharing'
 import { DEFAULT_TOPUP_QUERY } from '@/lib/topup-types'
 import { topupFeedForViewer } from '@/lib/topup-viewer'
@@ -19,16 +21,46 @@ import { topupFeedForViewer } from '@/lib/topup-viewer'
 const NOW = new Date('2026-11-30T05:00:00Z')
 
 describe('partner access', () => {
-  it('opens every page but gaji, each API with a server-side filter', () => {
-    for (const path of ['/', '/orders', '/topups', '/saldo', '/investasi']) expect(isPartnerPath(path)).toBe(true)
-    for (const api of ['stats', 'orders', 'topups', 'saldo', 'investasi']) expect(isPartnerPath(`/api/${api}`)).toBe(true)
+  it('opens every page, each API with a server-side filter', () => {
+    for (const path of ['/', '/orders', '/topups', '/saldo', '/posisi', '/investasi']) expect(isPartnerPath(path)).toBe(true)
+    for (const api of ['stats', 'orders', 'topups', 'saldo', 'posisi', 'investasi']) expect(isPartnerPath(`/api/${api}`)).toBe(true)
   })
 
-  it('keeps gaji and anything not listed closed', () => {
+  it('keeps the old gaji paths and anything not listed closed', () => {
     expect(isPartnerPath('/gaji')).toBe(false)
     expect(isPartnerPath('/api/gaji')).toBe(false)
     expect(isPartnerPath('/api/dev/stats')).toBe(false)
     expect(isPartnerPath('/admin')).toBe(false)
+  })
+})
+
+describe('payoffForViewer', () => {
+  const payoff = createMockPayoff(NOW)
+
+  it('gives the owner everything', () => {
+    expect(payoffForViewer(payoff, 'owner')).toBe(payoff)
+  })
+
+  it('blanks cash, salary and cumulative margin for partners, keeping the deficit, its payoff and order counts', () => {
+    const partner = payoffForViewer(payoff, 'partner')
+    expect(partner.baseline).toEqual({ ...payoff.baseline, cash: 0 })
+    expect(partner.cash).toEqual({ ...payoff.cash, liabilities: 0, expected: 0 })
+    expect(partner.salaryToday).toEqual({ allowed: 0, fromNet: 0, running: 0, runningNet: 0 })
+    expect(partner.projection).toEqual({ ...payoff.projection, salaryPerMonth: 0 })
+    expect(partner.since).toEqual({
+      ...payoff.since,
+      pingMargin: 0,
+      nokoslyMargin: 0,
+      pingBonus: 0,
+      nokoslyBonus: 0,
+      netMargin: 0,
+      salary: 0,
+    })
+    expect(partner.since.payoff).toBe(payoff.since.payoff)
+    expect(partner.remaining).toBe(payoff.remaining)
+    expect(partner.progress).toBe(payoff.progress)
+    expect(partner.salaryShare).toBe(payoff.salaryShare)
+    expect(payoffForViewer(payoff, null).cash.expected).toBe(0)
   })
 })
 

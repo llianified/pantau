@@ -2,7 +2,7 @@ export const SESSION_COOKIE = 'dash_session'
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30
 const PARTNER_PREFIX = 'partner'
 
-/** owner sees the whole hub; partner (PARTNER_PASSWORD) sees every page but gaji, with some business figures masked. */
+/** owner sees the whole hub; partner (PARTNER_PASSWORD) sees every page too, with some business figures masked. */
 export type Role = 'owner' | 'partner'
 
 const encoder = new TextEncoder()
@@ -48,11 +48,6 @@ export async function readSessionRole(token: string | undefined): Promise<Role |
   if (!expiresAt || !signature || Number(expiresAt) < Date.now()) return null
   const expected = await hmac(`session:${expiresAt}`, role)
   return expected !== null && safeEqual(signature, expected) ? role : null
-}
-
-/** True only for the owner, so every owner-only route (gaji) stays closed to partners. */
-export async function verifySessionToken(token: string | undefined) {
-  return (await readSessionRole(token)) === 'owner'
 }
 
 async function matches(input: string, password: string | undefined) {

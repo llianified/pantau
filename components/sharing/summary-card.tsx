@@ -14,9 +14,9 @@ import type { ProfitSharing, SharingProfit } from '@/lib/profit-sharing-types'
 import { cn } from '@/lib/utils'
 
 function transferState(unpaid: number) {
-  if (unpaid > 0) return { label: 'Belum ditransfer ke teman', tag: <Tag tone="warning">belum lunas</Tag> }
-  if (unpaid < 0) return { label: 'Kelebihan transfer ke teman', tag: <Tag tone="info">lebih bayar</Tag> }
-  return { label: 'Belum ditransfer ke teman', tag: <Tag tone="success">lunas</Tag> }
+  if (unpaid > 0) return { label: 'Belum ditransfer ke partner', tag: <Tag tone="warning">belum lunas</Tag> }
+  if (unpaid < 0) return { label: 'Kelebihan transfer ke partner', tag: <Tag tone="info">lebih bayar</Tag> }
+  return { label: 'Belum ditransfer ke partner', tag: <Tag tone="success">lunas</Tag> }
 }
 
 /** Rupiah that rolls to each new value; the delta sits over the dotted leader, so it masks the dots with the card colour. */
@@ -78,11 +78,11 @@ function OwnerProfit({ profit, since }: { profit: SharingProfit | null; since: s
   return (
     <motion.div variants={PANEL_VARIANTS} className="flex flex-col gap-1.5 border-t border-dashed border-current/30 pt-3">
       <Note>
-        {masked ? 'hanya terlihat oleh pengelola.' : 'untung pengelola, terbuka juga untuk teman.'}
+        {masked ? 'hanya terlihat oleh pengelola.' : 'untung pengelola, terbuka juga untuk partner.'}
       </Note>
       <Ledger>
-        <Line label="profit dari modal teman" value={value((p) => p.capital)} />
-        <Line label="− untung teman" value={value((p) => p.capital - p.managerNet)} />
+        <Line label="profit dari modal partner" value={value((p) => p.capital)} />
+        <Line label="− untung partner" value={value((p) => p.capital - p.managerNet)} />
         <Line total label="= untung pengelola" value={value((p) => p.managerNet)} />
         <Line label={`total profit sejak ${since}`} value={value((p) => p.total)} />
         <Line label="dari ping" value={value((p) => p.ping)} />
@@ -116,16 +116,16 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
   // The card keeps only figures and alerts; what explains them today sits in "cara hitung", ahead of the standing rules.
   const todayNotes = [
     totals.unpaid > 0 && totals.unpaidThisWeek >= totals.unpaid
-      ? `Belum ditransfer: semua dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
+      ? `Belum ditransfer: semua dari minggu berjalan; naik tiap ada order ${source} yang memakai modal partner.`
       : totals.unpaid > 0 && totals.unpaidThisWeek > 0
-        ? `Belum ditransfer: termasuk ${formatIDR(totals.unpaidThisWeek)} dari minggu berjalan; naik tiap ada order ${source} yang memakai modal teman.`
+        ? `Belum ditransfer: termasuk ${formatIDR(totals.unpaidThisWeek)} dari minggu berjalan; naik tiap ada order ${source} yang memakai modal partner.`
         : totals.unpaid > 0
           ? 'Belum ditransfer: semua dari minggu yang sudah selesai.'
           : totals.unpaid < 0
-            ? 'Transfer sudah melebihi hak teman; selisihnya terpotong dari hak berikutnya.'
-            : 'Semua hak teman sudah ditransfer.',
+            ? 'Transfer sudah melebihi hak partner; selisihnya terpotong dari hak berikutnya.'
+            : 'Semua hak partner sudah ditransfer.',
     ...(capital.exhausted
-      ? [`Modal sudah terpakai semua untuk order ${source} sejak ${since}. Hak teman sudah final: modal kembali + ${commissionLabel}. Order setelahnya memakai modal pengelola.`]
+      ? [`Modal sudah terpakai semua untuk order ${source} sejak ${since}. Hak partner sudah final: modal kembali + ${commissionLabel}. Order setelahnya memakai modal pengelola.`]
       : capital.depositUsd > 0
         ? [`Tiap deposit dihitung sekali: modal kembali + ${commissionLabel} dari deposit itu. ${finished > 0 ? `${finished} deposit yang sudah habis tidak ikut lagi. ` : ''}${activeMargin > 0 ? 'Bagian margin belum masuk perkiraan, menyusul sesuai order. ' : ''}Perkiraan pakai kurs ${formatIDR(sharing.fxRate)}/USD.`]
         : []),
@@ -133,7 +133,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
       ? [`${renewing} deposit diputar harian: modalnya tetap diputar dan tidak masuk perkiraan; hasil tiap putaran ditransfer tiap Senin. Modal kembali setelah putaran terakhir.`]
       : []),
     ...(sharing.orders.uncosted > 0
-      ? [`${sharing.orders.uncosted} order ${source} belum punya biaya provider atau kurs, jadi belum memakai modal teman sampai biayanya tercatat.`]
+      ? [`${sharing.orders.uncosted} order ${source} belum punya biaya provider atau kurs, jadi belum memakai modal partner sampai biayanya tercatat.`]
       : []),
   ]
 
@@ -150,7 +150,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
       >
         <motion.div variants={LINE_VARIANTS} className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <h2 id="sharing-summary-title" className="font-bold">
-            <span aria-hidden="true">$ </span>transfer --teman
+            <span aria-hidden="true">$ </span>transfer --partner
           </h2>
           {state.tag}
         </motion.div>
@@ -178,7 +178,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
             className="border border-current px-2.5 py-1.5 text-[11px] font-bold text-pretty @md:text-xs"
           >
             <span aria-hidden="true">[i] </span>
-            {`Modal teman ${formatUSD(capital.depositUsd)} selesai${capital.exhaustedAt ? ` ${formatDateTime(capital.exhaustedAt)} WIB` : ''}; hak teman sudah final${totals.unpaid > 0 ? `, ditransfer ${transferDay}` : ''}.`}
+            {`Modal partner ${formatUSD(capital.depositUsd)} selesai${capital.exhaustedAt ? ` ${formatDateTime(capital.exhaustedAt)} WIB` : ''}; hak partner sudah final${totals.unpaid > 0 ? `, ditransfer ${transferDay}` : ''}.`}
           </motion.p>
         )}
 
@@ -193,7 +193,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           </motion.p>
         )}
 
-        <Block title="uang teman di pengelola">
+        <Block title="uang partner di pengelola">
           {totals.capitalRenewing > 0 && (
             <Line label={`modal diputar · ${renewing} deposit`} value={`± ${formatIDR(totals.capitalRenewing)}`} />
           )}
@@ -202,7 +202,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           <Line total label="= total" value={`${moneyHeld > Math.max(totals.unpaid, 0) ? '± ' : ''}${formatIDR(moneyHeld)}`} />
         </Block>
 
-        <Block title="untung teman">
+        <Block title="untung partner">
           {totals.funded > 0 && <Line label="uang masuk" value={formatIDR(totals.funded)} />}
           <Line label={`untung sejak ${since}`} value={<Money value={totals.commission} />} />
           <Line label="untung minggu ini" value={<Money value={totals.commissionThisWeek} />} />
@@ -224,7 +224,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
               <Line label="modal" value={<Money value={totals.principal} />} />
               <Line label={`+ ${commissionLabel}`} value={<Money value={totals.commission} />} />
               {totals.held > 0 && <Line label="+ endapan" value={<Money value={totals.held} />} />}
-              <Line total label="= hak teman" value={<Money value={totals.owed} />} />
+              <Line total label="= hak partner" value={<Money value={totals.owed} />} />
               <Line label="− dikirim" value={<Money value={totals.paid - totals.rolled} />} />
               {totals.rolled > 0 && <Line label="− diputar ke deposit baru" value={<Money value={totals.rolled} />} />}
               <Line

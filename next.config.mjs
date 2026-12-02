@@ -6,13 +6,18 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  // The page was renamed when the friends' money became an investment; old links and open tabs keep working.
+  // Renamed pages keep their old links and open tabs working: bagi-hasil became investasi when the partners' money
+  // became an investment, and gaji became posisi when it opened to partners.
   async redirects() {
     return [
       { source: '/bagi-hasil', destination: '/investasi', permanent: false },
       { source: '/dev/bagi-hasil', destination: '/dev/investasi', permanent: false },
       { source: '/api/bagi-hasil', destination: '/api/investasi', permanent: false },
       { source: '/api/dev/bagi-hasil', destination: '/api/dev/investasi', permanent: false },
+      { source: '/gaji', destination: '/posisi', permanent: false },
+      { source: '/dev/gaji', destination: '/dev/posisi', permanent: false },
+      { source: '/api/gaji', destination: '/api/posisi', permanent: false },
+      { source: '/api/dev/gaji', destination: '/api/dev/posisi', permanent: false },
     ]
   },
   async headers() {

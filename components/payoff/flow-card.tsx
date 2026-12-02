@@ -4,15 +4,18 @@ import { motion } from 'motion/react'
 import { Panel, Row, Stat } from '@/components/dashboard/panel'
 import { SYNC } from '@/components/orders/touch'
 import { AnimatedNumber, type NumberFormat } from '@/components/motion/animated-number'
+import { useIsPartner } from '@/components/viewer-context'
 import { formatDateTime } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
 
 // The delta sits over the dotted leader, so it needs the panel background to mask the dots behind it.
-function RowValue({ value, format = 'idr' }: { value: number; format?: NumberFormat }) {
-  return <AnimatedNumber value={value} format={format} delta="left" deltaClassName="bg-background px-1" />
+function RowValue({ value, format = 'idr', masked }: { value: number; format?: NumberFormat; masked?: boolean }) {
+  return <AnimatedNumber value={value} format={format} delta="left" deltaClassName="bg-background px-1" masked={masked} />
 }
 
+/** A partner sees order counts, the split rule and what went to the payoff; margins and salary are blanked by payoffForViewer. */
 export function FlowCard({ payoff }: { payoff: Payoff }) {
+  const partner = useIsPartner()
   const { since, salaryShare, baseline } = payoff
   const pct = Math.round(salaryShare * 100)
 
@@ -31,7 +34,7 @@ export function FlowCard({ payoff }: { payoff: Payoff }) {
               margin ping · <AnimatedNumber value={since.pingOrders} format="count" /> order
             </>
           }
-          value={<RowValue value={since.pingMargin} format="idr-signed" />}
+          value={<RowValue value={since.pingMargin} format="idr-signed" masked={partner} />}
         />
         <Row
           source="nokosly"
@@ -40,11 +43,15 @@ export function FlowCard({ payoff }: { payoff: Payoff }) {
               margin nokosly · <AnimatedNumber value={since.nokoslyOrders} format="count" /> order
             </>
           }
-          value={<RowValue value={since.nokoslyMargin} format="idr-signed" />}
+          value={<RowValue value={since.nokoslyMargin} format="idr-signed" masked={partner} />}
         />
-        <Row label="bonus/adjustment ping" value={<RowValue value={-since.pingBonus} />} />
-        <Row label="adjustment nokosly" value={<RowValue value={-since.nokoslyBonus} />} />
-        <Row label="margin bersih" value={<RowValue value={since.netMargin} format="idr-signed" />} total />
+        <Row label="bonus/adjustment ping" value={<RowValue value={-since.pingBonus} masked={partner} />} />
+        <Row label="adjustment nokosly" value={<RowValue value={-since.nokoslyBonus} masked={partner} />} />
+        <Row
+          label="margin bersih"
+          value={<RowValue value={since.netMargin} format="idr-signed" masked={partner} />}
+          total
+        />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -66,12 +73,15 @@ export function FlowCard({ payoff }: { payoff: Payoff }) {
           </span>
         </div>
         <dl className="grid grid-cols-2 gap-2">
-          <Stat label="→ gaji" value={<AnimatedNumber value={since.salary} delta="right" />} />
+          <Stat label="→ gaji" value={<AnimatedNumber value={since.salary} delta="right" masked={partner} />} />
           <Stat label="→ pelunasan" value={<AnimatedNumber value={since.payoff} delta="right" />} />
         </dl>
       </div>
 
-      <p className="mt-auto text-[11px] text-muted-foreground text-pretty"># bonus/adjustment saldo user mengurangi margin.</p>
+      <p className="mt-auto text-[11px] text-muted-foreground text-pretty">
+        # bonus & adjustment saldo user mengurangi margin. Margin bersih dibagi {pct}% gaji pengelola, {100 - pct}%
+        pelunasan defisit.
+      </p>
     </Panel>
   )
 }
