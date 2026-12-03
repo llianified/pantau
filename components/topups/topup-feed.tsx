@@ -4,6 +4,7 @@ import { MotionConfig } from 'motion/react'
 import { useRef, useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
+import { FlightProvider, FlightTryButton } from '@/components/motion/flight'
 import { TopupFilters } from '@/components/topups/topup-filters'
 import { TopupList } from '@/components/topups/topup-list'
 import { TopupMiniSummary, TopupSummaryBar } from '@/components/topups/topup-summary'
@@ -65,55 +66,63 @@ export function TopupFeedView({
 
   return (
     <MotionConfig reducedMotion="user">
-      <main ref={mainRef} className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
-        <DashboardHeader
-          refreshing={isValidating}
-          hasError={Boolean(error) || sourceErrors.length > 0}
-          preview={preview}
-          page="topup"
-          title="Topup Live"
-        />
+      <FlightProvider>
+        <main ref={mainRef} className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
+          <DashboardHeader
+            refreshing={isValidating}
+            hasError={Boolean(error) || sourceErrors.length > 0}
+            preview={preview}
+            page="topup"
+            title="Topup Live"
+          />
 
-        {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (
-          <p key={message} role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">
-            <span className="shrink-0 bg-danger px-1.5 py-0.5 font-bold text-background">err</span>
-            <span className="line-clamp-2 text-pretty">
-              {message}
-              {error && data && ' — menampilkan data terakhir yang berhasil.'}
-            </span>
-          </p>
-        ))}
+          {preview && (
+            <div className="flex shrink-0 justify-end">
+              <FlightTryButton />
+            </div>
+          )}
 
-        {data ? (
-          <>
-            {/* On small screens the summary folds away while a top-up is open, handing its height to the details. */}
-            <SummaryFold
-              folded={fold.folded}
-              full={<TopupSummaryBar summary={data.summary} masked={data.amountsHidden} />}
-              mini={<TopupMiniSummary summary={data.summary} masked={data.amountsHidden} onExpand={fold.expand} />}
-            />
-            <TopupFilters query={query} onChange={changeQuery} summary={data.summary} />
-            {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
-            <TopupList
-              key={topupQueryString(data.query)}
-              topups={data.topups}
-              now={data.generatedAt}
-              loading={stale}
-              filtered={!isDefaultTopupQuery(query)}
-              masked={data.amountsHidden}
-              onOpenChange={fold.onOpenChange}
-              onScrolledChange={fold.onScrolledChange}
-            />
-          </>
-        ) : (
-          !errorMessage && (
-            <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-              <span aria-hidden="true">{'> '}</span>memuat topup
-              <span aria-hidden="true" className="terminal-cursor ml-1" />
+          {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (
+            <p key={message} role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">
+              <span className="shrink-0 bg-danger px-1.5 py-0.5 font-bold text-background">err</span>
+              <span className="line-clamp-2 text-pretty">
+                {message}
+                {error && data && ' — menampilkan data terakhir yang berhasil.'}
+              </span>
             </p>
-          )
-        )}
-      </main>
+          ))}
+
+          {data ? (
+            <>
+              {/* On small screens the summary folds away while a top-up is open, handing its height to the details. */}
+              <SummaryFold
+                folded={fold.folded}
+                full={<TopupSummaryBar summary={data.summary} masked={data.amountsHidden} />}
+                mini={<TopupMiniSummary summary={data.summary} masked={data.amountsHidden} onExpand={fold.expand} />}
+              />
+              <TopupFilters query={query} onChange={changeQuery} summary={data.summary} />
+              {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
+              <TopupList
+                key={topupQueryString(data.query)}
+                topups={data.topups}
+                now={data.generatedAt}
+                loading={stale}
+                filtered={!isDefaultTopupQuery(query)}
+                masked={data.amountsHidden}
+                onOpenChange={fold.onOpenChange}
+                onScrolledChange={fold.onScrolledChange}
+              />
+            </>
+          ) : (
+            !errorMessage && (
+              <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+                <span aria-hidden="true">{'> '}</span>memuat topup
+                <span aria-hidden="true" className="terminal-cursor ml-1" />
+              </p>
+            )
+          )}
+        </main>
+      </FlightProvider>
     </MotionConfig>
   )
 }

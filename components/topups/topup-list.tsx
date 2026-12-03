@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
+import { useRowFlights } from '@/components/motion/flight'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
 import { Secret } from '@/components/motion/secret'
 import { haptic, SYNC, useScrollFold } from '@/components/orders/touch'
@@ -48,22 +49,68 @@ function StatusCell({ topup, open }: { topup: FeedTopup; open: boolean }) {
   return (
     <span className="flex items-center justify-end gap-1.5">
       {topup.issue && (
-        <Tag tone={ISSUE_TONE}>
-          !<span className="sr-only">masalah:</span>
-          <span className="hidden xl:inline">{topup.issue}</span>
-        </Tag>
+        <span data-flight-from="masalah" data-flight-to="masalah" data-flight-tone={ISSUE_TONE} className="flex">
+          <Tag tone={ISSUE_TONE}>
+            !<span className="sr-only">masalah:</span>
+            <span className="hidden xl:inline">{topup.issue}</span>
+          </Tag>
+        </span>
       )}
       {topup.settledBy === 'manual' && (
         <Tag>
           <span className="sr-only">dilunasi </span>manual
         </Tag>
       )}
-      <Tag tone={TOPUP_STATUS_TONE[topup.status]} pulse={topup.status === 'menunggu'}>
-        {topup.status}
-      </Tag>
+      <span
+        data-flight-from="status"
+        data-flight-to={topup.status}
+        data-flight-tone={TOPUP_STATUS_TONE[topup.status]}
+        className="flex"
+      >
+        <Tag tone={TOPUP_STATUS_TONE[topup.status]} pulse={topup.status === 'menunggu'}>
+          {topup.status}
+        </Tag>
+      </span>
       <ToggleGlyph open={open} />
     </span>
   )
+}
+
+/** The row's swatch, which flies up into the top-up count when the row arrives. */
+function SourceMark({ topup }: { topup: FeedTopup }) {
+  return (
+    <span data-flight-from="topup" data-flight-to="sum:created" className="flex shrink-0">
+      <Swatch source={topup.source} />
+    </span>
+  )
+}
+
+/** The paid amount, which flies into masuk hari ini once the top-up is paid. */
+function PaidFlight({ children }: { children: React.ReactNode }) {
+  return (
+    <span data-flight-from="masuk" data-flight-to="sum:amount" data-flight-tone="success" className="inline-flex">
+      <span>{children}</span>
+    </span>
+  )
+}
+
+/**
+ * A new row sends its swatch into the top-up count; its status tag flies into its chip on arrival and on every status
+ * change; a new issue flies its `!` into masalah; a paid top-up's amount flies into masuk hari ini, unless amounts are
+ * masked for this viewer.
+ */
+function useTopupFlights(
+  topup: FeedTopup,
+  arrived: boolean,
+  masked: boolean,
+  itemRef: React.RefObject<HTMLElement | null>,
+) {
+  useRowFlights(itemRef, arrived, {
+    topup: 'baru',
+    status: topup.status,
+    masalah: topup.issue === null ? null : 'ada',
+    masuk: topup.status === 'lunas' && !masked ? 'ada' : null,
+  })
 }
 
 function TopupRow({
@@ -86,11 +133,12 @@ function TopupRow({
   const id = useId()
   const itemRef = useRef<HTMLLIElement>(null)
   const reveal = useRevealOnOpen(itemRef)
+  useTopupFlights(topup, arrived, masked, itemRef)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const press = usePressScan()
   const typed = (text: string, salt: number) => <Scrambled text={text} progress={progress} salt={salt} />
   const time = formatTime(topup.createdAt)
-  const paid = masked ? <Secret /> : typed(formatIDR(topup.paid), 1)
+  const paid = masked ? <Secret /> : <PaidFlight>{typed(formatIDR(topup.paid), 1)}</PaidFlight>
   const credited = masked ? <Secret /> : formatIDR(topup.credited)
   const headerId = `${id}-header`
   const panelId = `${id}-panel`
@@ -139,7 +187,7 @@ function TopupRow({
           {/* mobile: two stacked lines */}
           <span className="flex items-center justify-between gap-2 lg:hidden">
             <span className="flex min-w-0 items-center gap-2">
-              <Swatch source={topup.source} />
+              <SourceMark topup={topup} />
               <span className="sr-only">{topup.source}</span>
               <span className="truncate font-bold tabular-nums">{paid}</span>
               <span className="truncate normal-case text-muted-foreground">{typed(topup.user ?? '—', 2)}</span>
@@ -163,7 +211,7 @@ function TopupRow({
           {/* desktop: one row per top-up */}
           <span className="hidden tabular-nums text-muted-foreground lg:block">{typed(time, 3)}</span>
           <span className="hidden min-w-0 items-center gap-2 lg:flex">
-            <Swatch source={topup.source} />
+            <SourceMark topup={topup} />
             <span className="sr-only">{topup.source}</span>
             <span className="truncate normal-case">{typed(topup.user ?? '—', 2)}</span>
           </span>

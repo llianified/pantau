@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRef, useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
-import { FlightProvider, isInView, useFlight } from '@/components/motion/flight'
+import { FlightProvider, FlightTryButton } from '@/components/motion/flight'
 import { OrderFilters } from '@/components/orders/order-filters'
 import { OrderInsights } from '@/components/orders/order-insights'
 import { OrderList } from '@/components/orders/order-list'
@@ -58,26 +58,6 @@ function PreviewRoleSwitch({ role }: { role: Role }) {
         ))}
       </span>
     </nav>
-  )
-}
-
-/** Dev preview only: mock orders change every few minutes, so this flies a visible row's status tag on demand. */
-function FlightTryButton() {
-  const launch = useFlight()
-  return (
-    <button
-      type="button"
-      onClick={(event) => {
-        const feed = event.currentTarget.closest('main')?.querySelector('[data-scroller]')
-        const tags = feed?.querySelectorAll<HTMLElement>('[data-flight-from="status"]') ?? []
-        const sources = Array.from(tags).filter(isInView)
-        const source = sources[Math.floor(Math.random() * sources.length)]
-        if (source) launch?.(source)
-      }}
-      className="flex h-7 shrink-0 items-center border border-dashed border-border px-2.5 text-[11px] text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground pointer-coarse:h-9"
-    >
-      coba terbang
-    </button>
   )
 }
 

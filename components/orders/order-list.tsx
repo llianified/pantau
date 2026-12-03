@@ -1,9 +1,9 @@
 'use client'
 
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
-import { isInView, useFlight } from '@/components/motion/flight'
+import { useRowFlights } from '@/components/motion/flight'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
 import { OrderDetail } from '@/components/orders/order-detail'
 import { haptic, SYNC, useScrollFold } from '@/components/orders/touch'
@@ -42,54 +42,36 @@ function rowOpacity(order: FeedOrder, now: number) {
 function Margin({ order }: { order: FeedOrder }) {
   if (order.margin === null) return <span className="text-muted-foreground">—</span>
   return (
-    <span className={cn(order.margin < 0 && 'text-danger')}>{formatIDR(order.margin, { sign: true })}</span>
+    <span data-flight-from="margin" data-flight-to="sum:margin" data-flight-tone="success" className="inline-flex">
+      <span className={cn(order.margin < 0 && 'text-danger')}>{formatIDR(order.margin, { sign: true })}</span>
+    </span>
   )
 }
 
-type FlightKind = 'status' | 'masalah'
-
-type StatusChange = { kinds: FlightKind[]; delayMs: number }
-
-// A new row finishes growing open before its tag takes off.
-const ARRIVAL_DELAY_MS = 380
+/** The row's swatch, which flies up into the order count when the row arrives. */
+function SourceMark({ order }: { order: FeedOrder }) {
+  return (
+    <span data-flight-from="order" data-flight-to="sum:orders" className="flex shrink-0">
+      <Swatch source={order.source} />
+    </span>
+  )
+}
 
 /** The status chip an order counts toward: a code that arrived still waits under aktif. */
 const filterOf = (status: OrderStatus): StatusFilter => (status === 'kode' ? 'aktif' : status)
 
 /**
- * Flies the row's status tag into the chip it now counts toward, when the row arrives and whenever it moves to another
- * chip; a new issue flies its `!` into masalah. Moves inside one chip (aktif to kode) stay put.
+ * A new row sends its swatch into the order count. Its status tag flies into the chip it counts toward on arrival and
+ * whenever it moves to another chip (aktif to kode stays put); a new issue flies its `!` into masalah; a finished
+ * order's margin flies into margin hari ini.
  */
-function useStatusFlights(order: FeedOrder, arrived: boolean, itemRef: React.RefObject<HTMLElement | null>) {
-  const launch = useFlight()
-  const filter = filterOf(order.status)
-  const issue = order.issue !== null
-  const [seen, setSeen] = useState({ filter, issue })
-  const [change, setChange] = useState<StatusChange | null>(() =>
-    arrived ? { kinds: issue ? ['status', 'masalah'] : ['status'], delayMs: ARRIVAL_DELAY_MS } : null,
-  )
-
-  if (seen.filter !== filter || seen.issue !== issue) {
-    const kinds: FlightKind[] = []
-    if (seen.filter !== filter) kinds.push('status')
-    if (issue && !seen.issue) kinds.push('masalah')
-    setSeen({ filter, issue })
-    if (kinds.length > 0) setChange({ kinds, delayMs: 0 })
-  }
-
-  useEffect(() => {
-    if (!change || !launch) return
-    const timer = window.setTimeout(() => {
-      for (const kind of change.kinds) {
-        // Mobile and desktop each render the tags; only one copy is laid out at a time.
-        const source = Array.from(
-          itemRef.current?.querySelectorAll<HTMLElement>(`[data-flight-from="${kind}"]`) ?? [],
-        ).find(isInView)
-        if (source) launch(source)
-      }
-    }, change.delayMs)
-    return () => window.clearTimeout(timer)
-  }, [change, launch, itemRef])
+function useOrderFlights(order: FeedOrder, arrived: boolean, itemRef: React.RefObject<HTMLElement | null>) {
+  useRowFlights(itemRef, arrived, {
+    order: 'baru',
+    status: filterOf(order.status),
+    masalah: order.issue === null ? null : 'ada',
+    margin: order.margin === null ? null : 'ada',
+  })
 }
 
 function StatusCell({ order, open }: { order: FeedOrder; open: boolean }) {
@@ -136,7 +118,7 @@ function OrderRow({
   const id = useId()
   const itemRef = useRef<HTMLLIElement>(null)
   const reveal = useRevealOnOpen(itemRef)
-  useStatusFlights(order, arrived, itemRef)
+  useOrderFlights(order, arrived, itemRef)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const press = usePressScan()
   const typed = (text: string, salt: number) => <Scrambled text={text} progress={progress} salt={salt} />
@@ -190,7 +172,7 @@ function OrderRow({
           {/* mobile: two stacked lines */}
           <span className="flex items-center justify-between gap-2 lg:hidden">
             <span className="flex min-w-0 items-center gap-2">
-              <Swatch source={order.source} />
+              <SourceMark order={order} />
               <span className="sr-only">{order.source}</span>
               <span className="truncate font-bold">{typed(order.service, 1)}</span>
               <span className="truncate text-muted-foreground">{typed(order.country, 2)}</span>
@@ -212,7 +194,7 @@ function OrderRow({
           {/* desktop: one row per order */}
           <span className="hidden tabular-nums text-muted-foreground lg:block">{typed(time, 3)}</span>
           <span className="hidden min-w-0 items-center gap-2 lg:flex">
-            <Swatch source={order.source} />
+            <SourceMark order={order} />
             <span className="truncate font-bold">{typed(order.service, 1)}</span>
             <span className="truncate text-muted-foreground">
               {order.countryIso && <span className="mr-1 uppercase">{typed(order.countryIso, 6)}</span>}

@@ -63,7 +63,7 @@ export function TopupMiniSummary({
     >
       <span className="flex min-w-0 items-baseline gap-1.5">
         <span className="truncate">masuk</span>
-        <span className="text-xs font-bold text-foreground">
+        <span data-flight-target="sum:amount" className="text-xs font-bold text-foreground">
           <RollingNumber value={totalOf(summary, 'amount')} goodWhen="up" masked={masked} />
         </span>
       </span>
@@ -101,6 +101,7 @@ export function TopupSummaryBar({ summary, masked = false }: { summary: TopupFee
           return (
             <div
               key={metric.key}
+              data-flight-target={`sum:${metric.key}`}
               className={cn(
                 'flex min-w-0 flex-col gap-0.5 border-dashed px-2.5 py-1.5 sm:gap-1 sm:border sm:py-2',
                 metric.money && 'border-b',

@@ -1,20 +1,29 @@
 'use client'
 
 import { motion } from 'motion/react'
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Tone, toneDotClass } from '@/components/dashboard/panel'
 import { ENTER_EASE } from '@/components/orders/touch'
 import { cn } from '@/lib/utils'
 
 type Box = { left: number; top: number; width: number; height: number }
 
-type Flight = { id: number; from: Box; to: Box; tone: Tone; token: Node; target: HTMLElement }
+type Flight = {
+  id: number
+  from: Box
+  to: Box
+  tone: Tone
+  token: Node
+  font: React.CSSProperties
+  target: HTMLElement
+}
 
 type Landing = { id: number; box: Box; tone: Tone }
 
 /**
- * Flies the tag inside `source` into the filter chip named by its `data-flight-to`, in the tone of its
- * `data-flight-tone`. The chip is found by its `data-filter` inside the nearest FlightProvider.
+ * Flies the element inside `source` into the target named by its `data-flight-to`, in the tone of its
+ * `data-flight-tone`. The target is a filter chip (`data-filter`) or a summary figure (`data-flight-target`) inside
+ * the nearest FlightProvider; the first one currently on screen wins, so a folded summary hands over to its mini line.
  */
 type Launch = (source: HTMLElement) => void
 
@@ -49,6 +58,15 @@ export function isInView(element: HTMLElement) {
   if (box.width === 0) return false
   const scroller = element.closest('[data-scroller]')?.getBoundingClientRect()
   return !scroller || (box.top >= scroller.top && box.bottom <= scroller.bottom)
+}
+
+function findTarget(root: HTMLElement | null, name: string) {
+  const candidates = root?.querySelectorAll<HTMLElement>(`[data-filter="${name}"], [data-flight-target="${name}"]`)
+  return Array.from(candidates ?? []).find((element) => {
+    const box = element.getBoundingClientRect()
+    // A folded summary is inert and squeezed to nothing; its mini line takes the landing instead.
+    return box.width > 0 && box.height > 0 && !element.closest('[inert]')
+  })
 }
 
 /** The chip's box, slid back inside its strip when the strip is scrolled so the chip sits past an edge. */
@@ -114,8 +132,8 @@ function FlightToken({ flight, onLand }: { flight: Flight; onLand: (flight: Flig
       })}
       <motion.span
         ref={holder}
-        className="absolute flex"
-        style={{ left: flight.from.left, top: flight.from.top }}
+        className="absolute flex whitespace-nowrap tabular-nums"
+        style={{ left: flight.from.left, top: flight.from.top, ...flight.font }}
         animate={{
           x: path.x,
           y: path.y,
@@ -172,8 +190,10 @@ export function FlightProvider({ children }: { children: React.ReactNode }) {
     window.setTimeout(() => {
       const token = source.firstElementChild
       const name = source.dataset.flightTo
-      const target = name ? root.current?.querySelector<HTMLElement>(`[data-filter="${name}"]`) : null
+      const target = name ? findTarget(root.current, name) : null
       if (document.hidden || !source.isConnected || !token || !target || !isInView(source)) return
+      // The copy leaves the row's text styles behind, so it carries the ones it was showing with.
+      const style = getComputedStyle(token)
       nextId.current += 1
       const flight: Flight = {
         id: nextId.current,
@@ -181,6 +201,7 @@ export function FlightProvider({ children }: { children: React.ReactNode }) {
         to: landingBox(target),
         tone: (source.dataset.flightTone ?? 'neutral') as Tone,
         token: token.cloneNode(true),
+        font: { fontSize: style.fontSize, fontWeight: style.fontWeight, lineHeight: style.lineHeight, color: style.color },
         target,
       }
       setFlights((current) => (current.length >= MAX_IN_FLIGHT ? current : [...current, flight]))
@@ -191,7 +212,12 @@ export function FlightProvider({ children }: { children: React.ReactNode }) {
     setFlights((current) => current.filter((other) => other.id !== flight.id))
     setLandings((current) => [...current, { id: flight.id, box: flight.to, tone: flight.tone }])
     // The individual `scale` property, so the catch composes with the chip's own tap transform instead of fighting it.
-    flight.target.animate?.({ scale: ['1', '1.1', '1'] }, { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' })
+    // A wide summary tile grows by the same few pixels as a chip, not by a tenth of its width.
+    const bump = 1 + Math.min(0.1, 8 / Math.max(1, flight.to.width))
+    flight.target.animate?.(
+      { scale: ['1', String(bump), '1'] },
+      { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    )
   }, [])
 
   const settle = useCallback((id: number) => {
@@ -212,5 +238,66 @@ export function FlightProvider({ children }: { children: React.ReactNode }) {
         ))}
       </div>
     </FlightContext>
+  )
+}
+
+/** What a row currently shows for each kind of flight; `null` means the row has nothing to send for that kind. */
+export type FlightMarks = Record<string, string | null>
+
+// A new row finishes growing open before anything takes off from it.
+const ARRIVAL_DELAY_MS = 380
+
+/**
+ * Launches the row's `[data-flight-from="<kind>"]` sources: every kind with a mark when the row arrives, and afterwards
+ * each kind whose mark changes to a new non-null value. A mark that never changes (a constant) flies only on arrival.
+ */
+export function useRowFlights(itemRef: React.RefObject<HTMLElement | null>, arrived: boolean, marks: FlightMarks) {
+  const launch = useFlight()
+  const [seen, setSeen] = useState(marks)
+  const [change, setChange] = useState<{ kinds: string[]; delayMs: number } | null>(() =>
+    arrived ? { kinds: Object.keys(marks).filter((kind) => marks[kind] !== null), delayMs: ARRIVAL_DELAY_MS } : null,
+  )
+
+  if (Object.keys(marks).some((kind) => marks[kind] !== seen[kind])) {
+    const kinds = Object.keys(marks).filter((kind) => marks[kind] !== null && marks[kind] !== seen[kind])
+    setSeen(marks)
+    if (kinds.length > 0) setChange({ kinds, delayMs: 0 })
+  }
+
+  useEffect(() => {
+    if (!change || !launch) return
+    const timer = window.setTimeout(() => {
+      for (const kind of change.kinds) {
+        // Mobile and desktop each render the row; only one copy is laid out at a time.
+        const source = Array.from(
+          itemRef.current?.querySelectorAll<HTMLElement>(`[data-flight-from="${kind}"]`) ?? [],
+        ).find(isInView)
+        if (source) launch(source)
+      }
+    }, change.delayMs)
+    return () => window.clearTimeout(timer)
+  }, [change, launch, itemRef])
+}
+
+/** Dev preview only: mock data changes every few minutes, so this replays one visible row's flights on demand. */
+export function FlightTryButton() {
+  const launch = useFlight()
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        const feed = event.currentTarget.closest('main')?.querySelector('[data-scroller]')
+        const rows = Array.from(feed?.children ?? []).filter((row) =>
+          Array.from(row.querySelectorAll<HTMLElement>('[data-flight-from]')).some(isInView),
+        )
+        const row = rows[Math.floor(Math.random() * rows.length)]
+        for (const source of row?.querySelectorAll<HTMLElement>('[data-flight-from]') ?? []) {
+          if (isInView(source)) launch?.(source)
+        }
+      }}
+      className="flex h-7 shrink-0 items-center border border-dashed border-border px-2.5 text-[11px] text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground pointer-coarse:h-9"
+    >
+      coba terbang
+    </button>
   )
 }
