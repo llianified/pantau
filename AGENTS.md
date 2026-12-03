@@ -1,6 +1,6 @@
 # Repository Map
 
-pantau is a password-protected Next.js dashboard that watches ping! and nokosly in real time: margins, orders, top-ups, user balances, salary payoff and partner profit sharing. This file maps the code and defines the UI copy rules, the Git and PR policy and the validation policy.
+pantau is a password-protected Next.js dashboard that watches ping! and nokosly in real time: margins, orders, top-ups, user balances, salary payoff, cash reconciliation (pencocokan kas) and partner profit sharing. This file maps the code and defines the UI copy rules, the Git and PR policy and the validation policy.
 
 > **Git gate, mandatory for every agent:** before any Git operation, read [Git and PRs](#git-and-prs). Start with `git status`, the current branch and recent history. Never commit or push `main`. Commit messages are checked by the installed `.githooks` hooks; run `pnpm git:hooks` if they are missing. Do not bypass hooks with `--no-verify`.
 
@@ -8,11 +8,12 @@ pantau is a password-protected Next.js dashboard that watches ping! and nokosly 
 
 | Path | Contents |
 |---|---|
-| `app/` | App Router pages (`/`, `orders`, `topups`, `saldo`, `posisi`, `investasi`, `login`) and `layout.tsx` |
+| `app/` | App Router pages (`/`, `orders`, `topups`, `saldo`, `posisi`, `kas`, `investasi`, `login`) and `layout.tsx`; `app/kas/actions.ts` holds the only Server Actions that write |
 | `app/api/` | Read-only JSON endpoints, one per page; `app/api/dev/` serves the same shapes from mock data |
 | `app/dev/` | Development-only preview of every page on mock data (see [UI review](#ui-review)) |
-| `components/<area>/` | Feature UI: `dashboard/` (hub, header, tabs), `orders/`, `topups/`, `balances/` (saldo), `payoff/` (posisi), `sharing/` (investasi), `motion/` (animated numbers), `ui/` (primitives) |
-| `lib/` | Data and business logic: `db.ts` (ping and nokosly Postgres clients), `queries.mjs` (read-only aggregates), `<area>.ts` loaders with `<area>-types.ts`, `mock-*.ts` fixtures, `config.ts` (env-driven thresholds) |
+| `components/<area>/` | Feature UI: `dashboard/` (hub, header, tabs), `orders/`, `topups/`, `balances/` (saldo), `payoff/` (posisi), `kas/` (pencocokan kas), `sharing/` (investasi), `motion/` (animated numbers), `ui/` (primitives) |
+| `lib/` | Data and business logic: `db.ts` (ping, nokosly and pantau Postgres clients), `queries.mjs` (read-only aggregates), `cash-checks.ts` (pantau DB reads and writes), `<area>.ts` loaders with `<area>-types.ts`, `mock-*.ts` fixtures, `config.ts` (env-driven thresholds) |
+| `scripts/kas-schema.sql` | Idempotent schema of pantau's own database (see [Databases and deployment](#databases-and-deployment)) |
 | `lib/session.ts`, `lib/partner-access.ts`, `proxy.ts` | Password sessions, owner/partner roles and route protection |
 | `tests/` | Vitest suites (`vitest.config.mts`) |
 
@@ -23,13 +24,27 @@ pantau is a password-protected Next.js dashboard that watches ping! and nokosly 
 
 ## Data and access rules
 
-- pantau only reads. Every query in `lib/queries.mjs` is an aggregate against the ping and nokosly databases; never add writes, and never send user rows, usernames or provider secrets to the browser.
+- pantau only reads ping and nokosly. Every query in `lib/queries.mjs` is an aggregate against those two databases; never add writes there, and never send user rows, usernames or provider secrets to the browser. The one place pantau writes is its own database (below).
 - Owner sees everything; a partner opens only the paths allowed in `lib/partner-access.ts`, laid out like the owner's with some business figures masked. On posisi the partner sees the deficit and its payoff, while cash, the manager's salary and the cumulative margin stay masked. Each of those pages and APIs strips the figures on the server with its `*ForViewer` filter before they leave it; hiding them in the UI alone is not enough. Any new page or API route must be added to that allowlist on purpose, with its own filter, not by accident.
 - Production runs on Vercel from `main`: merging a PR deploys it. Treat every merge as a release.
 
+## Databases and deployment
+
+| Env var | Database | Access |
+|---|---|---|
+| `PING_DATABASE_URL` | ping! production Postgres on the VPS | read-only user |
+| `NOKOSLY_DATABASE_URL` | nokosly production Postgres on the VPS | read-only user |
+| `PANTAU_DATABASE_URL` | pantau's own Neon Postgres | read and write |
+
+- **Where things live:** the app is deployed on the **main Vercel account**. `PANTAU_DATABASE_URL` points to a **separate Neon project on the main account**, not provisioned through the v0/Vercel marketplace Neon integration: the connection string was pasted in by hand as a project env var. Do not request, connect or swap in a marketplace Neon integration for it, and never print or commit the string.
+- **What it holds:** only pantau's own records. Today that is `cash_checks`, the owner's weekly bank-balance checks for `/kas`. Each row stores the typed bank balance and posisi's cash estimate at that moment (`expected`, `liabilities`, `providers_idr`), so later changes to the estimate never rewrite history.
+- **Schema:** `scripts/kas-schema.sql` is idempotent (`create … if not exists`) and already applied. A schema change goes into that file the same way and is applied with `psql "$PANTAU_DATABASE_URL" -f scripts/kas-schema.sql` before code that needs it merges. No ORM.
+- **Writes:** only from `app/kas/actions.ts`, each action re-checks that the session is the owner. The cash estimate is recomputed on the server with `getPayoff()` at save time; never trust a figure the browser sends.
+- **Access:** `/kas` and `/api/kas` are owner-only: they are not in `lib/partner-access.ts`, and the page, API and actions each check the role themselves. Cash figures are masked for partners on posisi, so kas must stay out of the partner allowlist.
+
 ## UI review
 
-Review UI through `/dev` (`/dev/orders`, `/dev/topups`, `/dev/saldo`, `/dev/posisi`, `/dev/investasi`) in development. It renders the real components on `lib/mock-*.ts` data and needs no password or database. Add `?as=partner` to any of them for the partner's masked view. `/dev` is disabled outside `NODE_ENV=development` (`lib/dev-preview.ts`). Use the real routes only when the change touches sessions, roles or live queries, and say so.
+Review UI through `/dev` (`/dev/orders`, `/dev/topups`, `/dev/saldo`, `/dev/posisi`, `/dev/kas`, `/dev/investasi`) in development. It renders the real components on `lib/mock-*.ts` data and needs no password or database. Add `?as=partner` to any of them for the partner's masked view (except `/dev/kas`, which is owner-only; its saves stay in memory and never reach the database). `/dev` is disabled outside `NODE_ENV=development` (`lib/dev-preview.ts`). Use the real routes only when the change touches sessions, roles or live queries, and say so.
 
 ## UI copy
 
@@ -49,7 +64,7 @@ UI text is Indonesian and renders lowercase. When wording differs between pages,
 
 1. **Inspect first:** run `git status --short --branch`, `git branch --show-current` and `git log -5 --oneline --decorate`. Read existing changes before editing. Never overwrite, reset, clean, stash-pop over or amend work you did not create.
 2. **Branch:** never commit on or push directly to `main`. Create a task branch from `main` first: `feat/<short-name>`, `fix/<short-name>`, `refactor/<short-name>`, `docs/<short-name>` or `chore/<short-name>`; keep the `v0/*` prefix for v0-created branches. Do not rename an existing branch without need.
-3. **Commit:** Conventional Commits with a required scope: `type(scope): lowercase summary`, English, under 72 characters, no trailing period. Types: `feat`, `fix`, `refactor`, `style`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `revert`. Scopes follow the area: `hub`, `orders`, `topups`, `saldo`, `posisi`, `bagi-hasil`, `access`, `auth`, `deps`, `repo`. Examples: `feat(hub): add provider health strip`, `fix(bagi-hasil): count refunds once`. The commit hook enforces this; never bypass it.
+3. **Commit:** Conventional Commits with a required scope: `type(scope): lowercase summary`, English, under 72 characters, no trailing period. Types: `feat`, `fix`, `refactor`, `style`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `revert`. Scopes follow the area: `hub`, `orders`, `topups`, `saldo`, `posisi`, `kas`, `bagi-hasil`, `access`, `auth`, `deps`, `repo`. Examples: `feat(hub): add provider health strip`, `fix(bagi-hasil): count refunds once`. The commit hook enforces this; never bypass it.
 4. **Stage safely:** stage only task-related files. Before committing, inspect `git diff --cached --check` and `git diff --cached`. No generated files, credentials or unrelated user changes.
 5. **Push safely:** verify the branch and upstream before pushing. Never push `main` (the pre-push hook blocks it). Never force-push unless the owner asks; when rewriting a branch, use `--force-with-lease=refs/heads/<branch>:<expected-sha>`.
 6. **PR title and body:** the title follows the same format, under 72 characters, named after what the diff does; never a generic v0 title such as "Update application UI". The body is bullets of what changed, then `## Checks` listing only checks that actually ran, with skipped checks and reasons. Use drafts instead of WIP notes. A PR from `v0/*` carries the `v0` label; create no other labels. The `pr-title` workflow (`.github/workflows/pr-title.yml`) fails a PR whose title breaks the format; rename it before merging.
