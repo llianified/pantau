@@ -11,6 +11,7 @@ import {
   type SourceSummary,
   startOfTodayInJakarta,
 } from '@/lib/order-types'
+import { hasOddWaCode, isWhatsapp, rankWaCodes, WA_CODE_DIGITS } from '@/lib/wa-code'
 
 const SLOT_MS = 3 * 60 * 1000
 const SLOTS = 420
@@ -29,6 +30,8 @@ const PROVIDERS: Record<OrderSource, string[]> = {
   ping: ['SMSBower', '5SIM', 'Hero-SMS'],
   nokosly: ['5SIM', 'SMS-Hub', 'Hero-SMS'],
 }
+// Services that legitimately send fewer digits than 6; WhatsApp sometimes gets a cut or stray 4- or 5-digit code.
+const SHORT_CODES: Record<string, number> = { Telegram: 5, Gojek: 4, DANA: 4, Grab: 4 }
 const USERS = ['rizky.pratama', 'dewi.ayu', 'agus77', 'nanda', 'putri.kirana', 'fajar.s', 'bimo', 'sinta.m', 'yoga', 'laras']
 const DOMAINS = ['gmail.com', 'yahoo.co.id', 'outlook.com']
 const PING_RAW: Record<OrderStatus, string> = {
@@ -113,12 +116,24 @@ function mockOrder(slot: number, now: number): FeedOrder | null {
     status === 'batal' || status === 'gagal' || (status === 'selesai' && issue === 'komplain') ? price : 0
   const rawStatus =
     status === 'batal' && !expired ? 'cancelled' : (source === 'ping' ? PING_RAW : NOKOSLY_RAW)[status]
+  const service = pick(SERVICES, slot, 12)
+  const digitRoll = seeded(slot, 20)
+  const codeDigits =
+    codeAt === null
+      ? null
+      : isWhatsapp(service)
+        ? digitRoll < 0.15
+          ? 4
+          : digitRoll < 0.19
+            ? 5
+            : WA_CODE_DIGITS
+        : (SHORT_CODES[service] ?? WA_CODE_DIGITS)
 
   return {
     id: `${source === 'ping' ? 'pg' : 'nk'}_${slot.toString(36)}`,
     source,
     createdAt: new Date(created).toISOString(),
-    service: pick(SERVICES, slot, 12),
+    service,
     country: country.name,
     countryIso: country.iso,
     provider: pick(PROVIDERS[source], slot, 13),
@@ -131,6 +146,7 @@ function mockOrder(slot: number, now: number): FeedOrder | null {
     issue,
     href: `#admin/${source}/${slot.toString(36)}`,
     codeAt: codeAt === null ? null : new Date(codeAt).toISOString(),
+    codeDigits,
     closedAt: closedAt === null ? null : new Date(closedAt).toISOString(),
     expiresAt: new Date(expiresAt).toISOString(),
     refunded,
@@ -217,6 +233,11 @@ export function createMockOrderFeed(query: FeedQuery, now = new Date()): OrderFe
     services: rankServices(today.map((o) => ({ service: o.service, ...tally(o) }))),
     countries: rankCountries(today.map((o) => ({ country: o.country, iso: o.countryIso, ...tally(o) }))),
     ...mockHours(nowMs, start),
+    waCodes: rankWaCodes(
+      today
+        .filter((o) => o.codeDigits !== null && isWhatsapp(o.service))
+        .map((o) => ({ source: o.source, provider: o.provider, codes: 1, odd: hasOddWaCode(o) ? 1 : 0 })),
+    ),
     errors: {},
   }
 }

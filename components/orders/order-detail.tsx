@@ -19,6 +19,7 @@ import { formatClock, msBetween, netMargin, statusLabel } from '@/lib/order-deta
 import type { FeedOrder } from '@/lib/order-types'
 import { ISSUE_TONE } from '@/lib/status-tones'
 import { cn } from '@/lib/utils'
+import { hasOddWaCode, WA_CODE_DIGITS } from '@/lib/wa-code'
 
 type Tone = 'danger' | 'success' | 'warning' | 'muted'
 
@@ -247,6 +248,7 @@ export function OrderDetail({ order }: { order: FeedOrder }) {
   const waitedForCode = msBetween(order.createdAt, order.codeAt)
   const duration = msBetween(order.createdAt, order.closedAt)
   const net = netMargin(order)
+  const oddCode = hasOddWaCode(order)
 
   const userLines: Line[] = [
     { label: 'layanan', value: typed(order.service, 1) },
@@ -277,6 +279,11 @@ export function OrderDetail({ order }: { order: FeedOrder }) {
           : order.status === 'aktif'
             ? `${formatClock(nowMs - Date.parse(order.createdAt))}…`
             : '—',
+    },
+    {
+      label: 'digit kode',
+      value: order.codeDigits !== null ? `${order.codeDigits} digit` : '—',
+      tone: oddCode ? 'warning' : order.codeDigits === null ? 'muted' : undefined,
     },
     {
       label: 'durasi total',
@@ -316,7 +323,18 @@ export function OrderDetail({ order }: { order: FeedOrder }) {
     adminLines.push({ label: 'margin bersih', value: formatIDR(net, { sign: true }), tone: net < 0 ? 'danger' : 'success' })
   }
 
-  const userPanel = <SidePanel title={SIDES[0]} lines={userLines} heading={wide} />
+  const userPanel = (
+    <SidePanel
+      title={SIDES[0]}
+      lines={userLines}
+      heading={wide}
+      note={
+        oddCode
+          ? `# kode whatsapp selalu ${WA_CODE_DIGITS} digit; kode ini kemungkinan terpotong atau sms nyasar.`
+          : undefined
+      }
+    />
+  )
   const adminPanel = <SidePanel title={SIDES[1]} lines={adminLines} heading={wide} />
 
   return (
@@ -338,6 +356,7 @@ export function OrderDetail({ order }: { order: FeedOrder }) {
             !<span>{order.issue}</span>
           </Tag>
         )}
+        {oddCode && <Tag tone="warning">kode wa {order.codeDigits} digit</Tag>}
       </motion.div>
 
       <OrderTimeline order={order} nowMs={nowMs} />

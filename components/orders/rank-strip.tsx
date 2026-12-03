@@ -4,7 +4,7 @@ import { FadeScroller } from '@/components/fade-scroller'
 import { RollingNumber } from '@/components/motion/rolling-number'
 import { cn } from '@/lib/utils'
 
-const SEGMENTED = 'bg-[repeating-linear-gradient(90deg,currentColor_0_3px,transparent_3px_5px)]'
+export const SEGMENTED = 'bg-[repeating-linear-gradient(90deg,currentColor_0_3px,transparent_3px_5px)]'
 
 export type RankItem = {
   key: string

@@ -21,6 +21,7 @@ const base: FeedOrder = {
   issue: null,
   href: 'https://admin.example/admin/orders/pg_1',
   codeAt: null,
+  codeDigits: null,
   closedAt: null,
   expiresAt: '2026-01-12T03:20:00.000Z',
   refunded: 0,

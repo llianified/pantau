@@ -32,6 +32,8 @@ export type FeedOrder = {
   href: string | null
   /** When the SMS code arrived, if the source records it. */
   codeAt: string | null
+  /** How many digits the latest code has; the code itself never leaves the server. Null while no code is kept. */
+  codeDigits: number | null
   /** When the order reached its final status (completed, cancelled, expired or failed). */
   closedAt: string | null
   /** When an unanswered order stops waiting for a code. */
@@ -86,6 +88,9 @@ export type HourBucket = {
   yesterday: number
 }
 
+/** One provider's WhatsApp orders created today in one project that got a code, and how many codes were not 6 digits. */
+export type WaCodeRow = { source: OrderSource; provider: string; codes: number; odd: number }
+
 /** Orders created today so far, against yesterday up to the same time of day. */
 export type OrderPace = { today: number; yesterday: number }
 
@@ -101,6 +106,8 @@ export type OrderFeed = {
   /** All 24 hours of today in WIB, whatever the filter. */
   hours: HourBucket[]
   pace: OrderPace
+  /** Today's WhatsApp codes per provider, the ones with odd codes first, whatever the filter. */
+  waCodes: WaCodeRow[]
   errors: Partial<Record<OrderSource, string>>
 }
 

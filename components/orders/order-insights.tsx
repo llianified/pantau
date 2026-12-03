@@ -3,18 +3,20 @@
 import { useId, useRef, useState } from 'react'
 import { HourChart } from '@/components/orders/hour-chart'
 import { type RankItem, RankStrip } from '@/components/orders/rank-strip'
+import { WaCodeStrip } from '@/components/orders/wa-code-strip'
 import type { OrderFeed } from '@/lib/order-types'
 import { cn } from '@/lib/utils'
 
 const TABS = [
-  { key: 'layanan', label: 'layanan', note: 'top 5 · menurut margin' },
-  { key: 'negara', label: 'negara', note: 'top 5 · menurut margin' },
-  { key: 'jam', label: 'per jam', note: 'wib · garis putus = kemarin' },
+  { key: 'layanan', label: 'layanan', title: 'terlaris hari ini', note: 'top 5 · menurut margin' },
+  { key: 'negara', label: 'negara', title: 'terlaris hari ini', note: 'top 5 · menurut margin' },
+  { key: 'jam', label: 'per jam', title: 'terlaris hari ini', note: 'wib · garis putus = kemarin' },
+  { key: 'kode-wa', label: 'kode wa', title: 'kode wa hari ini', note: 'bukan 6 digit · top 5 provider' },
 ] as const
 
 type TabKey = (typeof TABS)[number]['key']
 
-type InsightsData = Pick<OrderFeed, 'services' | 'countries' | 'hours' | 'pace' | 'generatedAt'>
+type InsightsData = Pick<OrderFeed, 'services' | 'countries' | 'hours' | 'pace' | 'generatedAt' | 'waCodes'>
 
 function serviceItems(feed: InsightsData): RankItem[] {
   return feed.services.map((s) => ({ ...s, key: s.service.toLowerCase(), name: s.service }))
@@ -24,12 +26,16 @@ function countryItems(feed: InsightsData): RankItem[] {
   return feed.countries.map((c) => ({ ...c, key: c.iso ?? c.country.toLowerCase(), name: c.country, tag: c.iso }))
 }
 
-/** Today's leaders in one box: best earning services, best earning countries, and orders per hour against yesterday. */
+/**
+ * Today's leaders in one box: best earning services, best earning countries, orders per hour against yesterday, and
+ * the providers whose WhatsApp codes came in with another digit count than 6.
+ */
 export function OrderInsights({ feed }: { feed: InsightsData }) {
   const [tab, setTab] = useState<TabKey>('layanan')
   const uid = useId()
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const current = TABS.find((t) => t.key === tab) ?? TABS[0]
+  const oddCodes = feed.waCodes.reduce((sum, row) => sum + row.odd, 0)
 
   function moveFocus(event: React.KeyboardEvent, index: number) {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
@@ -47,13 +53,14 @@ export function OrderInsights({ feed }: { feed: InsightsData }) {
           <span aria-hidden="true" className="text-muted-foreground">
             {'> '}
           </span>
-          terlaris hari ini
+          {current.title}
         </h2>
         <div className="flex shrink-0 items-center gap-3">
           <span className="hidden text-[11px] text-muted-foreground lg:inline">{current.note}</span>
           <div role="tablist" aria-label="Tampilkan" className="flex border border-dashed border-border">
             {TABS.map((t, index) => {
               const selected = t.key === tab
+              const flagged = t.key === 'kode-wa' && oddCodes > 0
               return (
                 <button
                   key={t.key}
@@ -68,12 +75,19 @@ export function OrderInsights({ feed }: { feed: InsightsData }) {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setTab(t.key)}
                   onKeyDown={(event) => moveFocus(event, index)}
+                  data-flight-target={t.key === 'kode-wa' ? 'kode-wa' : undefined}
                   className={cn(
-                    'flex h-6 items-center px-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground pointer-coarse:h-8 pointer-coarse:px-2.5',
+                    'flex h-6 items-center gap-1 px-2 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground pointer-coarse:h-8 pointer-coarse:px-2.5',
                     selected ? 'bg-foreground font-bold text-background' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
                   {t.label}
+                  {flagged && (
+                    <span className="bg-warning px-1 font-bold text-background tabular-nums">
+                      {oddCodes.toLocaleString('id-ID')}
+                      <span className="sr-only"> kode bukan 6 digit</span>
+                    </span>
+                  )}
                 </button>
               )
             })}
@@ -97,6 +111,7 @@ export function OrderInsights({ feed }: { feed: InsightsData }) {
           />
         )}
         {tab === 'jam' && <HourChart hours={feed.hours} pace={feed.pace} now={feed.generatedAt} />}
+        {tab === 'kode-wa' && <WaCodeStrip rows={feed.waCodes} />}
       </div>
     </section>
   )
