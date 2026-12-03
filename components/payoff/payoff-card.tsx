@@ -4,8 +4,10 @@ import { LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { useId, useState } from 'react'
 import { Panel, Stat, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
+import { Secret } from '@/components/motion/secret'
 import { haptic, SNAP_SPRING, SYNC } from '@/components/orders/touch'
 import { ScrubReadout } from '@/components/touch/scrub-parts'
+import { useIsPartner } from '@/components/viewer-context'
 import { addDays, formatDateTime, formatDay, formatIDR } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
 import { cn } from '@/lib/utils'
@@ -17,6 +19,7 @@ const shortDay = (iso: string) => formatDay(iso, { day: 'numeric', month: 'short
 
 export function PayoffCard({ payoff }: { payoff: Payoff }) {
   const { remaining, isPlus, progress, baseline, paid, reconciled, projection, today } = payoff
+  const partner = useIsPartner()
   const reduceMotion = useReducedMotion()
   const pct = Math.round(progress * 1000) / 10
   const filled = Math.min(SEGMENTS, Math.max(0, Math.floor((pct / 100) * SEGMENTS)))
@@ -46,11 +49,18 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
             value={isPlus ? -remaining : remaining}
             format={isPlus ? 'idr-signed' : 'idr'}
             delta="right"
+            masked={partner}
           />
         </p>
         <p className="text-xs text-muted-foreground tabular-nums text-pretty @md:text-sm">
-          terbayar <AnimatedNumber value={Math.max(0, paid)} className="text-foreground" /> /{' '}
-          <AnimatedNumber value={baseline.deficit} />
+          {partner ? (
+            '# nominal defisit hanya terlihat oleh pengelola.'
+          ) : (
+            <>
+              terbayar <AnimatedNumber value={Math.max(0, paid)} className="text-foreground" /> /{' '}
+              <AnimatedNumber value={baseline.deficit} />
+            </>
+          )}
         </p>
       </div>
 
@@ -92,7 +102,8 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
         <ol className="-mx-1.5 grid grid-cols-4 gap-1 text-[11px]">
           {MILESTONES.map((m) => {
             const target = m * baseline.deficit
-            const reached = paid >= target
+            // A partner gets no amounts, so the progress alone decides; it is paid / baseline deficit for the owner too.
+            const reached = partner ? progress >= m : paid >= target
             const days =
               reached || projection.payoffPerDay <= 0 ? null : Math.ceil((target - paid) / projection.payoffPerDay)
             return (
@@ -120,7 +131,15 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
                     {m * 100}%
                   </span>
                   <span className={cn('tabular-nums', reached ? 'text-success' : 'text-muted-foreground')}>
-                    {reached ? 'tercapai' : days === null ? '—' : `± ${shortDay(addDays(today, days))}`}
+                    {reached ? (
+                      'tercapai'
+                    ) : partner ? (
+                      <Secret />
+                    ) : days === null ? (
+                      '—'
+                    ) : (
+                      `± ${shortDay(addDays(today, days))}`
+                    )}
                   </span>
                 </motion.button>
               </li>
@@ -134,11 +153,21 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
             {picked !== null && (
               <>
                 <span className="font-bold text-foreground">target {picked * 100}%</span>
-                <span className="text-foreground">{formatIDR(pickedTarget)}</span>
-                {pickedShort > 0 ? (
-                  <span>kurang {formatIDR(pickedShort)}</span>
+                {partner ? (
+                  progress >= picked ? (
+                    <span className="text-success">sudah lewat</span>
+                  ) : (
+                    <span>belum tercapai</span>
+                  )
                 ) : (
-                  <span className="text-success">sudah lewat</span>
+                  <>
+                    <span className="text-foreground">{formatIDR(pickedTarget)}</span>
+                    {pickedShort > 0 ? (
+                      <span>kurang {formatIDR(pickedShort)}</span>
+                    ) : (
+                      <span className="text-success">sudah lewat</span>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -147,14 +176,22 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
       </div>
 
       <dl className="grid grid-cols-3 gap-2">
-        <Stat label="Perkiraan plus" value={isPlus ? 'sudah' : projection.eta ? shortDay(projection.eta) : '—'} />
-        <Stat label="Sisa hari" value={projection.daysLeft === null ? '—' : `${projection.daysLeft} hari`} />
-        <Stat label="Cicilan/hari" value={<AnimatedNumber value={projection.payoffPerDay} />} />
+        <Stat
+          label="Perkiraan plus"
+          value={isPlus ? 'sudah' : partner ? <Secret /> : projection.eta ? shortDay(projection.eta) : '—'}
+        />
+        <Stat
+          label="Sisa hari"
+          value={partner && !isPlus ? <Secret /> : projection.daysLeft === null ? '—' : `${projection.daysLeft} hari`}
+        />
+        <Stat label="Cicilan/hari" value={<AnimatedNumber value={projection.payoffPerDay} masked={partner} />} />
       </dl>
 
       {reconciled && (
         <p className="text-[11px] leading-snug text-muted-foreground text-pretty">
-          {`# mengikuti cek kas ${formatDateTime(reconciled.at)} WIB: defisit ${formatIDR(reconciled.correction, { sign: true })} dibanding hitungan aturan gaji.`}
+          {partner
+            ? `# mengikuti cek kas ${formatDateTime(reconciled.at)} WIB.`
+            : `# mengikuti cek kas ${formatDateTime(reconciled.at)} WIB: defisit ${formatIDR(reconciled.correction, { sign: true })} dibanding hitungan aturan gaji.`}
         </p>
       )}
     </Panel>

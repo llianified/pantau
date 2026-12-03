@@ -43,12 +43,12 @@ describe('payoffForViewer', () => {
     expect(payoffForViewer(payoff, 'owner')).toBe(payoff)
   })
 
-  it('blanks cash, salary and cumulative margin with its topup part for partners, keeping the deficit, its payoff and order counts', () => {
+  it('leaves partners only the progress: every deficit, cash, salary and margin amount and the projection are blanked', () => {
     const partner = payoffForViewer(payoff, 'partner')
-    expect(partner.baseline).toEqual({ ...payoff.baseline, cash: 0 })
+    expect(partner.baseline).toEqual({ ...payoff.baseline, deficit: 0, cash: 0 })
     expect(partner.cash).toEqual({ ...payoff.cash, liabilities: 0, expected: 0 })
     expect(partner.salaryToday).toEqual({ allowed: 0, fromNet: 0, running: 0, runningNet: 0 })
-    expect(partner.projection).toEqual({ ...payoff.projection, salaryPerMonth: 0 })
+    expect(partner.projection).toEqual({ avgNetPerDay: 0, payoffPerDay: 0, salaryPerMonth: 0, daysLeft: null, eta: null })
     expect(partner.since).toEqual({
       ...payoff.since,
       pingMargin: 0,
@@ -59,13 +59,15 @@ describe('payoffForViewer', () => {
       nokoslyTopup: 0,
       netMargin: 0,
       salary: 0,
+      payoff: 0,
     })
-    expect(partner.since.payoff).toBe(payoff.since.payoff)
-    expect(partner.remaining).toBe(payoff.remaining)
+    expect(partner.since.pingOrders).toBe(payoff.since.pingOrders)
+    expect(partner.remaining).toBe(0)
+    expect(partner.paid).toBe(0)
     expect(partner.progress).toBe(payoff.progress)
-    expect(partner.paid).toBe(payoff.paid)
+    expect(partner.isPlus).toBe(payoff.isPlus)
     expect(payoff.reconciled).not.toBeNull()
-    expect(partner.reconciled).toEqual({ ...payoff.reconciled, actual: 0 })
+    expect(partner.reconciled).toEqual({ ...payoff.reconciled, actual: 0, correction: 0 })
     expect(partner.salaryShare).toBe(payoff.salaryShare)
     expect(payoffForViewer(payoff, null).cash.expected).toBe(0)
   })

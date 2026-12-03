@@ -71,7 +71,7 @@ export function SalaryCard({ payoff }: { payoff: Payoff }) {
           />
         </dl>
 
-        {surplus > 0 && (
+        {payoff.isPlus && (partner || surplus > 0) && (
           <p className="border border-current p-2.5 text-xs font-bold text-pretty">
             {partner ? '[+] Posisi sudah plus.' : `[+] Posisi sudah plus. Surplus ${formatIDR(surplus)} juga bisa ditarik.`}
           </p>
