@@ -4,15 +4,16 @@ import { DEFAULT_FEED_QUERY } from '@/lib/order-types'
 import { hasOddWaCode, isWhatsapp, rankWaCodes } from '@/lib/wa-code'
 
 describe('hasOddWaCode', () => {
-  it('flags a WhatsApp code of any length but 6', () => {
+  it('flags a WhatsApp code shorter than 6 digits', () => {
     expect(hasOddWaCode({ service: 'WhatsApp', codeDigits: 4 })).toBe(true)
     expect(hasOddWaCode({ service: 'whatsapp ', codeDigits: 5 })).toBe(true)
-    expect(hasOddWaCode({ service: 'WhatsApp Business', codeDigits: 8 })).toBe(true)
+    expect(hasOddWaCode({ service: 'WhatsApp Business', codeDigits: 5 })).toBe(true)
     expect(hasOddWaCode({ service: 'WhatsApp', codeDigits: 0 })).toBe(true)
   })
 
-  it('leaves a 6-digit WhatsApp code and an order without a code alone', () => {
+  it('leaves a 6-digit or longer WhatsApp code and an order without a code alone', () => {
     expect(hasOddWaCode({ service: 'WhatsApp', codeDigits: 6 })).toBe(false)
+    expect(hasOddWaCode({ service: 'WhatsApp Business', codeDigits: 8 })).toBe(false)
     expect(hasOddWaCode({ service: 'WhatsApp', codeDigits: null })).toBe(false)
   })
 

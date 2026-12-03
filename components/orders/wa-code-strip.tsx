@@ -34,7 +34,7 @@ function WaCodeCell({ row }: { row: WaCodeRow }) {
       <div className="flex items-baseline justify-between gap-2">
         <span className={cn('truncate text-base font-bold tabular-nums sm:text-lg', flagged && 'text-warning')}>
           <RollingNumber value={row.odd} format="count" goodWhen="down" />
-          <span className="sr-only"> kode bukan {WA_CODE_DIGITS} digit</span>
+          <span className="sr-only"> kode kurang dari {WA_CODE_DIGITS} digit</span>
         </span>
         <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
           / {row.codes.toLocaleString('id-ID')} kode
@@ -51,7 +51,7 @@ function WaCodeCell({ row }: { row: WaCodeRow }) {
   )
 }
 
-/** Today's WhatsApp codes per provider: how many were not 6 digits, out of all that came in. */
+/** Today's WhatsApp codes per provider: how many were under 6 digits, out of all that came in. */
 export function WaCodeStrip({ rows }: { rows: WaCodeRow[] }) {
   if (rows.length === 0) {
     return (
@@ -65,7 +65,7 @@ export function WaCodeStrip({ rows }: { rows: WaCodeRow[] }) {
   return (
     <FadeScroller className="h-full snap-x snap-mandatory">
       <ol
-        aria-label={`Kode WhatsApp hari ini yang bukan ${WA_CODE_DIGITS} digit, per provider`}
+        aria-label={`Kode WhatsApp hari ini yang kurang dari ${WA_CODE_DIGITS} digit, per provider`}
         className="flex h-full w-max divide-x divide-dashed divide-border lg:grid lg:w-full lg:grid-cols-5"
       >
         {rows.slice(0, SHOWN).map((row) => (
