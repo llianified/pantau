@@ -11,6 +11,7 @@ import {
   formatLeaf,
   isNullableTextField,
   type LeafEntry,
+  leafLabel,
   MAX_REASON_LENGTH,
   parseLeafInput,
   readOnlyFields,
@@ -109,6 +110,7 @@ function Switch({ on, labelledBy, onToggle }: { on: boolean; labelledBy: string;
 
 function LeafField({
   leaf,
+  name,
   current,
   raw,
   invalid,
@@ -117,6 +119,7 @@ function LeafField({
   onToggle,
 }: {
   leaf: LeafEntry
+  name: string
   current: unknown
   raw: string | undefined
   invalid: boolean
@@ -133,7 +136,7 @@ function LeafField({
     >
       <DirtyDot changed={changed} />
       {changed && <span className="sr-only">diubah: </span>}
-      {leaf.key}
+      {name}
     </span>
   )
 
@@ -277,6 +280,7 @@ export function GroupEditor({
   const refresh = group.operation === 'refresh'
   const immutable = useMemo(() => readOnlyFields(group.schema), [group.schema])
   const leaves = useMemo(() => flattenLeaves(base.value).filter((leaf) => !immutable.includes(String(leaf.path[0]))), [base.value, immutable])
+  const names = useMemo(() => new Map(leaves.map((leaf) => [leaf.key, leafLabel(group.schema, leaf.path)])), [leaves, group.schema])
   const draftLeaves = useMemo(() => new Map(flattenLeaves(draft).map((entry) => [entry.key, entry.value])), [draft])
   const changes = useMemo(() => diffSettings(base.value, draft), [base.value, draft])
   const problem = useMemo(
@@ -285,7 +289,9 @@ export function GroupEditor({
   )
   const stale = group.updatedAt !== base.updatedAt
   const query = filter.trim().toLowerCase()
-  const visible = query ? leaves.filter((leaf) => leaf.key.toLowerCase().includes(query)) : leaves
+  const visible = query
+    ? leaves.filter((leaf) => leaf.key.toLowerCase().includes(query) || names.get(leaf.key)?.toLowerCase().includes(query))
+    : leaves
   const blocked = mode === 'fields' ? invalid.size > 0 : jsonError
   const canSave = refresh || (changes.length > 0 && !blocked && !problem)
 
@@ -378,7 +384,7 @@ export function GroupEditor({
         <dl className="flex flex-col gap-1">
           {leaves.map((leaf) => (
             <motion.div key={leaf.key} variants={LINE_VARIANTS} className="flex items-baseline gap-2 text-xs">
-              <dt className="text-muted-foreground">{leaf.key}</dt>
+              <dt className="text-muted-foreground" title={leaf.key}>{names.get(leaf.key)}</dt>
               <span aria-hidden="true" className="min-w-4 flex-1 translate-y-[-0.25em] border-b border-dotted border-border" />
               <dd className="font-bold tabular-nums">{formatLeaf(leaf.value)}</dd>
             </motion.div>
@@ -420,6 +426,7 @@ export function GroupEditor({
                   <LeafField
                     key={leaf.key}
                     leaf={leaf}
+                    name={names.get(leaf.key) ?? leaf.key}
                     current={draftLeaves.has(leaf.key) ? draftLeaves.get(leaf.key) : leaf.value}
                     raw={raw[leaf.key]}
                     invalid={invalid.has(leaf.key)}
@@ -468,7 +475,7 @@ export function GroupEditor({
             )}
           </AnimatePresence>
 
-          <ChangePreview changes={changes} gap={12} />
+          <ChangePreview changes={changes} schema={group.schema} gap={12} />
           <Collapse show={Boolean(problem)} gap={12}>
             <ErrorLine size="11">
               <span className="normal-case">{problem}</span>

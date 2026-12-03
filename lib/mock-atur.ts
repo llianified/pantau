@@ -15,7 +15,11 @@ export function createMockAturData(now = Date.now()): AturData {
       id: 'pricing',
       label: 'harga dan margin dasar',
       operation: 'edit',
-      schema: schema(z.object({ min_profit_idr: idr, markup_percent: percent, fx_buffer: z.number().min(0).max(5_000) })),
+      schema: schema(z.object({
+        min_profit_idr: idr.meta({ title: 'Profit minimum (Rp)' }),
+        markup_percent: percent.meta({ title: 'Markup (%)' }),
+        fx_buffer: z.number().min(0).max(5_000).meta({ title: 'Buffer kurs (Rp)' }),
+      })),
       value: { min_profit_idr: 500, markup_percent: 12, fx_buffer: 150 },
       updatedAt: hoursAgo(26, now),
       updatedBy: 'pantau',
