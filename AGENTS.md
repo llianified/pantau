@@ -8,7 +8,7 @@ pantau is a password-protected Next.js dashboard that watches ping! and nokosly 
 
 | Path | Contents |
 |---|---|
-| `app/` | App Router pages (`/`, `orders`, `topups`, `saldo`, `posisi`, `kas`, `investasi`, `login`) and `layout.tsx`; `app/kas/actions.ts` holds the only Server Actions that write |
+| `app/` | App Router pages (`/`, `orders`, `topups`, `saldo`, `posisi`, `kas`, `investasi`, `atur`, `login`) and `layout.tsx`; `app/kas/actions.ts` and `app/atur/actions.ts` hold the only Server Actions that write |
 | `app/api/` | Read-only JSON endpoints, one per page; `app/api/dev/` serves the same shapes from mock data |
 | `app/dev/` | Development-only preview of every page on mock data (see [UI review](#ui-review)) |
 | `components/<area>/` | Feature UI: `dashboard/` (hub, header, tabs), `orders/`, `topups/`, `balances/` (saldo), `payoff/` (posisi), `kas/` (pencocokan kas), `sharing/` (investasi), `motion/` (animated numbers), `ui/` (primitives) |
@@ -45,15 +45,22 @@ pantau is the source of truth for the business position (deficit, cash, salary r
 | `NOKOSLY_DATABASE_URL` | nokosly production Postgres on the VPS | read-only user |
 | `PANTAU_DATABASE_URL` | pantau's own Neon Postgres | read and write |
 
+| Env var | Service | Use |
+|---|---|---|
+| `PING_SETTINGS_URL`, `PING_SETTINGS_TOKEN` | ping `/api/internal/pantau/settings` (full https URL) | `/atur` reads and writes ping's business settings |
+| `NOKOSLY_SETTINGS_URL`, `NOKOSLY_SETTINGS_TOKEN` | nokosly `/api/internal/pantau/settings` | same for nokosly |
+
+- **Settings endpoints (`/atur`):** the ping and nokosly databases stay read-only. The one path that changes anything in those apps is their own settings service endpoint, called only from `app/atur/actions.ts` through `lib/app-settings.ts` (Bearer token plus HMAC-SHA256 of `timestamp.body`, 10 s timeout), owner-only. Each save is validated against the JSON Schema the app reports, written to `setting_changes` as `pending` before the call, then marked `ok` or `gagal`. Tokens are never printed, logged or committed.
+
 - **Where things live:** the app is deployed on the **main Vercel account**. `PANTAU_DATABASE_URL` points to a **separate Neon project on the main account**, not provisioned through the v0/Vercel marketplace Neon integration: the connection string was pasted in by hand as a project env var. Do not request, connect or swap in a marketplace Neon integration for it, and never print or commit the string.
-- **What it holds:** only pantau's own records. Today that is `cash_checks`, the owner's weekly bank-balance checks for `/kas`. Each row stores the typed bank balance and posisi's cash estimate at that moment (`expected`, `liabilities`, `providers_idr`), so later changes to the estimate never rewrite history. The newest row also anchors posisi's remaining deficit (see [Source of truth](#source-of-truth)).
+- **What it holds:** only pantau's own records: `cash_checks`, the owner's weekly bank-balance checks for `/kas`, and `setting_changes`, the audit of every settings change `/atur` sends to ping or nokosly. Each row stores the typed bank balance and posisi's cash estimate at that moment (`expected`, `liabilities`, `providers_idr`), so later changes to the estimate never rewrite history. The newest row also anchors posisi's remaining deficit (see [Source of truth](#source-of-truth)).
 - **Schema:** `scripts/kas-schema.sql` is idempotent (`create … if not exists`) and already applied. A schema change goes into that file the same way and is applied with `psql "$PANTAU_DATABASE_URL" -f scripts/kas-schema.sql` before code that needs it merges. No ORM.
 - **Writes:** only from `app/kas/actions.ts`, each action re-checks that the session is the owner. The cash estimate is recomputed on the server with `getPayoff()` at save time; never trust a figure the browser sends.
 - **Access:** `/kas` and `/api/kas` are owner-only: they are not in `lib/partner-access.ts`, and the page, API and actions each check the role themselves. Cash figures are masked for partners on posisi, so kas must stay out of the partner allowlist.
 
 ## UI review
 
-Review UI through `/dev` (`/dev/orders`, `/dev/topups`, `/dev/saldo`, `/dev/posisi`, `/dev/kas`, `/dev/investasi`) in development. It renders the real components on `lib/mock-*.ts` data and needs no password or database. Add `?as=partner` to any of them for the partner's masked view (except `/dev/kas`, which is owner-only; its saves stay in memory and never reach the database). `/dev` is disabled outside `NODE_ENV=development` (`lib/dev-preview.ts`). Use the real routes only when the change touches sessions, roles or live queries, and say so.
+Review UI through `/dev` (`/dev/orders`, `/dev/topups`, `/dev/saldo`, `/dev/posisi`, `/dev/kas`, `/dev/investasi`, `/dev/atur`) in development. It renders the real components on `lib/mock-*.ts` data and needs no password or database. Add `?as=partner` to any of them for the partner's masked view (except `/dev/kas`, which is owner-only; its saves stay in memory and never reach the database). `/dev` is disabled outside `NODE_ENV=development` (`lib/dev-preview.ts`). Use the real routes only when the change touches sessions, roles or live queries, and say so.
 
 ## UI copy
 

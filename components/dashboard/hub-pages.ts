@@ -1,4 +1,4 @@
-export type HubPage = 'dashboard' | 'order' | 'topup' | 'saldo' | 'posisi' | 'kas' | 'investasi'
+export type HubPage = 'dashboard' | 'order' | 'topup' | 'saldo' | 'posisi' | 'kas' | 'investasi' | 'atur'
 
 /**
  * `partner` marks the pages a partner account may open (each with its figures masked, see lib/partner-access.ts);
@@ -24,6 +24,7 @@ export const HUB_PAGES: { id: HubPage; label: string; href: string; devHref: str
     id: 'investasi', label: 'investasi', href: '/investasi', devHref: '/dev/investasi', path: '~/investasi',
     blurb: 'modal partner dan komisinya', partner: true,
   },
+  { id: 'atur', label: 'atur', href: '/atur', devHref: '/dev/atur', path: '~/atur', blurb: 'setting bisnis ping dan nokosly' },
 ]
 
 export const HUB_TABS = [

@@ -1,0 +1,143 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import {
+  diffSettings,
+  flattenLeaves,
+  parseLeafInput,
+  readAppBody,
+  saveSettingSchema,
+  schemaError,
+  setAtPath,
+  settingsEndpoint,
+  validateSave,
+} from '@/lib/atur-calc'
+import { pantauHeaders } from '@/lib/atur-sign'
+import type { SettingGroup } from '@/lib/atur-types'
+import { isPartnerPath } from '@/lib/partner-access'
+
+const group = (overrides: Partial<SettingGroup> = {}): SettingGroup => ({
+  id: 'pricing',
+  label: 'harga dan margin dasar',
+  operation: 'edit',
+  schema: z.toJSONSchema(z.object({ min_profit_idr: z.number().int().min(0), markup_percent: z.number().max(100) }), {
+    io: 'input',
+  }),
+  value: { min_profit_idr: 500, markup_percent: 12 },
+  updatedAt: null,
+  updatedBy: null,
+  ...overrides,
+})
+
+describe('pantauHeaders', () => {
+  it('signs the way the ping endpoint verifies it', () => {
+    const token = 'x'.repeat(43)
+    const body = JSON.stringify({ group: 'pricing' })
+    const headers = pantauHeaders(token, body, 1_796_000_000_123)
+    expect(headers.authorization).toBe(`Bearer ${token}`)
+    expect(headers['x-pantau-timestamp']).toBe('1796000000')
+    // Mirrors verifyPantauRequest in ping's lib/admin/pantau-request.ts.
+    const expected = createHmac('sha256', token).update(`${headers['x-pantau-timestamp']}.`).update(Buffer.from(body)).digest()
+    expect(timingSafeEqual(expected, Buffer.from(headers['x-pantau-signature'], 'hex'))).toBe(true)
+  })
+
+  it('signs an empty body for reads', () => {
+    const headers = pantauHeaders('token', '', 1_796_000_000_000)
+    expect(headers['x-pantau-signature']).toBe(createHmac('sha256', 'token').update('1796000000.').digest('hex'))
+  })
+})
+
+describe('leaf editing', () => {
+  const value = { minDepositIdr: 10_000, bonusTiers: [{ minIdr: 100_000, percent: 2 }], on: true }
+
+  it('flattens nested settings into dotted paths', () => {
+    expect(flattenLeaves(value).map((leaf) => leaf.key)).toEqual([
+      'minDepositIdr',
+      'bonusTiers.0.minIdr',
+      'bonusTiers.0.percent',
+      'on',
+    ])
+  })
+
+  it('sets a nested value without touching the original', () => {
+    const next = setAtPath(value, ['bonusTiers', 0, 'percent'], 3)
+    expect(next).toEqual({ ...value, bonusTiers: [{ minIdr: 100_000, percent: 3 }] })
+    expect(value.bonusTiers[0].percent).toBe(2)
+  })
+
+  it('lists only the fields that changed', () => {
+    expect(diffSettings(value, setAtPath(value, ['on'], false))).toEqual([{ key: 'on', before: true, after: false }])
+    expect(diffSettings(value, structuredClone(value))).toEqual([])
+    expect(diffSettings({ a: 1 }, { a: 1, b: 2 })).toEqual([{ key: 'b', before: undefined, after: 2 }])
+  })
+
+  it('reads typed numbers and keeps strings as typed', () => {
+    expect(parseLeafInput('2,5', 2)).toEqual({ ok: true, value: 2.5 })
+    expect(parseLeafInput(' 16250 ', 16_000)).toEqual({ ok: true, value: 16_250 })
+    expect(parseLeafInput('−5', 1)).toEqual({ ok: true, value: -5 })
+    expect(parseLeafInput('abc', 1)).toEqual({ ok: false })
+    expect(parseLeafInput('1.2.3', 1)).toEqual({ ok: false })
+    expect(parseLeafInput(' halo ', 'x')).toEqual({ ok: true, value: ' halo ' })
+    expect(parseLeafInput('', null)).toEqual({ ok: true, value: null })
+  })
+})
+
+describe('save validation', () => {
+  const input = { app: 'ping', group: 'pricing', value: { min_profit_idr: 600, markup_percent: 12 }, expected: { min_profit_idr: 500, markup_percent: 12 }, reason: '' }
+
+  it('accepts a well-formed save and trims the reason', () => {
+    const parsed = saveSettingSchema.safeParse({ ...input, reason: '  naik  ' })
+    expect(parsed.success && parsed.data.reason).toBe('naik')
+  })
+
+  it('rejects unknown apps, odd group ids, extra fields and oversized values', () => {
+    expect(saveSettingSchema.safeParse({ ...input, app: 'other' }).success).toBe(false)
+    expect(saveSettingSchema.safeParse({ ...input, group: '../admin' }).success).toBe(false)
+    expect(saveSettingSchema.safeParse({ ...input, requestId: 'x' }).success).toBe(false)
+    expect(saveSettingSchema.safeParse({ ...input, reason: 'x'.repeat(241) }).success).toBe(false)
+    expect(saveSettingSchema.safeParse({ ...input, value: { blob: 'x'.repeat(40_000) } }).success).toBe(false)
+  })
+
+  it('checks the value against the schema the app reports', () => {
+    expect(validateSave(input, group())).toBeNull()
+    expect(validateSave(input, undefined)).toBe('Grup setting tidak dikenal di app.')
+    expect(validateSave({ ...input, value: input.expected }, group())).toBe('Tidak ada yang berubah.')
+    expect(validateSave({ ...input, value: { min_profit_idr: -1, markup_percent: 12 } }, group())).toMatch(/^min_profit_idr:/)
+    expect(validateSave({ ...input, value: { min_profit_idr: 600, markup_percent: 'x' } }, group())).toMatch(/^markup_percent:/)
+  })
+
+  it('lets refresh actions through with no value', () => {
+    expect(validateSave({ value: {}, expected: {} }, group({ operation: 'refresh' }))).toBeNull()
+  })
+
+  it('refuses to validate against a schema it cannot read', () => {
+    expect(schemaError(null, {})).toBe('Skema dari app tidak bisa dibaca.')
+  })
+})
+
+describe('app responses', () => {
+  it('unwraps the ping envelope', () => {
+    expect(readAppBody(true, 200, { ok: true, data: { groups: [] } })).toEqual({ ok: true, data: { groups: [] } })
+    expect(readAppBody(false, 409, { ok: false, error: { code: 'CONFLICT', message: 'Pengaturan sudah berubah.' } })).toEqual({
+      ok: false,
+      message: 'Pengaturan sudah berubah.',
+    })
+    expect(readAppBody(false, 502, null)).toEqual({ ok: false, message: 'HTTP 502' })
+  })
+
+  it('only talks to https endpoints without query or credentials', () => {
+    expect(settingsEndpoint('https://pingotp.com/api/internal/pantau/settings')?.pathname).toBe('/api/internal/pantau/settings')
+    expect(settingsEndpoint('http://localhost:3000/api/internal/pantau/settings')).not.toBeNull()
+    expect(settingsEndpoint('http://pingotp.com/api/internal/pantau/settings')).toBeNull()
+    expect(settingsEndpoint('https://pingotp.com/api/internal/pantau/settings?x=1')).toBeNull()
+    expect(settingsEndpoint('https://user:pass@pingotp.com/api')).toBeNull()
+    expect(settingsEndpoint('bukan url')).toBeNull()
+  })
+})
+
+describe('atur access', () => {
+  it('stays out of the partner allowlist', () => {
+    expect(isPartnerPath('/atur')).toBe(false)
+    expect(isPartnerPath('/api/atur')).toBe(false)
+  })
+})
