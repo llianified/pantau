@@ -65,6 +65,8 @@ Tetap di admin ping (bukan tahap ini): `nokosly-banner`, `api-limits`, `provider
 
 ### 2. ping!: endpoint layanan (PR di `llianified/ping`)
 
+> Draft: llianified/ping#82, belum di-merge dan belum di-deploy.
+
 - [ ] `app/api/internal/pantau/settings/route.ts`:
   - `GET`: baca nilai sekarang untuk key `PANTAU_MANAGED` saja, plus `updated_at` dan pelaku terakhir (dari `readAdminSettings`, `readSettingsHistory`).
   - `POST { group, input, requestId }`: arahkan `group` ke fungsi update yang ada (tabel di atas) dengan `adminId` akun layanan. Tolak grup di luar allowlist.

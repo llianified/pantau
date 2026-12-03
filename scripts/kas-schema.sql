@@ -14,3 +14,20 @@ create table if not exists cash_checks (
 );
 
 create index if not exists cash_checks_checked_at_idx on cash_checks (checked_at desc);
+
+-- Every settings change /atur sends to ping or nokosly. The row is written as `pending` before the app is called, then
+-- set to `ok` or `gagal`; `request_id` is the idempotency key passed on to the app.
+create table if not exists setting_changes (
+  id bigint generated always as identity primary key,
+  changed_at timestamptz not null default now(),
+  app text not null check (app in ('ping', 'nokosly')),
+  grp text not null check (char_length(grp) between 1 and 128),
+  before jsonb,
+  after jsonb,
+  reason text check (reason is null or char_length(reason) <= 240),
+  request_id uuid not null unique,
+  result text not null default 'pending' check (result in ('pending', 'ok', 'gagal')),
+  error text check (error is null or char_length(error) <= 300)
+);
+
+create index if not exists setting_changes_changed_at_idx on setting_changes (changed_at desc);
