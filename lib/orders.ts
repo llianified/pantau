@@ -13,8 +13,10 @@ import {
   type OrderStatus,
   type SourceSummary,
   startOfTodayInJakarta,
+  type WaCodeRow,
 } from '@/lib/order-types'
 import { providerLabel } from '@/lib/stats'
+import { rankWaCodes, WA_CODE_DIGITS } from '@/lib/wa-code'
 
 type Sql = postgres.Sql
 type FilteredStatus = Exclude<FeedQuery['status'], 'semua' | 'masalah'>
@@ -62,6 +64,10 @@ const NOKOSLY_ISSUE_LABEL: Record<string, string> = {
   complaint: 'komplain',
 }
 
+// Both projects keep the latest code in orders.code ("123-456", "4829"); only its digit count is read out of it.
+const codeDigits = (sql: Sql) =>
+  sql`case when nullif(btrim(o.code), '') is not null then length(regexp_replace(o.code, '[^0-9]', '', 'g')) end`
+
 type OrderRow = {
   id: string
   created_at: Date | string
@@ -76,6 +82,7 @@ type OrderRow = {
   email: string | null
   issue: string | null
   code_at: Date | string | null
+  code_digits: number | null
   closed_at: Date | string | null
   expires_at: Date | string | null
   refunded: number | null
@@ -115,6 +122,7 @@ function toFeedOrder(source: OrderSource, row: OrderRow, statusMap: Record<strin
     issue: row.issue,
     href: adminHref(source, row.id),
     codeAt: toIso(row.code_at),
+    codeDigits: row.code_digits,
     closedAt: toIso(row.closed_at),
     expiresAt: toIso(row.expires_at),
     refunded: row.refunded ?? 0,
@@ -141,6 +149,7 @@ async function loadPingOrders(sql: Sql, query: FeedQuery) {
       s.name as service, c.name as country, c.iso2 as country_iso, u.email,
       case when o.needs_reconcile then 'reconcile' end as issue,
       coalesce(to_jsonb(o) ->> 'code_received_at', to_jsonb(o) ->> 'received_at') as code_at,
+      ${codeDigits(sql)} as code_digits,
       to_jsonb(o) ->> 'expires_at' as expires_at,
       coalesce(
         to_jsonb(o) ->> 'completed_at',
@@ -176,7 +185,7 @@ async function loadNokoslyOrders(sql: Sql, query: FeedQuery) {
       o.price::float8 as price, o.cost::float8 as cost,
       o.cost_raw::float8 as cost_usd, nullif(to_jsonb(o) ->> 'fx_rate', '')::float8 as fx_rate,
       s.name as service, c.name as country, c.iso as country_iso, u.email, o.issue,
-      o.received_at as code_at, o.closed_at, to_jsonb(o) ->> 'expires_at' as expires_at,
+      o.received_at as code_at, ${codeDigits(sql)} as code_digits, o.closed_at, to_jsonb(o) ->> 'expires_at' as expires_at,
       (case when o.refund is not null then o.price else 0 end)::float8 as refunded
     from orders o
     left join services s on s.id = o.service_id
@@ -303,6 +312,39 @@ async function loadNokoslyHours(sql: Sql, start: Date): Promise<HourRow[]> {
   return [...rows]
 }
 
+type WaCodeCount = { provider: string | null; codes: number; odd: number }
+
+// Per provider, today's WhatsApp orders whose code is still kept, and how many of those codes were not 6 digits.
+async function loadPingWaCodes(sql: Sql, start: Date): Promise<WaCodeRow[]> {
+  const rows = await sql<WaCodeCount[]>`
+    select o.provider,
+      count(*)::int as codes,
+      count(*) filter (where ${codeDigits(sql)} <> ${WA_CODE_DIGITS})::int as odd
+    from orders o
+    join services s on s.id = o.service_id
+    where o.created_at >= ${start} and s.name ilike '%whatsapp%' and nullif(btrim(o.code), '') is not null
+    group by 1`
+  return rows.map((row) => ({
+    source: 'ping',
+    provider: row.provider ? providerLabel(row.provider) : '—',
+    codes: row.codes,
+    odd: row.odd,
+  }))
+}
+
+async function loadNokoslyWaCodes(sql: Sql, start: Date): Promise<WaCodeRow[]> {
+  const rows = await sql<WaCodeCount[]>`
+    select p.name as provider,
+      count(*)::int as codes,
+      count(*) filter (where ${codeDigits(sql)} <> ${WA_CODE_DIGITS})::int as odd
+    from orders o
+    join services s on s.id = o.service_id
+    left join providers p on p.id = o.provider_id
+    where o.created_at >= ${start} and s.name ilike '%whatsapp%' and nullif(btrim(o.code), '') is not null
+    group by 1`
+  return rows.map((row) => ({ source: 'nokosly', provider: row.provider ?? '—', codes: row.codes, odd: row.odd }))
+}
+
 const SOURCES = {
   ping: {
     db: pingDb,
@@ -311,6 +353,7 @@ const SOURCES = {
     services: loadPingServices,
     countries: loadPingCountries,
     hours: loadPingHours,
+    waCodes: loadPingWaCodes,
     label: 'Ping',
   },
   nokosly: {
@@ -320,6 +363,7 @@ const SOURCES = {
     services: loadNokoslyServices,
     countries: loadNokoslyCountries,
     hours: loadNokoslyHours,
+    waCodes: loadNokoslyWaCodes,
     label: 'Nokosly',
   },
 } as const
@@ -341,18 +385,19 @@ export async function getOrderFeed(query: FeedQuery): Promise<OrderFeed> {
 
   const results = await Promise.all(
     sources.map(async (source) => {
-      const { db, orders, summary, services, countries, hours, label } = SOURCES[source]
+      const { db, orders, summary, services, countries, hours, waCodes, label } = SOURCES[source]
       const wanted = query.source === 'semua' || query.source === source
       try {
         const sql = db()
-        const [list, totals, serviceRows, countryRows, hourRows] = await Promise.all([
+        const [list, totals, serviceRows, countryRows, hourRows, waCodeRows] = await Promise.all([
           wanted ? orders(sql, query) : [],
           summary(sql, start),
           services(sql, start),
           countries(sql, start),
           hours(sql, start),
+          waCodes(sql, start),
         ])
-        return { source, list, totals, serviceRows, countryRows, hourRows, error: null }
+        return { source, list, totals, serviceRows, countryRows, hourRows, waCodeRows, error: null }
       } catch (error) {
         console.error(`[orders] ${source} failed:`, error)
         const message = error instanceof Error ? error.message : 'gagal'
@@ -363,6 +408,7 @@ export async function getOrderFeed(query: FeedQuery): Promise<OrderFeed> {
           serviceRows: [] as ServiceRow[],
           countryRows: [] as CountryRow[],
           hourRows: [] as HourRow[],
+          waCodeRows: [] as WaCodeRow[],
           error: `Gagal baca DB ${label}: ${message}`,
         }
       }
@@ -389,6 +435,7 @@ export async function getOrderFeed(query: FeedQuery): Promise<OrderFeed> {
     services: rankServices(results.flatMap((r) => r.serviceRows)),
     countries: rankCountries(results.flatMap((r) => r.countryRows)),
     ...mergeHours(results.flatMap((r) => r.hourRows)),
+    waCodes: rankWaCodes(results.flatMap((r) => r.waCodeRows)),
     errors,
   }
 }

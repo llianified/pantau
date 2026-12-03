@@ -21,6 +21,7 @@ import { formatIDR, formatTime } from '@/lib/format'
 import type { FeedOrder, OrderStatus, StatusFilter } from '@/lib/order-types'
 import { ISSUE_TONE, ORDER_STATUS_TONE } from '@/lib/status-tones'
 import { cn } from '@/lib/utils'
+import { hasOddWaCode } from '@/lib/wa-code'
 
 const GRID =
   'lg:grid lg:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_6rem_6.5rem_8.5rem] lg:items-center lg:gap-3 xl:grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1fr)_6rem_6.5rem_15rem]'
@@ -33,7 +34,7 @@ const DIM_FROM_MS = 5 * 60_000
 const DIM_UNTIL_MS = 2 * 60 * 60_000
 
 function rowOpacity(order: FeedOrder, now: number) {
-  if (order.status === 'aktif' || order.status === 'kode' || order.issue) return 1
+  if (order.status === 'aktif' || order.status === 'kode' || order.issue || hasOddWaCode(order)) return 1
   const age = now - Date.parse(order.createdAt)
   const faded = Math.min(1, Math.max(0, (age - DIM_FROM_MS) / (DIM_UNTIL_MS - DIM_FROM_MS)))
   return Math.round((1 - faded * (1 - DIM_FLOOR)) * 100) / 100
@@ -62,14 +63,15 @@ const filterOf = (status: OrderStatus): StatusFilter => (status === 'kode' ? 'ak
 
 /**
  * A new row sends its swatch into the order count. Its status tag flies into the chip it counts toward on arrival and
- * whenever it moves to another chip (aktif to kode stays put); a new issue flies its `!` into masalah; a finished
- * order's margin flies into margin hari ini.
+ * whenever it moves to another chip (aktif to kode stays put); a new issue flies its `!` into masalah; a WhatsApp
+ * code that is not 6 digits flies into the kode wa tab; a finished order's margin flies into margin hari ini.
  */
 function useOrderFlights(order: FeedOrder, arrived: boolean, itemRef: React.RefObject<HTMLElement | null>) {
   useRowFlights(itemRef, arrived, {
     order: 'baru',
     status: filterOf(order.status),
     masalah: order.issue === null ? null : 'ada',
+    'kode-wa': hasOddWaCode(order) ? String(order.codeDigits) : null,
     margin: order.margin === null ? null : 'ada',
   })
 }
@@ -77,6 +79,16 @@ function useOrderFlights(order: FeedOrder, arrived: boolean, itemRef: React.RefO
 function StatusCell({ order, open }: { order: FeedOrder; open: boolean }) {
   return (
     <span className="flex items-center justify-end gap-1.5">
+      {hasOddWaCode(order) && (
+        <span data-flight-from="kode-wa" data-flight-to="kode-wa" data-flight-tone="warning" className="flex">
+          <Tag tone="warning">
+            <span className="sr-only">kode whatsapp </span>
+            {order.codeDigits}
+            {/* The lg status column is too narrow for the word next to the status and issue tags. */}
+            <span className="lg:hidden xl:inline">digit</span>
+          </Tag>
+        </span>
+      )}
       {order.issue && (
         <span data-flight-from="masalah" data-flight-to="masalah" data-flight-tone={ISSUE_TONE} className="flex">
           <Tag tone={ISSUE_TONE}>
