@@ -1,6 +1,13 @@
 import { config } from '@/lib/config'
 import { nokoslyDb, pingDb } from '@/lib/db'
-import { loadNokosly, loadNokoslyPayoff, loadPing, loadPingPayoff } from '@/lib/queries.mjs'
+import {
+  loadNokosly,
+  loadNokoslyPayoff,
+  loadNokoslyPayoffTotals,
+  loadPing,
+  loadPingPayoff,
+  loadPingPayoffTotals,
+} from '@/lib/queries.mjs'
 
 /** `estimated` counts the top-ups of the day whose gateway fee was estimated at `config.cashiFeeRate`. */
 export type DayRow = { day: string; value: number; orders?: number; estimated?: number }
@@ -71,4 +78,19 @@ export async function loadPayoffRaw(baseline: Date): Promise<Record<'ping' | 'no
     }),
   ])
   return { ping, nokosly } as Record<'ping' | 'nokosly', PayoffRawSource>
+}
+
+export type PayoffTotals = Pick<PayoffRawSource, 'margin' | 'bonus' | 'topup'>
+
+/** Only the three totals since `since`, half the queries of `loadPayoffRaw`. */
+export async function loadPayoffTotals(since: Date): Promise<Record<'ping' | 'nokosly', PayoffTotals>> {
+  const [ping, nokosly] = await Promise.all([
+    loadPingPayoffTotals(pingDb(), since, config.cashiFeeRate).catch((error: Error) => {
+      throw new Error(`Gagal baca DB Ping: ${error.message}`)
+    }),
+    loadNokoslyPayoffTotals(nokoslyDb(), since, config.cashiFeeRate).catch((error: Error) => {
+      throw new Error(`Gagal baca DB Nokosly: ${error.message}`)
+    }),
+  ])
+  return { ping, nokosly } as Record<'ping' | 'nokosly', PayoffTotals>
 }

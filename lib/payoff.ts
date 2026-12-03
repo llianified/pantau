@@ -4,14 +4,14 @@ import type { CashCheck } from '@/lib/cash-check-types'
 import { config } from '@/lib/config'
 import { addDays } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
-import { type DayRow, loadPayoffRaw, type PayoffRawSource } from '@/lib/sources'
+import { type DayRow, loadPayoffRaw, loadPayoffTotals, type PayoffTotals } from '@/lib/sources'
 import { getStats } from '@/lib/stats'
 
 function valueOn(rows: DayRow[], day: string) {
   return rows.find((r) => r.day === day)?.value ?? 0
 }
 
-function netOf({ ping, nokosly }: Record<'ping' | 'nokosly', PayoffRawSource>) {
+function netOf({ ping, nokosly }: Record<'ping' | 'nokosly', PayoffTotals>) {
   return (
     ping.margin.margin +
     nokosly.margin.margin -
@@ -39,14 +39,17 @@ async function loadAnchor(check: CashCheck | null, baselineAt: Date): Promise<Pa
     actual: check.actual,
     liabilities: check.liabilities,
     providersIdr: check.providersIdr,
-    net: netOf(await loadPayoffRaw(at)),
+    net: netOf(await loadPayoffTotals(at)),
   }
 }
 
 export async function getPayoff(): Promise<Payoff> {
   const baselineAt = config.baselineAt
-  const [stats, raw, check] = await Promise.all([getStats(), loadPayoffRaw(baselineAt), loadLatestCheck()])
-  const anchor = await loadAnchor(check, baselineAt)
+  const [stats, raw, anchor] = await Promise.all([
+    getStats(),
+    loadPayoffRaw(baselineAt),
+    loadLatestCheck().then((check) => loadAnchor(check, baselineAt)),
+  ])
   const { ping, nokosly } = raw
 
   const netOn = (day: string) =>
