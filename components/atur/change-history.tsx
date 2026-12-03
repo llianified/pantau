@@ -133,7 +133,7 @@ export function ChangeHistory({ apps, changes, onSave }: { apps: AppSettings[]; 
                   <p className="text-[11px] text-muted-foreground tabular-nums">
                     {`${formatDateTime(change.changedAt)} · ${change.app}`}
                   </p>
-                  {diff.length > 0 && <ChangePreview changes={diff} limit={3} />}
+                  {diff.length > 0 && <ChangePreview changes={diff} schema={group?.schema} limit={3} />}
                   {change.reason && <p className="text-[11px] text-muted-foreground text-pretty">{`# ${change.reason}`}</p>}
                   {change.error && <p className="text-[11px] text-danger text-pretty">{`# ${change.error}`}</p>}
                   {change.result === 'lokal' && group && (

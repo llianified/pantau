@@ -3,17 +3,20 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { Flip, gapFold } from '@/components/atur/motion-bits'
 import { SYNC } from '@/components/orders/touch'
-import { formatLeaf, type LeafChange } from '@/lib/atur-calc'
+import { formatLeaf, keyLabel, type LeafChange } from '@/lib/atur-calc'
 import { cn } from '@/lib/utils'
 
 /** `lama → baru` per changed field; `limit` folds the rest into one line (the history list). */
 export function ChangePreview({
   changes,
+  schema,
   limit,
   gap,
   className,
 }: {
   changes: LeafChange[]
+  /** The group's JSON Schema, for readable field names. */
+  schema?: unknown
   limit?: number
   /** The parent column's gap in px, folded in with the preview so the form below never springs. */
   gap?: number
@@ -64,7 +67,7 @@ export function ChangePreview({
                   >
                     <div className="flex items-baseline gap-2 py-px text-xs">
                       <span className="min-w-0 truncate text-muted-foreground" title={change.key}>
-                        {change.key}
+                        {keyLabel(schema, change.key)}
                       </span>
                       <span aria-hidden="true" className="min-w-3 flex-1 translate-y-[-0.25em] border-b border-dotted border-border" />
                       <span className="flex shrink-0 items-baseline tabular-nums">

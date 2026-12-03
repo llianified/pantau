@@ -8,7 +8,7 @@ import { Panel, Stat, Swatch, Tag, type Tone } from '@/components/dashboard/pane
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { haptic, LINE_VARIANTS, PANEL_VARIANTS, SYNC } from '@/components/orders/touch'
 import { ArrivalGlow, FOLD_PANEL, OpenRail, ToggleGlyph, usePressScan, useRevealOnOpen } from '@/components/touch/row-parts'
-import { flattenLeaves, formatLeaf, readOnlyFields } from '@/lib/atur-calc'
+import { flattenLeaves, formatLeaf, leafShortLabel, readOnlyFields } from '@/lib/atur-calc'
 import type { AppSettings, SaveSettingInput, SaveSettingResult, SettingGroup } from '@/lib/atur-types'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -137,7 +137,9 @@ function GroupRow({
               >
                 {summary.map((leaf) => (
                   <span key={leaf.key} className="flex min-w-0 items-baseline gap-1">
-                    <span className="max-w-40 truncate text-muted-foreground">{leaf.path.at(-1)}</span>
+                    <span className="max-w-40 truncate text-muted-foreground" title={leaf.key}>
+                      {leafShortLabel(group.schema, leaf.path)}
+                    </span>
                     <Flip k={formatLeaf(leaf.value)} className="font-bold">
                       {formatLeaf(leaf.value)}
                     </Flip>

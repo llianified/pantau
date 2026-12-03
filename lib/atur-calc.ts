@@ -74,6 +74,54 @@ export function isNullableTextField(schema: unknown, path: LeafPath): boolean {
   return types.includes('string') && types.includes('null') && !types.includes('number') && !types.includes('integer')
 }
 
+const asIndex = (part: string | number) => typeof part === 'number' ? part : /^\d+$/.test(part) ? Number(part) : undefined
+
+/** The schema node one step down `part`, through nullable unions, tuples, lists and record maps. */
+function childSchema(node: Record<string, unknown> | undefined, part: string | number) {
+  if (!node) return undefined
+  const unions = [node.anyOf, node.oneOf].flatMap((list) => (Array.isArray(list) ? list.map(schemaObject) : []))
+  const index = asIndex(part)
+  for (const variant of [node, ...unions]) {
+    if (!variant) continue
+    if (index !== undefined) {
+      const item = (Array.isArray(variant.prefixItems) ? schemaObject(variant.prefixItems[index]) : undefined) ?? schemaObject(variant.items)
+      if (item) return item
+    }
+    const named = schemaObject(schemaObject(variant.properties)?.[String(part)]) ?? schemaObject(variant.additionalProperties)
+    if (named) return named
+  }
+  return undefined
+}
+
+/** `japServiceIds` → `jap service ids`, `min_profit_idr` → `min profit idr`: the fallback when the app sends no title. */
+export function humanizeKey(key: string) {
+  return key.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase()
+}
+
+/** A field's readable name: each step's schema `title` from the app, else its key in words; list items by position. */
+export function leafLabel(schema: unknown, path: LeafPath) {
+  if (path.length === 0) return 'nilai'
+  let node = schemaObject(schema)
+  return path.map((part) => {
+    node = childSchema(node, part)
+    const index = asIndex(part)
+    if (index !== undefined) return `#${index + 1}`
+    const title = typeof node?.title === 'string' ? node.title.trim() : ''
+    return title || humanizeKey(String(part))
+  }).join(' · ')
+}
+
+/** The field's own name for compact summaries; a bare list item keeps its list's name (`id layanan jap · #1`). */
+export function leafShortLabel(schema: unknown, path: LeafPath) {
+  const parts = leafLabel(schema, path).split(' · ')
+  return parts.slice(asIndex(path.at(-1) ?? '') === undefined ? -1 : -2).join(' · ')
+}
+
+/** Same as `leafLabel` for a dotted key from `diffSettings`. */
+export function keyLabel(schema: unknown, key: string) {
+  return key === 'nilai' ? 'nilai' : leafLabel(schema, key.split('.'))
+}
+
 /** How an edited text field turns back into the setting's type; booleans use a toggle and never come through here. */
 export function parseLeafInput(raw: string, original: Leaf, nullableText = false): { ok: true; value: Leaf } | { ok: false } {
   const text = raw.trim()

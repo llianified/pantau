@@ -6,6 +6,8 @@ import {
   diffSettings,
   flattenLeaves,
   isNullableTextField,
+  keyLabel,
+  leafLabel,
   parseLeafInput,
   readAppBody,
   readOnlyFields,
@@ -166,5 +168,31 @@ describe('atur access', () => {
   it('stays out of the partner allowlist', () => {
     expect(isPartnerPath('/atur')).toBe(false)
     expect(isPartnerPath('/api/atur')).toBe(false)
+  })
+})
+
+describe('field labels', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      target_markup: { type: 'number', title: 'Markup (0,3 = 30%)' },
+      japServiceIds: { type: 'array', items: { type: 'integer' } },
+      bonusTiers: { type: 'array', prefixItems: [{ type: 'object', properties: { minIdr: { type: 'integer', title: 'Mulai dari (Rp)' } } }] },
+      providers: { type: 'object', additionalProperties: { anyOf: [{ type: 'null' }, { type: 'object', properties: { max_provider_cost_usd: { type: 'number', title: 'Modal maksimum (USD)' } } }] } },
+    },
+  }
+
+  it('uses the title the app sends and falls back to the key in words', () => {
+    expect(leafLabel(schema, ['target_markup'])).toBe('Markup (0,3 = 30%)')
+    expect(leafLabel(schema, ['japServiceIds', 1])).toBe('jap service ids · #2')
+    expect(leafLabel(schema, ['bonusTiers', 0, 'minIdr'])).toBe('bonus tiers · #1 · Mulai dari (Rp)')
+    expect(leafLabel(schema, ['providers', 'grizzly-sms', 'max_provider_cost_usd'])).toBe('providers · grizzly sms · Modal maksimum (USD)')
+    expect(leafLabel(undefined, ['min_profit_idr'])).toBe('min profit idr')
+    expect(leafLabel(schema, [])).toBe('nilai')
+  })
+
+  it('reads the dotted keys diffSettings reports', () => {
+    expect(keyLabel(schema, 'bonusTiers.0.minIdr')).toBe('bonus tiers · #1 · Mulai dari (Rp)')
+    expect(keyLabel(schema, 'nilai')).toBe('nilai')
   })
 })
