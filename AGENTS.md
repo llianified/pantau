@@ -12,7 +12,7 @@ pantau is a password-protected Next.js dashboard that watches ping! and nokosly 
 | `app/api/` | Read-only JSON endpoints, one per page; `app/api/dev/` serves the same shapes from mock data |
 | `app/dev/` | Development-only preview of every page on mock data (see [UI review](#ui-review)) |
 | `components/<area>/` | Feature UI: `dashboard/` (hub, header, tabs), `orders/`, `topups/`, `balances/` (saldo), `payoff/` (posisi), `kas/` (pencocokan kas), `sharing/` (investasi), `motion/` (animated numbers), `ui/` (primitives) |
-| `lib/` | Data and business logic: `db.ts` (ping, nokosly and pantau Postgres clients), `queries.mjs` (read-only aggregates), `cash-checks.ts` (pantau DB reads and writes), `<area>.ts` loaders with `<area>-types.ts`, `mock-*.ts` fixtures, `config.ts` (env-driven thresholds) |
+| `lib/` | Data and business logic: `db.ts` (ping, nokosly and pantau Postgres clients), `queries.mjs` (read-only aggregates), `cash-check-store.ts` (pantau DB reads and writes), `cash-checks.ts` (kas page loader), `<area>.ts` loaders with `<area>-types.ts`, `mock-*.ts` fixtures, `config.ts` (env-driven thresholds) |
 | `scripts/kas-schema.sql` | Idempotent schema of pantau's own database (see [Databases and deployment](#databases-and-deployment)) |
 | `lib/session.ts`, `lib/partner-access.ts`, `proxy.ts` | Password sessions, owner/partner roles and route protection |
 | `tests/` | Vitest suites (`vitest.config.mts`) |
@@ -21,6 +21,14 @@ pantau is a password-protected Next.js dashboard that watches ping! and nokosly 
 
 - Never open: `pnpm-lock.yaml`, `tsconfig.tsbuildinfo`, `next-env.d.ts`, `node_modules/`, `.next/`.
 - `.env*` files hold credentials: check variable names only, never print values.
+
+## Source of truth
+
+pantau is the source of truth for the business position (deficit, cash, salary rule, fees). ping and nokosly are only where the raw flows come from (orders, top-ups, bonuses, user balances, provider balances); they never decide a figure pantau shows.
+
+- **pantau's settings win.** Whatever pantau sets, in `lib/config.ts` (env vars) or in its own database, overrides any setting, default or derived figure in ping or nokosly: salary share, baseline, top-up and cashi fees, fx fallback, thresholds. Do not read a setting from ping's or nokosly's settings tables to replace one pantau has; if the two apps disagree with pantau, pantau stays and the difference is reported, not adopted. Recorded facts on a row (a top-up's actual gateway fee, an order's provider cost and rate, Ping's per-friend deposit accounts) are data, not settings, and keep being read.
+- **The latest cash check anchors the deficit.** `getPayoff()` reads the newest row in `cash_checks` (`lib/cash-check-store.ts`): the deficit at that moment is `liabilities − providers_idr − actual` as stored on the row, and only the net margin after `checked_at` comes from ping and nokosly, split by the salary rule. Without a check (or one older than `BASELINE_AT`) it falls back to `BASELINE_DEFICIT` minus the rule payoff. `paid` and `progress` stay measured against the original baseline; `reconciled.correction` is how far the check moved the deficit from the rule alone. Deleting the newest check re-anchors on the one before it.
+- **Consequences:** each new check is compared with an estimate already anchored on the previous one, so its difference is what happened since that check. A `lebih` (salary not withdrawn yet) lowers the deficit once saved, so withdraw before checking. If `PANTAU_DATABASE_URL` is set but unreadable, posisi fails loudly instead of silently showing the unreconciled figure.
 
 ## Data and access rules
 
@@ -37,7 +45,7 @@ pantau is a password-protected Next.js dashboard that watches ping! and nokosly 
 | `PANTAU_DATABASE_URL` | pantau's own Neon Postgres | read and write |
 
 - **Where things live:** the app is deployed on the **main Vercel account**. `PANTAU_DATABASE_URL` points to a **separate Neon project on the main account**, not provisioned through the v0/Vercel marketplace Neon integration: the connection string was pasted in by hand as a project env var. Do not request, connect or swap in a marketplace Neon integration for it, and never print or commit the string.
-- **What it holds:** only pantau's own records. Today that is `cash_checks`, the owner's weekly bank-balance checks for `/kas`. Each row stores the typed bank balance and posisi's cash estimate at that moment (`expected`, `liabilities`, `providers_idr`), so later changes to the estimate never rewrite history.
+- **What it holds:** only pantau's own records. Today that is `cash_checks`, the owner's weekly bank-balance checks for `/kas`. Each row stores the typed bank balance and posisi's cash estimate at that moment (`expected`, `liabilities`, `providers_idr`), so later changes to the estimate never rewrite history. The newest row also anchors posisi's remaining deficit (see [Source of truth](#source-of-truth)).
 - **Schema:** `scripts/kas-schema.sql` is idempotent (`create … if not exists`) and already applied. A schema change goes into that file the same way and is applied with `psql "$PANTAU_DATABASE_URL" -f scripts/kas-schema.sql` before code that needs it merges. No ORM.
 - **Writes:** only from `app/kas/actions.ts`, each action re-checks that the session is the owner. The cash estimate is recomputed on the server with `getPayoff()` at save time; never trust a figure the browser sends.
 - **Access:** `/kas` and `/api/kas` are owner-only: they are not in `lib/partner-access.ts`, and the page, API and actions each check the role themselves. Cash figures are masked for partners on posisi, so kas must stay out of the partner allowlist.

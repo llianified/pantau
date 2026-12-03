@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Panel, Row, Stat } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { useIsPartner } from '@/components/viewer-context'
+import { formatDateTime } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
 
 /** A partner gets the cash figures blanked by the server (payoffForViewer), so they show masked; providers stay. */
@@ -49,7 +50,9 @@ export function CashCard({ payoff, preview = false }: { payoff: Payoff; preview?
       <p className="mt-auto text-[11px] leading-snug text-muted-foreground text-pretty">
         {partner
           ? '# angka kas hanya terlihat oleh pengelola. Sisa defisit di atas sama dengan kartu pelunasan.'
-          : '# dengan asumsi gaji ditarik sesuai aturan. Dicek seminggu sekali dengan saldo rekening; kalau rekening lebih kecil, ada pengeluaran di luar gaji.'}
+          : payoff.reconciled
+            ? `# dihitung dari cek kas ${formatDateTime(payoff.reconciled.at)} WIB, lalu gaji diasumsikan ditarik sesuai aturan. kalau rekening lebih kecil, ada pengeluaran di luar gaji.`
+            : '# dengan asumsi gaji ditarik sesuai aturan. Dicek seminggu sekali dengan saldo rekening; kalau rekening lebih kecil, ada pengeluaran di luar gaji.'}
       </p>
     </Panel>
   )

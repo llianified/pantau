@@ -6,13 +6,15 @@ import type { Role } from '@/lib/session'
  * what has been paid, the projection, order counts, the salary split rule and provider balances. Figures that read as
  * money the owner holds or takes home are blanked here, before they leave the server, and the page shows them masked:
  * the cash estimate (which also gives away the stored user balance total), the manager's salary in every form, and the
- * cumulative margin since the baseline, which next to the split rule would give the salary straight back.
+ * cumulative margin since the baseline, which next to the split rule would give the salary straight back. The latest cash
+ * check keeps its date and its correction to the deficit, but not the bank balance typed in.
  */
 export function payoffForViewer(payoff: Payoff, role: Role | null): Payoff {
   if (role === 'owner') return payoff
   return {
     ...payoff,
     baseline: { ...payoff.baseline, cash: 0 },
+    reconciled: payoff.reconciled && { ...payoff.reconciled, actual: 0 },
     since: {
       ...payoff.since,
       pingMargin: 0,

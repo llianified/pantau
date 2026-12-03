@@ -133,7 +133,7 @@ export function CheckForm({
       </form>
 
       <p className="mt-auto text-[11px] leading-snug text-muted-foreground text-pretty">
-        {`# perkiraan dihitung ulang saat disimpan. kurang berarti ada pengeluaran di luar gaji; lebih berarti gaji belum ditarik penuh. cocok bila selisih dalam ± ${formatIDR(data.tolerance)}.`}
+        {`# perkiraan dihitung dari cek sebelumnya dan diulang saat disimpan; cek terbaru jadi patokan sisa defisit di posisi. kurang berarti ada pengeluaran di luar gaji; lebih berarti gaji belum ditarik penuh, tarik dulu agar tidak ikut melunasi defisit. cocok bila selisih dalam ± ${formatIDR(data.tolerance)}.`}
       </p>
     </Panel>
   )

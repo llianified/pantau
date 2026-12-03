@@ -6,7 +6,7 @@ import { Panel, Stat, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { haptic, SNAP_SPRING, SYNC } from '@/components/orders/touch'
 import { ScrubReadout } from '@/components/touch/scrub-parts'
-import { addDays, formatDay, formatIDR } from '@/lib/format'
+import { addDays, formatDateTime, formatDay, formatIDR } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
 import { cn } from '@/lib/utils'
 
@@ -16,14 +16,14 @@ const SEGMENTS = 32
 const shortDay = (iso: string) => formatDay(iso, { day: 'numeric', month: 'short' })
 
 export function PayoffCard({ payoff }: { payoff: Payoff }) {
-  const { remaining, isPlus, progress, baseline, since, projection, today } = payoff
+  const { remaining, isPlus, progress, baseline, paid, reconciled, projection, today } = payoff
   const reduceMotion = useReducedMotion()
   const pct = Math.round(progress * 1000) / 10
   const filled = Math.min(SEGMENTS, Math.max(0, Math.floor((pct / 100) * SEGMENTS)))
   const uid = useId()
   const [picked, setPicked] = useState<number | null>(null)
   const pickedTarget = picked !== null ? picked * baseline.deficit : 0
-  const pickedShort = Math.max(0, pickedTarget - since.payoff)
+  const pickedShort = Math.max(0, pickedTarget - paid)
 
   function pick(milestone: number) {
     haptic(picked === milestone ? 5 : 6)
@@ -49,7 +49,7 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
           />
         </p>
         <p className="text-xs text-muted-foreground tabular-nums text-pretty @md:text-sm">
-          terbayar <AnimatedNumber value={Math.max(0, since.payoff)} className="text-foreground" /> /{' '}
+          terbayar <AnimatedNumber value={Math.max(0, paid)} className="text-foreground" /> /{' '}
           <AnimatedNumber value={baseline.deficit} />
         </p>
       </div>
@@ -92,9 +92,9 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
         <ol className="-mx-1.5 grid grid-cols-4 gap-1 text-[11px]">
           {MILESTONES.map((m) => {
             const target = m * baseline.deficit
-            const reached = since.payoff >= target
+            const reached = paid >= target
             const days =
-              reached || projection.payoffPerDay <= 0 ? null : Math.ceil((target - since.payoff) / projection.payoffPerDay)
+              reached || projection.payoffPerDay <= 0 ? null : Math.ceil((target - paid) / projection.payoffPerDay)
             return (
               <li key={m}>
                 <motion.button
@@ -151,6 +151,12 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
         <Stat label="Sisa hari" value={projection.daysLeft === null ? '—' : `${projection.daysLeft} hari`} />
         <Stat label="Cicilan/hari" value={<AnimatedNumber value={projection.payoffPerDay} />} />
       </dl>
+
+      {reconciled && (
+        <p className="text-[11px] leading-snug text-muted-foreground text-pretty">
+          {`# mengikuti cek kas ${formatDateTime(reconciled.at)} WIB: defisit ${formatIDR(reconciled.correction, { sign: true })} dibanding hitungan aturan gaji.`}
+        </p>
+      )}
     </Panel>
   )
 }
