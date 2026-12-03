@@ -2,7 +2,7 @@ import postgres from 'postgres'
 
 type Sql = postgres.Sql
 
-const globalForDb = globalThis as unknown as { pingSql?: Sql; nokoslySql?: Sql }
+const globalForDb = globalThis as unknown as { pingSql?: Sql; nokoslySql?: Sql; pantauSql?: Sql }
 
 function createClient(url: string): Sql {
   const isLocal = /localhost|127\.0\.0\.1/.test(url)
@@ -28,4 +28,12 @@ export function nokoslyDb(): Sql {
   if (!url) throw new Error('NOKOSLY_DATABASE_URL belum diisi')
   globalForDb.nokoslySql ??= createClient(url)
   return globalForDb.nokoslySql
+}
+
+/** pantau's own Neon database, the only one it writes to (cash checks); ping and nokosly stay read-only. */
+export function pantauDb(): Sql {
+  const url = process.env.PANTAU_DATABASE_URL
+  if (!url) throw new Error('PANTAU_DATABASE_URL belum diisi')
+  globalForDb.pantauSql ??= createClient(url)
+  return globalForDb.pantauSql
 }
