@@ -2,7 +2,7 @@
 
 import { cookies } from 'next/headers'
 import { cleanNote, parseRupiahInput } from '@/lib/cash-check-calc'
-import { insertCashCheck, removeCashCheck } from '@/lib/cash-checks'
+import { insertCashCheck, removeCashCheck } from '@/lib/cash-check-store'
 import { getPayoff } from '@/lib/payoff'
 import { readSessionRole, SESSION_COOKIE } from '@/lib/session'
 

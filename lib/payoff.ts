@@ -1,17 +1,52 @@
-import { buildPayoff } from '@/lib/build-payoff'
+import { buildPayoff, type PayoffAnchor } from '@/lib/build-payoff'
+import { latestCashCheck } from '@/lib/cash-check-store'
+import type { CashCheck } from '@/lib/cash-check-types'
 import { config } from '@/lib/config'
 import { addDays } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
-import { type DayRow, loadPayoffRaw } from '@/lib/sources'
+import { type DayRow, loadPayoffRaw, type PayoffRawSource } from '@/lib/sources'
 import { getStats } from '@/lib/stats'
 
 function valueOn(rows: DayRow[], day: string) {
   return rows.find((r) => r.day === day)?.value ?? 0
 }
 
+function netOf({ ping, nokosly }: Record<'ping' | 'nokosly', PayoffRawSource>) {
+  return (
+    ping.margin.margin +
+    nokosly.margin.margin -
+    ping.bonus.bonus -
+    nokosly.bonus.bonus +
+    ping.topup.topup +
+    nokosly.topup.topup
+  )
+}
+
+/** pantau's own cash checks win over the two apps; without a pantau database (local setups) there is simply no check. */
+async function loadLatestCheck(): Promise<CashCheck | null> {
+  if (!process.env.PANTAU_DATABASE_URL) return null
+  return latestCashCheck().catch((error: Error) => {
+    throw new Error(`Gagal baca DB pantau: ${error.message}`)
+  })
+}
+
+async function loadAnchor(check: CashCheck | null, baselineAt: Date): Promise<PayoffAnchor | null> {
+  if (!check) return null
+  const at = new Date(check.checkedAt)
+  if (at < baselineAt) return null
+  return {
+    at,
+    actual: check.actual,
+    liabilities: check.liabilities,
+    providersIdr: check.providersIdr,
+    net: netOf(await loadPayoffRaw(at)),
+  }
+}
+
 export async function getPayoff(): Promise<Payoff> {
   const baselineAt = config.baselineAt
-  const [stats, raw] = await Promise.all([getStats(), loadPayoffRaw(baselineAt)])
+  const [stats, raw, check] = await Promise.all([getStats(), loadPayoffRaw(baselineAt), loadLatestCheck()])
+  const anchor = await loadAnchor(check, baselineAt)
   const { ping, nokosly } = raw
 
   const netOn = (day: string) =>
@@ -42,5 +77,6 @@ export async function getPayoff(): Promise<Payoff> {
     avgNetPerDay: stats.total.avgNetPerDay,
     liabilities: stats.liabilities.total,
     providersIdr: stats.providersIdr,
+    anchor,
   })
 }

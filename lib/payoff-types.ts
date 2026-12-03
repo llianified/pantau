@@ -24,8 +24,20 @@ export type Payoff = {
     salary: number
     payoff: number
   }
-  /** Deficit still to pay off; negative once the position is plus. */
+  /** Deficit still to pay off; negative once the position is plus. Counted from the latest cash check when there is one. */
   remaining: number
+  /** Baseline deficit minus `remaining`: the salary-rule payoff plus whatever the latest cash check corrected. */
+  paid: number
+  /**
+   * The latest cash check, pantau's own record of the bank balance. It overrides what ping and nokosly imply: the deficit
+   * at the check is user balances − providers − the bank balance, and only the flows after it come from the two apps.
+   */
+  reconciled: {
+    at: string
+    actual: number
+    /** `remaining` minus what the salary rule alone would leave; positive means the bank held less than the rule implies. */
+    correction: number
+  } | null
   isPlus: boolean
   progress: number
   salaryToday: { allowed: number; fromNet: number; running: number; runningNet: number }

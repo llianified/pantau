@@ -2,17 +2,21 @@ import type { Payoff } from '@/lib/payoff-types'
 import type { Role } from '@/lib/session'
 
 /**
- * A partner sees that the business is still in deficit and how fast it is paid off: the baseline and remaining deficit,
- * what has been paid, the projection, order counts, the salary split rule and provider balances. Figures that read as
- * money the owner holds or takes home are blanked here, before they leave the server, and the page shows them masked:
- * the cash estimate (which also gives away the stored user balance total), the manager's salary in every form, and the
- * cumulative margin since the baseline, which next to the split rule would give the salary straight back.
+ * A partner sees only how far the deficit is paid off: the progress, whether it is plus, order counts, the salary split
+ * rule and provider balances. Every rupiah figure of the position is blanked here, before it leaves the server, and the
+ * page shows it masked. That covers the deficit itself (baseline, remaining, paid, the cash check's correction and what
+ * went to the payoff) and anything it can be worked back from: the daily payoff rate and average net, and the days left
+ * and finish date, which times the 7-day average net partners see on the hub would give the remaining deficit back.
+ * Cash and salary figures stay blanked as before.
  */
 export function payoffForViewer(payoff: Payoff, role: Role | null): Payoff {
   if (role === 'owner') return payoff
   return {
     ...payoff,
-    baseline: { ...payoff.baseline, cash: 0 },
+    baseline: { ...payoff.baseline, deficit: 0, cash: 0 },
+    remaining: 0,
+    paid: 0,
+    reconciled: payoff.reconciled && { ...payoff.reconciled, actual: 0, correction: 0 },
     since: {
       ...payoff.since,
       pingMargin: 0,
@@ -23,9 +27,10 @@ export function payoffForViewer(payoff: Payoff, role: Role | null): Payoff {
       nokoslyTopup: 0,
       netMargin: 0,
       salary: 0,
+      payoff: 0,
     },
     salaryToday: { allowed: 0, fromNet: 0, running: 0, runningNet: 0 },
-    projection: { ...payoff.projection, salaryPerMonth: 0 },
+    projection: { avgNetPerDay: 0, payoffPerDay: 0, salaryPerMonth: 0, daysLeft: null, eta: null },
     cash: { ...payoff.cash, liabilities: 0, expected: 0 },
   }
 }

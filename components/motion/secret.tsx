@@ -2,11 +2,11 @@ import type { NumberFormat } from '@/components/motion/animated-number'
 import { cn } from '@/lib/utils'
 
 const MASKS: Record<NumberFormat, string> = {
-  idr: 'Rp•••',
-  'idr-signed': 'Rp•••',
-  usd: '$•••',
-  percent: '•••%',
-  count: '•••',
+  idr: '—',
+  'idr-signed': '—',
+  usd: '—',
+  percent: '—',
+  count: '—',
 }
 
 /** The text that stands in for a hidden number, for places that build a string. */
@@ -24,7 +24,7 @@ export function Secret({
   className,
 }: {
   format?: NumberFormat
-  /** Overrides the mask, e.g. "± ••• hari". */
+  /** Overrides the mask, e.g. "± — hari". */
   text?: string
   className?: string
 }) {

@@ -13,7 +13,7 @@ function RowValue({ value, format = 'idr', masked }: { value: number; format?: N
   return <AnimatedNumber value={value} format={format} delta="left" deltaClassName="bg-background px-1" masked={masked} />
 }
 
-/** A partner sees order counts, the split rule and what went to the payoff; margins and salary are blanked by payoffForViewer. */
+/** A partner sees order counts and the split rule; margins, salary and the payoff share are blanked by payoffForViewer. */
 export function FlowCard({ payoff }: { payoff: Payoff }) {
   const partner = useIsPartner()
   const { since, salaryShare, baseline } = payoff
@@ -76,7 +76,7 @@ export function FlowCard({ payoff }: { payoff: Payoff }) {
         </div>
         <dl className="grid grid-cols-2 gap-2">
           <Stat label="→ gaji" value={<AnimatedNumber value={since.salary} delta="right" masked={partner} />} />
-          <Stat label="→ pelunasan" value={<AnimatedNumber value={since.payoff} delta="right" />} />
+          <Stat label="→ pelunasan" value={<AnimatedNumber value={since.payoff} delta="right" masked={partner} />} />
         </dl>
       </div>
 
