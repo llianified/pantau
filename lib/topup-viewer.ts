@@ -1,11 +1,11 @@
-import { withinPartnerHistory } from '@/lib/partner-access'
+import { hideIdentity, withinPartnerHistory } from '@/lib/partner-access'
 import type { Role } from '@/lib/session'
 import type { TopupFeed } from '@/lib/topup-types'
 
 /**
  * A partner sees every top-up of the last PARTNER_HISTORY_DAYS like the owner, except the rupiah paid and credited:
  * those never leave the server for them, matching keuangan's konversi topup panel. Counts, statuses, bonuses and full
- * references stay; the links into the admin and any older top-up go.
+ * references stay; the buyer's account, the links into the admin and any older top-up go.
  */
 export function topupFeedForViewer(feed: TopupFeed, role: Role | null): TopupFeed {
   if (role === 'owner') return feed
@@ -18,6 +18,6 @@ export function topupFeedForViewer(feed: TopupFeed, role: Role | null): TopupFee
     summary,
     topups: feed.topups
       .filter((topup) => withinPartnerHistory(topup.createdAt, feed.generatedAt))
-      .map((topup) => ({ ...topup, paid: 0, credited: 0, href: null })),
+      .map((topup) => ({ ...topup, user: hideIdentity(topup.user), paid: 0, credited: 0, href: null })),
   }
 }
