@@ -1,18 +1,33 @@
 'use client'
 
+import Link from 'next/link'
 import { Panel, Row, Stat } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { useIsPartner } from '@/components/viewer-context'
 import type { Payoff } from '@/lib/payoff-types'
 
 /** A partner gets the cash figures blanked by the server (payoffForViewer), so they show masked; providers stay. */
-export function CashCard({ payoff }: { payoff: Payoff }) {
+export function CashCard({ payoff, preview = false }: { payoff: Payoff; preview?: boolean }) {
   const partner = useIsPartner()
   const { cash, remaining, isPlus, baseline } = payoff
   const change = cash.expected - baseline.cash
 
   return (
-    <Panel id="cash-title" title="Perkiraan kas di rekening" className="flex-1">
+    <Panel
+      id="cash-title"
+      title="Perkiraan kas di rekening"
+      className="flex-1"
+      action={
+        partner ? undefined : (
+          <Link
+            href={preview ? '/dev/kas' : '/kas'}
+            className="inline-flex h-6 items-center px-1.5 text-xs text-muted-foreground transition-colors hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background focus-visible:outline-none"
+          >
+            [cocokkan]
+          </Link>
+        )
+      }
+    >
       <p className="text-2xl font-bold tracking-tight tabular-nums @md:text-3xl">
         <AnimatedNumber value={cash.expected} delta="right" masked={partner} />
       </p>

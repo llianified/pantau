@@ -30,6 +30,8 @@ export const config = {
   cashiFeeRate: Math.min(Math.max(numberFromEnv(process.env.CASHI_FEE_PERCENT, 5.7), 0), 100) / 100,
   /** Monthly running costs in USD: Orange VPS BF26-3 $5.99 + SP26-6 $8.88. */
   opsMonthlyUsd: Math.max(numberFromEnv(process.env.OPS_MONTHLY_USD, 14.87), 0),
+  /** A cash check whose bank balance is within this many rupiah of posisi's estimate counts as matching. */
+  cashMatchTolerance: Math.max(numberFromEnv(process.env.CASH_MATCH_TOLERANCE, 10_000), 0),
   staleProviderHours: 72,
   /** A provider balance that lasts fewer days than this at the last 7 days' pace is flagged on the hub. */
   lowRunwayDays: numberFromEnv(process.env.LOW_RUNWAY_DAYS, 2),

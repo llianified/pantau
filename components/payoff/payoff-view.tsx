@@ -96,7 +96,7 @@ export function PayoffView({
                 <FlowCard payoff={data} />
               </TabPane>
               <TabPane id="kas" order={3} active={tab} className="lg:col-span-4 lg:col-start-1 lg:row-start-2">
-                <CashCard payoff={data} />
+                <CashCard payoff={data} preview={preview} />
               </TabPane>
             </SwipePanes>
             <DashboardTabs tabs={TABS} active={tab} onChange={setTab} label="Bagian posisi usaha" />

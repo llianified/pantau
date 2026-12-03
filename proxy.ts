@@ -22,7 +22,7 @@ export async function proxy(request: NextRequest) {
       return NextResponse.next()
     }
     if (pathname === '/') return NextResponse.redirect(new URL(DEV_PREVIEW_PATH, request.url))
-    if (pathname === '/orders' || pathname === '/topups' || pathname === '/saldo' || pathname === '/posisi' || pathname === PARTNER_HOME) {
+    if (pathname === '/orders' || pathname === '/topups' || pathname === '/saldo' || pathname === '/posisi' || pathname === '/kas' || pathname === PARTNER_HOME) {
       return NextResponse.redirect(new URL(`${DEV_PREVIEW_PATH}${pathname}`, request.url))
     }
   }

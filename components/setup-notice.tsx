@@ -5,7 +5,11 @@ const databaseVars = [
   { key: 'NOKOSLY_DATABASE_URL', example: 'postgresql://user:password@IP-VPS:5432/nokosly_prod' },
 ]
 
-export function SetupNotice({ missing }: { missing: string[] }) {
+const pantauVar = { key: 'PANTAU_DATABASE_URL', example: 'postgresql://user:password@ep-xxx.neon.tech/neondb?sslmode=require' }
+
+/** `withPantau` adds pantau's own Neon database, which only the kas page needs. */
+export function SetupNotice({ missing, withPantau = false }: { missing: string[]; withPantau?: boolean }) {
+  const vars = withPantau ? [...databaseVars, pantauVar] : databaseVars
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
       <div className="flex w-full max-w-lg flex-col">
@@ -17,11 +21,11 @@ export function SetupNotice({ missing }: { missing: string[] }) {
             </p>
             <h1 className="text-xl font-bold tracking-tight">Tinggal sambungkan database</h1>
             <p className="text-sm text-muted-foreground text-pretty">
-              # isi URL koneksi Postgres untuk kedua database di menu Vars, lalu muat ulang halaman ini.
+              {`# isi URL koneksi Postgres untuk ${withPantau ? 'tiap' : 'kedua'} database di menu Vars, lalu muat ulang halaman ini.`}
             </p>
           </div>
           <ul className="flex flex-col gap-2">
-            {databaseVars.map((v) => {
+            {vars.map((v) => {
               const isMissing = missing.includes(v.key)
               return (
                 <li key={v.key} className="flex flex-col gap-1.5 border border-dashed border-border p-3">
@@ -45,6 +49,11 @@ export function SetupNotice({ missing }: { missing: string[] }) {
           <p className="text-xs text-muted-foreground text-pretty">
             # pakai IP publik atau domain VPS, bukan localhost. gunakan user database read-only.
           </p>
+          {withPantau && (
+            <p className="text-xs text-muted-foreground text-pretty">
+              # PANTAU_DATABASE_URL adalah neon terpisah milik pantau, butuh hak tulis untuk riwayat cek kas.
+            </p>
+          )}
         </div>
       </div>
     </main>
