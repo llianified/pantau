@@ -32,8 +32,8 @@
   --radius-md: var(--radius);
   --radius-lg: var(--radius);
   --radius-xl: var(--radius);
-  --font-sans: var(--font-jetbrains-mono);
-  --font-mono: var(--font-jetbrains-mono);
+  --font-sans: var(--font-geist-mono);
+  --font-mono: var(--font-geist-mono);
 }
 
 :root {
