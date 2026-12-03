@@ -137,6 +137,7 @@ export function DailyChart({ stats }: { stats: Stats }) {
               <th scope="col">Ping</th>
               <th scope="col">Nokosly</th>
               <th scope="col">Bonus</th>
+              <th scope="col">Topup</th>
             </tr>
           </thead>
           <tbody>
@@ -146,6 +147,7 @@ export function DailyChart({ stats }: { stats: Stats }) {
                 <td>{formatIDR(d.ping)}</td>
                 <td>{formatIDR(d.nokosly)}</td>
                 <td>{formatIDR(-(d.pingBonus + d.nokoslyBonus))}</td>
+                <td>{formatIDR(d.pingTopup + d.nokoslyTopup, { sign: true })}</td>
               </tr>
             ))}
           </tbody>

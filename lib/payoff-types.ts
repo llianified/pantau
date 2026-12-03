@@ -5,11 +5,18 @@ export type PayoffSince = {
   nokoslyOrders: number
   pingBonus: number
   nokoslyBonus: number
+  /** What paid top-ups left after the gateway fee; negative when the fee is larger than the unique codes. */
+  pingTopup: number
+  nokoslyTopup: number
+  /** Whether any top-up since the baseline had its fee estimated at `cashiFeeRate`. */
+  topupFeeEstimated: boolean
 }
 
 export type Payoff = {
   generatedAt: string
   today: string
+  /** Cashi's fee rate assumed for a top-up with no recorded fee, 0–1. */
+  cashiFeeRate: number
   baseline: { at: string; deficit: number; cash: number }
   salaryShare: number
   since: PayoffSince & {

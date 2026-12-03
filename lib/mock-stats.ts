@@ -39,6 +39,9 @@ function mockDay(day: string, scale = 1): DailyPoint {
   const ping = Math.round((45_000 + seeded(day, 1) * 55_000) * scale)
   const nokosly = Math.round((12_000 + seeded(day, 2) * 30_000) * scale)
   const bonus = seeded(day, 3) > 0.55 ? 1_500 + seeded(day, 4) * 7_500 : 0
+  // Like production: Ping's unique codes fall short of cashi's estimated fee, Nokosly's codes cover theirs.
+  const pingTopups = Math.round((80 + seeded(day, 5) * 40) * scale)
+  const nokoslyTopups = Math.round((8 + seeded(day, 6) * 8) * scale)
   return {
     day,
     ping,
@@ -47,6 +50,10 @@ function mockDay(day: string, scale = 1): DailyPoint {
     nokoslyOrders: Math.round(nokosly / 900),
     pingBonus: Math.round(bonus * 0.65 * scale),
     nokoslyBonus: Math.round(bonus * 0.35 * scale),
+    pingTopup: pingTopups * -240,
+    nokoslyTopup: nokoslyTopups * 65,
+    pingTopupEstimated: pingTopups,
+    nokoslyTopupEstimated: 0,
   }
 }
 

@@ -18,7 +18,9 @@ export async function getPayoff(): Promise<Payoff> {
     valueOn(ping.dailyMargin, day) +
     valueOn(nokosly.dailyMargin, day) -
     valueOn(ping.dailyBonus, day) -
-    valueOn(nokosly.dailyBonus, day)
+    valueOn(nokosly.dailyBonus, day) +
+    valueOn(ping.dailyTopup, day) +
+    valueOn(nokosly.dailyTopup, day)
 
   return buildPayoff({
     now: new Date(stats.generatedAt),
@@ -31,6 +33,9 @@ export async function getPayoff(): Promise<Payoff> {
       nokoslyOrders: nokosly.margin.orders,
       pingBonus: ping.bonus.bonus,
       nokoslyBonus: nokosly.bonus.bonus,
+      pingTopup: ping.topup.topup,
+      nokoslyTopup: nokosly.topup.topup,
+      topupFeeEstimated: ping.topup.estimated + nokosly.topup.estimated > 0,
     },
     yesterdayNet: netOn(addDays(stats.today, -1)),
     todayNet: netOn(stats.today),

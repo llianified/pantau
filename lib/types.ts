@@ -50,12 +50,19 @@ export type DailyPoint = {
   nokoslyOrders: number
   pingBonus: number
   nokoslyBonus: number
+  /** What paid top-ups left after the gateway fee: the unique code the user paid on top, minus that fee. Can be negative. */
+  pingTopup: number
+  nokoslyTopup: number
+  /** Top-ups of the day whose fee was estimated at `config.cashiFeeRate` because the app stored none. */
+  pingTopupEstimated: number
+  nokoslyTopupEstimated: number
 }
 
 export type Period = {
   margin: number
   bonus: number
-  /** margin minus bonus/adjustments credited to user balances */
+  topup: number
+  /** margin minus bonus/adjustments credited to user balances, plus what top-ups left after the gateway fee */
   net: number
   orders: number
 }
@@ -76,6 +83,10 @@ export type Stats = {
   /** Fraction of the current Jakarta day that has elapsed, 0–1. */
   dayProgress: number
   fxRate: number
+  /** Cashi's fee rate assumed for a top-up with no recorded fee, 0–1. */
+  cashiFeeRate: number
+  /** Sources with at least one top-up in the loaded days whose fee was estimated at `cashiFeeRate`. */
+  estimatedTopupFee: OrderSource[]
   projects: Record<OrderSource, ProjectStats>
   total: {
     today: Period

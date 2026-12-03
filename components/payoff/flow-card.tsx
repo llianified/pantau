@@ -5,7 +5,7 @@ import { Panel, Row, Stat } from '@/components/dashboard/panel'
 import { SYNC } from '@/components/orders/touch'
 import { AnimatedNumber, type NumberFormat } from '@/components/motion/animated-number'
 import { useIsPartner } from '@/components/viewer-context'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatPercent } from '@/lib/format'
 import type { Payoff } from '@/lib/payoff-types'
 
 // The delta sits over the dotted leader, so it needs the panel background to mask the dots behind it.
@@ -47,6 +47,8 @@ export function FlowCard({ payoff }: { payoff: Payoff }) {
         />
         <Row label="bonus ping" value={<RowValue value={-since.pingBonus} format="idr-signed" masked={partner} />} />
         <Row label="bonus nokosly" value={<RowValue value={-since.nokoslyBonus} format="idr-signed" masked={partner} />} />
+        <Row label="topup ping" value={<RowValue value={since.pingTopup} format="idr-signed" masked={partner} />} />
+        <Row label="topup nokosly" value={<RowValue value={since.nokoslyTopup} format="idr-signed" masked={partner} />} />
         <Row
           label="= margin bersih"
           value={<RowValue value={since.netMargin} format="idr-signed" masked={partner} />}
@@ -79,8 +81,9 @@ export function FlowCard({ payoff }: { payoff: Payoff }) {
       </div>
 
       <p className="mt-auto text-[11px] text-muted-foreground text-pretty">
-        # bonus (termasuk adjustment saldo user) mengurangi margin. Margin bersih dibagi {pct}% gaji pengelola, {100 - pct}%
-        pelunasan defisit.
+        # bonus (termasuk adjustment saldo user) mengurangi margin; topup adalah kode unik yang dibayar user dikurangi fee
+        gateway{since.topupFeeEstimated && `, fee cashi yang tidak tercatat diestimasi ${formatPercent(payoff.cashiFeeRate * 100)}`}.
+        Margin bersih dibagi {pct}% gaji pengelola, {100 - pct}% pelunasan defisit.
       </p>
     </Panel>
   )

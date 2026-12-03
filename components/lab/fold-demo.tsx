@@ -2,6 +2,7 @@
 
 import { Swatch } from '@/components/dashboard/panel'
 import { AccordionItem, DetailLine, useAccordion } from '@/components/touch/accordion-item'
+import { dayNet } from '@/lib/build-stats'
 import { formatDay, formatIDR } from '@/lib/format'
 import type { DailyPoint } from '@/lib/types'
 
@@ -48,11 +49,8 @@ export function FoldDemo({ daily }: { daily: DailyPoint[] }) {
             value={formatIDR(-(d.pingBonus + d.nokoslyBonus))}
             tone={d.pingBonus + d.nokoslyBonus > 0 ? 'danger' : 'muted'}
           />
-          <DetailLine
-            label="bersih"
-            value={formatIDR(d.ping + d.nokosly - d.pingBonus - d.nokoslyBonus)}
-            strong
-          />
+          <DetailLine label="topup" value={formatIDR(d.pingTopup + d.nokoslyTopup, { sign: true })} tone="muted" />
+          <DetailLine label="bersih" value={formatIDR(dayNet(d, 'ping') + dayNet(d, 'nokosly'))} strong />
         </AccordionItem>
       ))}
     </ul>

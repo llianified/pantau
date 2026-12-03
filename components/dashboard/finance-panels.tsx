@@ -2,6 +2,7 @@ import { Panel, Row } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import type { summarizeFinance } from '@/lib/finance-calc'
 import type { FinancePeriod } from '@/lib/finance-types'
+import { formatPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type Summary = ReturnType<typeof summarizeFinance>
@@ -17,6 +18,13 @@ function Headline({ value, format = 'idr', note }: { value: number | null; forma
       <p className="text-[11px] text-muted-foreground text-pretty @md:text-xs">{note}</p>
     </div>
   )
+}
+
+/** The `# ` note under a panel, from the parts that apply; nothing when none does. */
+function Note({ parts }: { parts: (string | false)[] }) {
+  const shown = parts.filter(Boolean)
+  if (shown.length === 0) return null
+  return <p className="mt-auto text-[11px] text-muted-foreground text-pretty">{`# ${shown.join(' · ')}`}</p>
 }
 
 /** A full-width bar split into parts; each part is a share of the bar's total. */
@@ -49,10 +57,10 @@ export function Legend({ items }: { items: { label: string; className: string }[
   )
 }
 
-export function SalesPanel({ period, summary }: { period: FinancePeriod; summary: Summary }) {
+export function SalesPanel({ period, summary, label }: { period: FinancePeriod; summary: Summary; label: string }) {
   const { sales } = period
   return (
-    <Panel id="fin-sales-title" title="omzet vs modal · ping" bodyClassName="gap-3">
+    <Panel id="fin-sales-title" title={`omzet vs modal · ${label}`} bodyClassName="gap-3">
       <Headline
         value={summary.margin}
         note={
@@ -82,10 +90,22 @@ export function SalesPanel({ period, summary }: { period: FinancePeriod; summary
 }
 
 /** A partner gets the rupiah amounts blanked by the server, so they show masked; counts and conversion stay. */
-export function TopupPanel({ period, summary, partner = false }: { period: FinancePeriod; summary: Summary; partner?: boolean }) {
+export function TopupPanel({
+  period,
+  summary,
+  label,
+  cashiFeeRate,
+  partner = false,
+}: {
+  period: FinancePeriod
+  summary: Summary
+  label: string
+  cashiFeeRate: number
+  partner?: boolean
+}) {
   const { topups } = period
   return (
-    <Panel id="fin-topup-title" title="konversi topup · ping" bodyClassName="gap-3">
+    <Panel id="fin-topup-title" title={`konversi topup · ${label}`} bodyClassName="gap-3">
       <Headline
         value={summary.conversion}
         format="percent"
@@ -116,11 +136,24 @@ export function TopupPanel({ period, summary, partner = false }: { period: Finan
         <Row label="kedaluwarsa" value={<AnimatedNumber value={topups.expired} format="count" />} />
         <Row label="gagal" value={<AnimatedNumber value={topups.failed} format="count" />} />
         <Row label="rata-rata topup" value={<AnimatedNumber value={summary.averageTopup} masked={partner} />} total />
+        <Row
+          label="kode unik − fee gateway"
+          value={
+            <span>
+              {topups.estimated > 0 && '± '}
+              <AnimatedNumber value={topups.kept} format="idr-signed" />
+            </span>
+          }
+        />
       </div>
-      <p className="mt-auto text-[11px] text-muted-foreground text-pretty">
-        {`# tidak dihitung: ${topups.replaced.toLocaleString('id-ID')} QRIS diganti user`}
-        {topups.pending > 0 && `, ${topups.pending.toLocaleString('id-ID')} masih menunggu`}
-      </p>
+      <Note
+        parts={[
+          topups.estimated > 0 &&
+            `fee cashi ${topups.estimated.toLocaleString('id-ID')} topup tidak tercatat, diestimasi ${formatPercent(cashiFeeRate * 100)}`,
+          topups.replaced > 0 && `tidak dihitung: ${topups.replaced.toLocaleString('id-ID')} QRIS diganti user`,
+          topups.pending > 0 && `${topups.pending.toLocaleString('id-ID')} masih menunggu`,
+        ]}
+      />
     </Panel>
   )
 }
@@ -128,16 +161,18 @@ export function TopupPanel({ period, summary, partner = false }: { period: Finan
 export function BonusPanel({
   period,
   summary,
+  label,
   vouchersAvailable,
 }: {
   period: FinancePeriod
   summary: Summary
-  vouchersAvailable: number
+  label: string
+  vouchersAvailable: number | null
 }) {
   const hasPromo = period.bonus.some((line) => line.kind === 'promo')
   const hasCorrection = period.bonus.some((line) => line.kind === 'koreksi')
   return (
-    <Panel id="fin-bonus-title" title="rincian bonus · ping" bodyClassName="gap-3">
+    <Panel id="fin-bonus-title" title={`rincian bonus · ${label}`} bodyClassName="gap-3">
       <Headline
         value={summary.promo}
         note={
@@ -152,12 +187,14 @@ export function BonusPanel({
           <Row key={line.id} label={`${line.label} · ${count(line.count)}`} value={<AnimatedNumber value={line.amount} />} />
         ))}
         <Row label="total bonus" value={<AnimatedNumber value={-summary.bonusTotal} />} total />
-        <Row label="bersih setelah bonus" value={<AnimatedNumber value={summary.net} />} />
+        <Row label="bersih setelah bonus dan topup" value={<AnimatedNumber value={summary.net} />} />
       </div>
-      <p className="mt-auto text-[11px] text-muted-foreground text-pretty">
-        {`# ${vouchersAvailable.toLocaleString('id-ID')} voucher aktif belum dipakai`}
-        {hasCorrection && ' · refund & penyesuaian admin di luar biaya promo'}
-      </p>
+      <Note
+        parts={[
+          vouchersAvailable !== null && `${vouchersAvailable.toLocaleString('id-ID')} voucher aktif belum dipakai`,
+          hasCorrection && 'refund & penyesuaian admin di luar biaya promo',
+        ]}
+      />
     </Panel>
   )
 }

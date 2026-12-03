@@ -19,6 +19,8 @@ export function payoffForViewer(payoff: Payoff, role: Role | null): Payoff {
       nokoslyMargin: 0,
       pingBonus: 0,
       nokoslyBonus: 0,
+      pingTopup: 0,
+      nokoslyTopup: 0,
       netMargin: 0,
       salary: 0,
     },

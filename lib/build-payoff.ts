@@ -12,11 +12,13 @@ export function buildPayoff({
   avgNetPerDay,
   liabilities,
   providersIdr,
+  cashiFeeRate = config.cashiFeeRate,
 }: {
   now: Date
   today: string
   baselineAt: Date
   since: PayoffSince
+  cashiFeeRate?: number
   /** Net margin of each day counted only from the baseline onward. */
   yesterdayNet: number
   todayNet: number
@@ -27,7 +29,13 @@ export function buildPayoff({
   const share = config.salaryShare
   const deficit = config.baselineDeficit
 
-  const netMargin = since.pingMargin + since.nokoslyMargin - since.pingBonus - since.nokoslyBonus
+  const netMargin =
+    since.pingMargin +
+    since.nokoslyMargin -
+    since.pingBonus -
+    since.nokoslyBonus +
+    since.pingTopup +
+    since.nokoslyTopup
   const salary = Math.max(0, netMargin) * share
   const payoff = netMargin - salary
   const remaining = deficit - payoff
@@ -38,6 +46,7 @@ export function buildPayoff({
   return {
     generatedAt: now.toISOString(),
     today,
+    cashiFeeRate,
     baseline: { at: baselineAt.toISOString(), deficit, cash: config.baselineCash },
     salaryShare: share,
     since: { ...since, netMargin, salary, payoff },

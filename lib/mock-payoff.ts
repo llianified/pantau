@@ -1,4 +1,5 @@
 import { buildPayoff } from '@/lib/build-payoff'
+import { dayNet } from '@/lib/build-stats'
 import { addDays } from '@/lib/format'
 import { createMockStats } from '@/lib/mock-stats'
 import type { Payoff } from '@/lib/payoff-types'
@@ -6,7 +7,7 @@ import type { DailyPoint } from '@/lib/types'
 
 const BASELINE_DAYS_AGO = 9
 
-const net = (d: DailyPoint | undefined) => (d ? d.ping + d.nokosly - d.pingBonus - d.nokoslyBonus : 0)
+const net = (d: DailyPoint | undefined) => (d ? dayNet(d, 'ping') + dayNet(d, 'nokosly') : 0)
 
 export function createMockPayoff(now = new Date()): Payoff {
   const stats = createMockStats(now)
@@ -26,7 +27,11 @@ export function createMockPayoff(now = new Date()): Payoff {
       nokoslyOrders: sum((d) => d.nokoslyOrders),
       pingBonus: sum((d) => d.pingBonus),
       nokoslyBonus: sum((d) => d.nokoslyBonus),
+      pingTopup: sum((d) => d.pingTopup),
+      nokoslyTopup: sum((d) => d.nokoslyTopup),
+      topupFeeEstimated: afterBaseline.some((d) => d.pingTopupEstimated + d.nokoslyTopupEstimated > 0),
     },
+    cashiFeeRate: stats.cashiFeeRate,
     yesterdayNet: net(day(addDays(stats.today, -1))),
     todayNet: net(day(stats.today)),
     avgNetPerDay: stats.total.avgNetPerDay,

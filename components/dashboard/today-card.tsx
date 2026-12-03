@@ -42,7 +42,7 @@ export function TodayCard({ stats }: { stats: Stats }) {
           <RollingNumber value={today.net} goodWhen="up" delta />
         </p>
         <p className="text-xs opacity-70 text-pretty @md:text-sm">
-          {'# bersih setelah bonus · '}
+          {'# bersih setelah bonus dan topup · '}
           {today.orders.toLocaleString('id-ID')} order selesai
           {today.orders > 0 && ` · margin ${formatIDR(perOrder)}/order`}
         </p>

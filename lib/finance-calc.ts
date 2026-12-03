@@ -1,13 +1,23 @@
-import type { BonusKind, BonusLine, FinancePeriod } from '@/lib/finance-types'
+import type {
+  BonusKind,
+  BonusLine,
+  FinanceDay,
+  FinancePeriod,
+  FinancePeriodId,
+  FinanceSource,
+} from '@/lib/finance-types'
 
-/** Ping's ledger `reference_type` for each ADJUSTMENT source the owner runs. */
+/** Ping's ledger `reference_type` for each ADJUSTMENT source, and Nokosly's ledger `kind` (sent as ref) for its own. */
 const BONUS_SOURCES: Record<string, { label: string; kind: BonusKind }> = {
   voucher: { label: 'cashback voucher', kind: 'promo' },
   milestone: { label: 'hadiah milestone', kind: 'promo' },
   top_up_bonus: { label: 'bonus topup', kind: 'promo' },
   referral: { label: 'hadiah referral', kind: 'promo' },
   bingo: { label: 'bingo', kind: 'promo' },
+  mission: { label: 'hadiah misi', kind: 'promo' },
+  bonus: { label: 'bonus promo', kind: 'promo' },
   admin_adjustment: { label: 'penyesuaian admin', kind: 'koreksi' },
+  adjustment: { label: 'penyesuaian admin', kind: 'koreksi' },
 }
 
 export type LedgerBonusRow = { type: string; ref: string | null; count: number; amount: number }
@@ -15,7 +25,8 @@ export type LedgerBonusRow = { type: string; ref: string | null; count: number; 
 function describe(row: LedgerBonusRow): Omit<BonusLine, 'count' | 'amount'> {
   if (row.type === 'REFUND') return { id: 'refund', label: 'refund order', kind: 'koreksi' }
   const known = row.ref ? BONUS_SOURCES[row.ref] : undefined
-  if (known) return { id: row.ref as string, ...known }
+  // Both apps' admin adjustments share one line, so the combined view adds them up.
+  if (known) return { id: known.label === 'penyesuaian admin' ? 'admin_adjustment' : (row.ref as string), ...known }
   // A source Ping added later still counts toward the bonus total, under its raw name until it gets a label here.
   return { id: `lain:${row.ref ?? ''}`, label: row.ref ? row.ref.replaceAll('_', ' ') : 'lainnya', kind: 'koreksi' }
 }
@@ -63,9 +74,46 @@ export function summarizeFinance({ sales, topups, bonus }: FinancePeriod) {
     correction,
     bonusTotal,
     promoRate: percentOf(promo, sales.revenue),
-    net: margin - bonusTotal,
+    /** Same as the hub's bersih: margin, minus bonus, plus what topups left after the gateway fee. */
+    net: margin - bonusTotal + topups.kept,
     ended,
     conversion: percentOf(topups.paid, ended),
     averageTopup: topups.paid > 0 ? topups.paidAmount / topups.paid : 0,
+  }
+}
+
+function addPeriods(a: FinancePeriod, b: FinancePeriod): FinancePeriod {
+  const lines = new Map<string, BonusLine>()
+  for (const line of [...a.bonus, ...b.bonus]) {
+    const current = lines.get(line.id)
+    lines.set(line.id, current ? { ...current, count: current.count + line.count, amount: current.amount + line.amount } : line)
+  }
+  const sum = <T extends Record<string, number>>(x: T, y: T) =>
+    Object.fromEntries(Object.keys(x).map((key) => [key, x[key] + y[key]])) as T
+  return {
+    sales: sum(a.sales, b.sales),
+    topups: sum(a.topups, b.topups),
+    bonus: [...lines.values()].sort((x, y) => (x.kind === y.kind ? y.amount - x.amount : x.kind === 'promo' ? -1 : 1)),
+  }
+}
+
+function addFinanceDays(a: FinanceDay, b: FinanceDay | undefined): FinanceDay {
+  if (!b) return a
+  const { day, ...rest } = a
+  return { day, ...Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, value + b[key as keyof typeof rest]])) } as FinanceDay
+}
+
+/** Both apps added together: every sum and count, bonus lines merged by source, days matched by date. */
+export function combineFinance(a: FinanceSource, b: FinanceSource): FinanceSource {
+  const periods: FinanceSource['periods'] = {}
+  for (const id of Object.keys(a.periods) as FinancePeriodId[]) {
+    const x = a.periods[id]
+    const y = b.periods[id]
+    if (x && y) periods[id] = addPeriods(x, y)
+  }
+  return {
+    periods,
+    daily: a.daily.map((day) => addFinanceDays(day, b.daily.find((other) => other.day === day.day))),
+    vouchersAvailable: a.vouchersAvailable === null && b.vouchersAvailable === null ? null : (a.vouchersAvailable ?? 0) + (b.vouchersAvailable ?? 0),
   }
 }
