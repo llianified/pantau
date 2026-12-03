@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
+import { useRowFlights } from '@/components/motion/flight'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
 import { OrderDetail } from '@/components/orders/order-detail'
 import { haptic, SYNC, useScrollFold } from '@/components/orders/touch'
@@ -17,7 +18,7 @@ import {
   useRevealOnOpen,
 } from '@/components/touch/row-parts'
 import { formatIDR, formatTime } from '@/lib/format'
-import type { FeedOrder } from '@/lib/order-types'
+import type { FeedOrder, OrderStatus, StatusFilter } from '@/lib/order-types'
 import { ISSUE_TONE, ORDER_STATUS_TONE } from '@/lib/status-tones'
 import { cn } from '@/lib/utils'
 
@@ -41,22 +42,59 @@ function rowOpacity(order: FeedOrder, now: number) {
 function Margin({ order }: { order: FeedOrder }) {
   if (order.margin === null) return <span className="text-muted-foreground">—</span>
   return (
-    <span className={cn(order.margin < 0 && 'text-danger')}>{formatIDR(order.margin, { sign: true })}</span>
+    <span data-flight-from="margin" data-flight-to="sum:margin" data-flight-tone="success" className="inline-flex">
+      <span className={cn(order.margin < 0 && 'text-danger')}>{formatIDR(order.margin, { sign: true })}</span>
+    </span>
   )
+}
+
+/** The row's swatch, which flies up into the order count when the row arrives. */
+function SourceMark({ order }: { order: FeedOrder }) {
+  return (
+    <span data-flight-from="order" data-flight-to="sum:orders" className="flex shrink-0">
+      <Swatch source={order.source} />
+    </span>
+  )
+}
+
+/** The status chip an order counts toward: a code that arrived still waits under aktif. */
+const filterOf = (status: OrderStatus): StatusFilter => (status === 'kode' ? 'aktif' : status)
+
+/**
+ * A new row sends its swatch into the order count. Its status tag flies into the chip it counts toward on arrival and
+ * whenever it moves to another chip (aktif to kode stays put); a new issue flies its `!` into masalah; a finished
+ * order's margin flies into margin hari ini.
+ */
+function useOrderFlights(order: FeedOrder, arrived: boolean, itemRef: React.RefObject<HTMLElement | null>) {
+  useRowFlights(itemRef, arrived, {
+    order: 'baru',
+    status: filterOf(order.status),
+    masalah: order.issue === null ? null : 'ada',
+    margin: order.margin === null ? null : 'ada',
+  })
 }
 
 function StatusCell({ order, open }: { order: FeedOrder; open: boolean }) {
   return (
     <span className="flex items-center justify-end gap-1.5">
       {order.issue && (
-        <Tag tone={ISSUE_TONE}>
-          !<span className="sr-only">masalah:</span>
-          <span className="hidden xl:inline">{order.issue}</span>
-        </Tag>
+        <span data-flight-from="masalah" data-flight-to="masalah" data-flight-tone={ISSUE_TONE} className="flex">
+          <Tag tone={ISSUE_TONE}>
+            !<span className="sr-only">masalah:</span>
+            <span className="hidden xl:inline">{order.issue}</span>
+          </Tag>
+        </span>
       )}
-      <Tag tone={ORDER_STATUS_TONE[order.status]} pulse={order.status === 'aktif'}>
-        {order.status}
-      </Tag>
+      <span
+        data-flight-from="status"
+        data-flight-to={filterOf(order.status)}
+        data-flight-tone={ORDER_STATUS_TONE[order.status]}
+        className="flex"
+      >
+        <Tag tone={ORDER_STATUS_TONE[order.status]} pulse={order.status === 'aktif'}>
+          {order.status}
+        </Tag>
+      </span>
       <ToggleGlyph open={open} />
     </span>
   )
@@ -80,6 +118,7 @@ function OrderRow({
   const id = useId()
   const itemRef = useRef<HTMLLIElement>(null)
   const reveal = useRevealOnOpen(itemRef)
+  useOrderFlights(order, arrived, itemRef)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const press = usePressScan()
   const typed = (text: string, salt: number) => <Scrambled text={text} progress={progress} salt={salt} />
@@ -133,7 +172,7 @@ function OrderRow({
           {/* mobile: two stacked lines */}
           <span className="flex items-center justify-between gap-2 lg:hidden">
             <span className="flex min-w-0 items-center gap-2">
-              <Swatch source={order.source} />
+              <SourceMark order={order} />
               <span className="sr-only">{order.source}</span>
               <span className="truncate font-bold">{typed(order.service, 1)}</span>
               <span className="truncate text-muted-foreground">{typed(order.country, 2)}</span>
@@ -155,7 +194,7 @@ function OrderRow({
           {/* desktop: one row per order */}
           <span className="hidden tabular-nums text-muted-foreground lg:block">{typed(time, 3)}</span>
           <span className="hidden min-w-0 items-center gap-2 lg:flex">
-            <Swatch source={order.source} />
+            <SourceMark order={order} />
             <span className="truncate font-bold">{typed(order.service, 1)}</span>
             <span className="truncate text-muted-foreground">
               {order.countryIso && <span className="mr-1 uppercase">{typed(order.countryIso, 6)}</span>}

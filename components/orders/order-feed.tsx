@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRef, useState } from 'react'
 import useSWR from 'swr'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
+import { FlightProvider, FlightTryButton } from '@/components/motion/flight'
 import { OrderFilters } from '@/components/orders/order-filters'
 import { OrderInsights } from '@/components/orders/order-insights'
 import { OrderList } from '@/components/orders/order-list'
@@ -100,62 +101,69 @@ export function OrderFeedView({
 
   return (
     <MotionConfig reducedMotion="user">
-      <main ref={mainRef} className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
-        <DashboardHeader
-          refreshing={isValidating}
-          hasError={Boolean(error) || sourceErrors.length > 0}
-          preview={preview}
-          page="order"
-          title="Order Live"
-        />
+      <FlightProvider>
+        <main ref={mainRef} className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
+          <DashboardHeader
+            refreshing={isValidating}
+            hasError={Boolean(error) || sourceErrors.length > 0}
+            preview={preview}
+            page="order"
+            title="Order Live"
+          />
 
-        {previewRole && <PreviewRoleSwitch role={previewRole} />}
+          {previewRole && (
+            <div className="flex shrink-0 items-center justify-between gap-2">
+              <PreviewRoleSwitch role={previewRole} />
+              <FlightTryButton />
+            </div>
+          )}
 
-        {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (
-          <p key={message} role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">
-            <span className="shrink-0 bg-danger px-1.5 py-0.5 font-bold text-background">err</span>
-            <span className="line-clamp-2 text-pretty">
-              {message}
-              {error && data && ' — menampilkan data terakhir yang berhasil.'}
-            </span>
-          </p>
-        ))}
-
-        {data ? (
-          <>
-            {/* On small screens the summary folds away while an order is open, handing its height to the details. */}
-            <SummaryFold
-              folded={fold.folded}
-              className="flex flex-col gap-3 overflow-hidden"
-              full={
-                <>
-                  <OrderSummary summary={data.summary} />
-                  <OrderInsights feed={data} />
-                </>
-              }
-              mini={<OrderMiniSummary summary={data.summary} onExpand={fold.expand} />}
-            />
-            <OrderFilters query={query} onChange={changeQuery} summary={data.summary} />
-            {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
-            <OrderList
-              key={feedQueryString(data.query)}
-              orders={data.orders}
-              now={data.generatedAt}
-              loading={stale}
-              filtered={!isDefaultQuery(query)}
-              onOpenChange={fold.onOpenChange}
-              onScrolledChange={fold.onScrolledChange}
-            />
-          </>
-        ) : (
-          !errorMessage && (
-            <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-              <span aria-hidden="true">{'> '}</span>memuat order
-              <span aria-hidden="true" className="terminal-cursor ml-1" />
+          {[errorMessage, ...sourceErrors].filter(Boolean).map((message) => (
+            <p key={message} role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">
+              <span className="shrink-0 bg-danger px-1.5 py-0.5 font-bold text-background">err</span>
+              <span className="line-clamp-2 text-pretty">
+                {message}
+                {error && data && ' — menampilkan data terakhir yang berhasil.'}
+              </span>
             </p>
-          )
-        )}
-      </main>
+          ))}
+
+          {data ? (
+            <>
+              {/* On small screens the summary folds away while an order is open, handing its height to the details. */}
+              <SummaryFold
+                folded={fold.folded}
+                className="flex flex-col gap-3 overflow-hidden"
+                full={
+                  <>
+                    <OrderSummary summary={data.summary} />
+                    <OrderInsights feed={data} />
+                  </>
+                }
+                mini={<OrderMiniSummary summary={data.summary} onExpand={fold.expand} />}
+              />
+              <OrderFilters query={query} onChange={changeQuery} summary={data.summary} />
+              {/* Remounting per filter keeps a filter switch from replaying every row as a new arrival. */}
+              <OrderList
+                key={feedQueryString(data.query)}
+                orders={data.orders}
+                now={data.generatedAt}
+                loading={stale}
+                filtered={!isDefaultQuery(query)}
+                onOpenChange={fold.onOpenChange}
+                onScrolledChange={fold.onScrolledChange}
+              />
+            </>
+          ) : (
+            !errorMessage && (
+              <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+                <span aria-hidden="true">{'> '}</span>memuat order
+                <span aria-hidden="true" className="terminal-cursor ml-1" />
+              </p>
+            )
+          )}
+        </main>
+      </FlightProvider>
     </MotionConfig>
   )
 }

@@ -45,7 +45,7 @@ export function OrderMiniSummary({ summary, onExpand }: { summary: OrderFeed['su
     >
       <span className="flex min-w-0 items-baseline gap-1.5">
         <span className="truncate">margin</span>
-        <span className="text-xs font-bold text-foreground">
+        <span data-flight-target="sum:margin" className="text-xs font-bold text-foreground">
           <RollingNumber value={totalOf(summary, 'margin')} goodWhen="up" />
         </span>
       </span>
@@ -79,6 +79,7 @@ export function OrderSummary({ summary }: { summary: OrderFeed['summary'] }) {
           return (
             <div
               key={metric.key}
+              data-flight-target={`sum:${metric.key}`}
               className={cn(
                 'flex min-w-0 gap-0.5 border-dashed px-2.5 py-1.5 sm:flex-col sm:gap-1 sm:border sm:py-2',
                 metric.money
