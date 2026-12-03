@@ -43,7 +43,7 @@ describe('payoffForViewer', () => {
     expect(payoffForViewer(payoff, 'owner')).toBe(payoff)
   })
 
-  it('blanks cash, salary and cumulative margin for partners, keeping the deficit, its payoff and order counts', () => {
+  it('blanks cash, salary and cumulative margin with its topup part for partners, keeping the deficit, its payoff and order counts', () => {
     const partner = payoffForViewer(payoff, 'partner')
     expect(partner.baseline).toEqual({ ...payoff.baseline, cash: 0 })
     expect(partner.cash).toEqual({ ...payoff.cash, liabilities: 0, expected: 0 })
@@ -55,6 +55,8 @@ describe('payoffForViewer', () => {
       nokoslyMargin: 0,
       pingBonus: 0,
       nokoslyBonus: 0,
+      pingTopup: 0,
+      nokoslyTopup: 0,
       netMargin: 0,
       salary: 0,
     })
