@@ -8,7 +8,7 @@ import { Panel, Stat, Swatch, Tag, type Tone } from '@/components/dashboard/pane
 import { AnimatedNumber } from '@/components/motion/animated-number'
 import { haptic, LINE_VARIANTS, PANEL_VARIANTS, SYNC } from '@/components/orders/touch'
 import { ArrivalGlow, FOLD_PANEL, OpenRail, ToggleGlyph, usePressScan, useRevealOnOpen } from '@/components/touch/row-parts'
-import { flattenLeaves, formatLeaf } from '@/lib/atur-calc'
+import { flattenLeaves, formatLeaf, readOnlyFields } from '@/lib/atur-calc'
 import type { AppSettings, SaveSettingInput, SaveSettingResult, SettingGroup } from '@/lib/atur-types'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -76,7 +76,8 @@ function GroupRow({
   const reveal = useRevealOnOpen(itemRef)
   const press = usePressScan()
   const bodyId = `atur-${app}-${group.id}`
-  const leaves = flattenLeaves(group.value)
+  const immutable = readOnlyFields(group.schema)
+  const leaves = flattenLeaves(group.value).filter((leaf) => !immutable.includes(String(leaf.path[0])))
   const toggle = leaves.length === 1 && typeof leaves[0].value === 'boolean' ? leaves[0].value : null
   const summary = toggle === null ? leaves.slice(0, SUMMARY_LEAVES) : []
   const more = toggle === null ? leaves.length - summary.length : 0

@@ -104,13 +104,9 @@ export function AturView({
   }
 
   const errorMessage = error?.message ?? (!data ? initialError : null)
-  const labels = new Map(
-    (data?.apps ?? []).flatMap((app) => (app.status === 'ok' ? app.groups.map((g) => [`${app.app}:${g.id}`, g.label] as const) : [])),
-  )
-
   return (
     <MotionConfig reducedMotion="user">
-      <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
+      <main className="mx-auto flex h-dvh min-h-96 w-full max-w-3xl flex-col gap-3 overflow-hidden p-3 sm:p-4 lg:max-w-7xl">
         <DashboardHeader
           refreshing={isValidating}
           hasError={Boolean(error)}
@@ -144,7 +140,7 @@ export function AturView({
               ))}
               <TabPane id="riwayat" active={tab} className="gap-3 lg:order-first lg:col-span-4">
                 <ControlCard data={data} />
-                <ChangeHistory changes={data.changes} labels={labels} />
+                <ChangeHistory apps={data.apps} changes={data.changes} onSave={save} />
               </TabPane>
             </SwipePanes>
             <DashboardTabs tabs={TABS} active={tab} onChange={setTab} label="Bagian atur setting" />

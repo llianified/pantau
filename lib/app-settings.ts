@@ -68,7 +68,7 @@ export async function readAppSettings(app: SettingsApp): Promise<AppSettings> {
   try {
     const parsed = appSettingsResponseSchema.safeParse(await call(app, 'GET'))
     if (!parsed.success) return { app, status: 'error', error: `Gagal baca setting ${NAME[app]}: bentuk respons tidak dikenal` }
-    return { app, status: 'ok', groups: parsed.data.groups }
+    return { app, status: 'ok', groups: parsed.data.groups, history: parsed.data.history }
   } catch (error) {
     if (!(error instanceof AppSettingsError)) console.error(`[atur] read ${app} failed:`, error)
     return { app, status: 'error', error: `Gagal baca setting ${NAME[app]}: ${reason(error)}` }

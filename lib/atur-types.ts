@@ -14,8 +14,10 @@ export type SettingGroup = {
   updatedBy: string | null
 }
 
+export type AppSettingRevision = { id: string; group: string; changedAt: string; before: unknown; after: unknown }
+
 export type AppSettings =
-  | { app: SettingsApp; status: 'ok'; groups: SettingGroup[] }
+  | { app: SettingsApp; status: 'ok'; groups: SettingGroup[]; history?: AppSettingRevision[] }
   | { app: SettingsApp; status: 'unconfigured'; missing: string[] }
   | { app: SettingsApp; status: 'error'; error: string }
 

@@ -59,9 +59,25 @@ export function formatLeaf(value: Leaf | undefined) {
   return value === '' ? '""' : value
 }
 
+const schemaObject = (value: unknown): Record<string, unknown> | undefined => (
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+)
+
+export function isNullableTextField(schema: unknown, path: LeafPath): boolean {
+  let field = schemaObject(schema)
+  for (const part of path) {
+    field = schemaObject(typeof part === 'number' ? field?.items : schemaObject(field?.properties)?.[part])
+  }
+  if (!field) return false
+  const variants = field.anyOf ?? field.oneOf
+  const types = [field, ...(Array.isArray(variants) ? variants.map(schemaObject) : [])].flatMap((node) => node?.type ?? [])
+  return types.includes('string') && types.includes('null') && !types.includes('number') && !types.includes('integer')
+}
+
 /** How an edited text field turns back into the setting's type; booleans use a toggle and never come through here. */
-export function parseLeafInput(raw: string, original: Leaf): { ok: true; value: Leaf } | { ok: false } {
+export function parseLeafInput(raw: string, original: Leaf, nullableText = false): { ok: true; value: Leaf } | { ok: false } {
   const text = raw.trim()
+  if (nullableText) return { ok: true, value: text ? raw : null }
   if (typeof original === 'string') return { ok: true, value: raw }
   if (original === null && text === '') return { ok: true, value: null }
   const normalized = text.replace(/\s/g, '').replace(',', '.')
@@ -107,12 +123,23 @@ export const saveSettingSchema = z
     'Nilai setting terlalu besar.',
   )
 
+export function readOnlyFields(schema: unknown): string[] {
+  const properties = schemaObject(schemaObject(schema)?.properties)
+  return properties ? Object.keys(properties).filter((key) => schemaObject(properties[key])?.readOnly === true) : []
+}
+
 /** Checks a save against the group the app reports right now; null means it can be sent. */
 export function validateSave(input: { value: unknown; expected: unknown }, group: SettingGroup | undefined) {
   if (!group) return 'Grup setting tidak dikenal di app.'
   if (group.operation === 'refresh') return null
   if (diffSettings(input.expected, input.value).length === 0) return 'Tidak ada yang berubah.'
-  return schemaError(group.schema, input.value)
+  const problem = schemaError(group.schema, input.value)
+  if (problem) return problem
+  const read = (value: unknown, key: string) => value && typeof value === 'object' && Object.hasOwn(value, key)
+    ? (value as Record<string, unknown>)[key]
+    : undefined
+  const immutable = readOnlyFields(group.schema).find((key) => JSON.stringify(read(input.expected, key)) !== JSON.stringify(read(input.value, key)))
+  return immutable ? `${immutable}: tidak dapat diubah.` : null
 }
 
 /** ping answers `{ ok, data }` or `{ ok: false, error: { message } }`; a bare JSON body is taken as data when 2xx. */
@@ -136,7 +163,18 @@ const groupSchema = z.object({
   updatedBy: z.string().max(40).nullable().catch(null),
 })
 
-export const appSettingsResponseSchema = z.object({ groups: z.array(groupSchema).max(300) })
+const revisionSchema = z.object({
+  id: z.uuid(),
+  group: saveSettingSchema.shape.group,
+  changedAt: z.iso.datetime(),
+  before: z.json(),
+  after: z.json(),
+})
+
+export const appSettingsResponseSchema = z.object({
+  groups: z.array(groupSchema).max(300),
+  history: z.array(revisionSchema).max(30).catch([]).optional(),
+})
 
 /** The full endpoint URL; https only (plain http just for localhost), no query or credentials, which the app rejects. */
 export function settingsEndpoint(raw: string | undefined): URL | null {
