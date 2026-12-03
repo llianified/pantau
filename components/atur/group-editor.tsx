@@ -9,11 +9,13 @@ import {
   diffSettings,
   flattenLeaves,
   formatLeaf,
+  isNullableTextField,
   type LeafEntry,
   MAX_REASON_LENGTH,
   parseLeafInput,
-  schemaError,
+  readOnlyFields,
   setAtPath,
+  validateSave,
 } from '@/lib/atur-calc'
 import type { SaveSettingInput, SaveSettingResult, SettingGroup, SettingsApp } from '@/lib/atur-types'
 import { cn } from '@/lib/utils'
@@ -248,9 +250,11 @@ export function GroupEditor({
   onSave,
   onCancel,
   onDone,
+  preset,
 }: {
   app: SettingsApp
   group: SettingGroup
+  preset?: { value: unknown; reason: string }
   onSave: (input: SaveSettingInput) => Promise<SaveSettingResult>
   onCancel: () => void
   onDone: (message: string) => void
@@ -258,25 +262,26 @@ export function GroupEditor({
   const prefix = useId()
   // What the owner opened the form on; it is sent as `expected`, so the app refuses the save if it moved since.
   const [base] = useState(() => ({ value: group.value, updatedAt: group.updatedAt }))
-  const [draft, setDraft] = useState<unknown>(base.value)
-  const [mode, setMode] = useState<Mode>('fields')
+  const [draft, setDraft] = useState<unknown>(() => preset ? preset.value : base.value)
+  const [mode, setMode] = useState<Mode>(() => preset ? 'json' : 'fields')
   const [raw, setRaw] = useState<Record<string, string>>({})
   const [invalid, setInvalid] = useState<ReadonlySet<string>>(new Set())
-  const [jsonText, setJsonText] = useState('')
+  const [jsonText, setJsonText] = useState(() => preset ? JSON.stringify(preset.value, null, 2) : '')
   const [jsonError, setJsonError] = useState(false)
   const [filter, setFilter] = useState('')
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useState(() => preset?.reason ?? '')
   const [confirming, setConfirming] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = group.operation === 'refresh'
-  const leaves = useMemo(() => flattenLeaves(base.value), [base.value])
+  const immutable = useMemo(() => readOnlyFields(group.schema), [group.schema])
+  const leaves = useMemo(() => flattenLeaves(base.value).filter((leaf) => !immutable.includes(String(leaf.path[0]))), [base.value, immutable])
   const draftLeaves = useMemo(() => new Map(flattenLeaves(draft).map((entry) => [entry.key, entry.value])), [draft])
   const changes = useMemo(() => diffSettings(base.value, draft), [base.value, draft])
   const problem = useMemo(
-    () => (!refresh && changes.length > 0 ? schemaError(group.schema, draft) : null),
-    [refresh, changes.length, group.schema, draft],
+    () => (!refresh && changes.length > 0 ? validateSave({ value: draft, expected: base.value }, group) : null),
+    [refresh, changes.length, base.value, group, draft],
   )
   const stale = group.updatedAt !== base.updatedAt
   const query = filter.trim().toLowerCase()
@@ -287,7 +292,7 @@ export function GroupEditor({
   function setLeaf(leaf: LeafEntry, text: string) {
     setConfirming(false)
     setRaw((current) => ({ ...current, [leaf.key]: text }))
-    const parsed = parseLeafInput(text, leaf.value)
+    const parsed = parseLeafInput(text, leaf.value, isNullableTextField(group.schema, leaf.path))
     setInvalid((current) => {
       const next = new Set(current)
       if (parsed.ok) next.delete(leaf.key)
@@ -453,6 +458,9 @@ export function GroupEditor({
                     jsonError ? 'border-danger' : 'border-border focus:border-foreground',
                   )}
                 />
+                {immutable.length > 0 && (
+                  <p className="text-[11px] text-muted-foreground">{`# ${immutable.join(', ')} hanya dibaca.`}</p>
+                )}
                 <Collapse show={jsonError} gap={4}>
                   <p className="text-[11px] text-danger"># json belum valid.</p>
                 </Collapse>

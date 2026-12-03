@@ -2,10 +2,13 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
+  appSettingsResponseSchema,
   diffSettings,
   flattenLeaves,
+  isNullableTextField,
   parseLeafInput,
   readAppBody,
+  readOnlyFields,
   saveSettingSchema,
   schemaError,
   setAtPath,
@@ -80,6 +83,14 @@ describe('leaf editing', () => {
     expect(parseLeafInput(' halo ', 'x')).toEqual({ ok: true, value: ' halo ' })
     expect(parseLeafInput('', null)).toEqual({ ok: true, value: null })
   })
+
+  it('preserves nullable text thresholds as decimal strings and clears them to null', () => {
+    const schema = z.toJSONSchema(z.object({ criticalUsd: z.string().nullable(), markup: z.number().nullable() }))
+    expect(isNullableTextField(schema, ['criticalUsd'])).toBe(true)
+    expect(isNullableTextField(schema, ['markup'])).toBe(false)
+    expect(parseLeafInput('0,15', null, true)).toEqual({ ok: true, value: '0,15' })
+    expect(parseLeafInput('', '0.15', true)).toEqual({ ok: true, value: null })
+  })
 })
 
 describe('save validation', () => {
@@ -106,6 +117,15 @@ describe('save validation', () => {
     expect(validateSave({ ...input, value: { min_profit_idr: 600, markup_percent: 'x' } }, group())).toMatch(/^markup_percent:/)
   })
 
+  it('keeps the app revision in the value but blocks editing it', () => {
+    const schema = z.toJSONSchema(z.object({ killSwitch: z.boolean(), version: z.number().int().meta({ readOnly: true }) }))
+    const current = { killSwitch: false, version: 1 }
+    const setting = group({ schema, value: current })
+    expect(readOnlyFields(schema)).toEqual(['version'])
+    expect(validateSave({ expected: current, value: { ...current, killSwitch: true } }, setting)).toBeNull()
+    expect(validateSave({ expected: current, value: { ...current, version: 2 } }, setting)).toBe('version: tidak dapat diubah.')
+  })
+
   it('lets refresh actions through with no value', () => {
     expect(validateSave({ value: {}, expected: {} }, group({ operation: 'refresh' }))).toBeNull()
   })
@@ -123,6 +143,13 @@ describe('app responses', () => {
       message: 'Pengaturan sudah berubah.',
     })
     expect(readAppBody(false, 502, null)).toEqual({ ok: false, message: 'HTTP 502' })
+  })
+
+  it('accepts services without history and strips unrelated history fields', () => {
+    const entry = { id: '00000000-0000-4000-8000-000000000001', group: 'nokosly-banner', changedAt: '2026-12-01T00:00:00.000Z', before: { enabled: false }, after: { enabled: true } }
+    expect(appSettingsResponseSchema.parse({ groups: [] })).toEqual({ groups: [] })
+    expect(appSettingsResponseSchema.parse({ groups: [], history: [{ ...entry, adminEmail: 'admin@example.test' }] }).history).toEqual([entry])
+    expect(appSettingsResponseSchema.parse({ groups: [], history: ['invalid entry'] })).toEqual({ groups: [], history: [] })
   })
 
   it('only talks to https endpoints without query or credentials', () => {
