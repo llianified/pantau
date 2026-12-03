@@ -1,10 +1,13 @@
 'use client'
 
-import { motion } from 'motion/react'
-import { useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { useRef, useState } from 'react'
 import { GroupEditor } from '@/components/atur/group-editor'
+import { ErrorLine, Flip, gapFold } from '@/components/atur/motion-bits'
 import { Panel, Stat, Swatch, Tag, type Tone } from '@/components/dashboard/panel'
-import { LINE_VARIANTS } from '@/components/orders/touch'
+import { AnimatedNumber } from '@/components/motion/animated-number'
+import { haptic, LINE_VARIANTS, PANEL_VARIANTS, SYNC } from '@/components/orders/touch'
+import { ArrivalGlow, FOLD_PANEL, OpenRail, ToggleGlyph, usePressScan, useRevealOnOpen } from '@/components/touch/row-parts'
 import { flattenLeaves, formatLeaf } from '@/lib/atur-calc'
 import type { AppSettings, SaveSettingInput, SaveSettingResult, SettingGroup } from '@/lib/atur-types'
 import { formatDateTime } from '@/lib/format'
@@ -19,7 +22,11 @@ const ACTOR: Record<string, { label: string; tone: Tone }> = {
 function ActorTag({ actor }: { actor: string | null }) {
   if (!actor) return null
   const known = ACTOR[actor] ?? { label: actor, tone: 'muted' as const }
-  return <Tag tone={known.tone}>{known.label}</Tag>
+  return (
+    <Flip k={actor}>
+      <Tag tone={known.tone}>{known.label}</Tag>
+    </Flip>
+  )
 }
 
 const SUMMARY_LEAVES = 3
@@ -32,13 +39,22 @@ function AppStats({ groups }: { groups: SettingGroup[] }) {
     .sort()
     .at(-1)
   return (
-    <dl className="grid shrink-0 grid-cols-3 gap-1.5">
-      <Stat label="Grup" value={groups.length} />
-      <Stat label="Di luar pantau" value={<span className={cn(outside > 0 && 'text-danger')}>{outside}</span>} />
-      <Stat label="Terakhir" value={latest ? formatDateTime(latest) : '—'} />
-    </dl>
+    <motion.dl variants={LINE_VARIANTS} className="grid shrink-0 grid-cols-3 gap-1.5">
+      <Stat label="Grup" value={<AnimatedNumber value={groups.length} format="count" />} />
+      <Stat
+        label="Di luar pantau"
+        value={
+          <span className={cn('transition-colors', outside > 0 && 'text-danger')}>
+            <AnimatedNumber value={outside} format="count" />
+          </span>
+        }
+      />
+      <Stat label="Terakhir" value={latest ? <Flip k={latest}>{formatDateTime(latest)}</Flip> : '—'} />
+    </motion.dl>
   )
 }
+
+type Notice = { text: string; key: number }
 
 function GroupRow({
   app,
@@ -53,16 +69,38 @@ function GroupRow({
   onToggle: () => void
   onSave: (input: SaveSettingInput) => Promise<SaveSettingResult>
 }) {
-  const [notice, setNotice] = useState<string | null>(null)
+  const reduceMotion = useReducedMotion()
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const itemRef = useRef<HTMLLIElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const reveal = useRevealOnOpen(itemRef)
+  const press = usePressScan()
   const bodyId = `atur-${app}-${group.id}`
   const leaves = flattenLeaves(group.value)
   const toggle = leaves.length === 1 && typeof leaves[0].value === 'boolean' ? leaves[0].value : null
   const summary = toggle === null ? leaves.slice(0, SUMMARY_LEAVES) : []
   const more = toggle === null ? leaves.length - summary.length : 0
 
+  function close() {
+    onToggle()
+    buttonRef.current?.focus()
+  }
+
   return (
-    <motion.li variants={LINE_VARIANTS} className="flex flex-col border-b border-dashed border-border last:border-b-0">
+    <motion.li
+      ref={itemRef}
+      variants={LINE_VARIANTS}
+      className="relative isolate flex flex-col border-b border-dashed border-border last:border-b-0"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          event.stopPropagation()
+          close()
+        }
+      }}
+    >
+      {notice && <ArrivalGlow key={notice.key} />}
       <button
+        ref={buttonRef}
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
@@ -70,58 +108,106 @@ function GroupRow({
           setNotice(null)
           onToggle()
         }}
+        onPointerDown={press.onPointerDown}
         className={cn(
-          'flex w-full flex-col gap-1 py-2.5 text-left transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground focus-visible:ring-inset',
-          open && 'font-bold',
+          'group relative isolate flex w-full items-start gap-3 px-2 py-2.5 text-left transition-colors select-none hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none',
+          open && 'bg-secondary/70',
         )}
       >
-        <span className="flex items-center gap-2 text-xs @md:text-sm">
-          <span aria-hidden="true" className="w-3 shrink-0 text-muted-foreground">
-            {open ? '−' : '+'}
+        {press.scan}
+        <OpenRail open={open} />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex items-center gap-2 text-xs @md:text-sm">
+            <span className={cn('min-w-0 flex-1 truncate', open && 'font-bold')}>{group.label}</span>
+            {group.operation === 'refresh' && <Tag tone="muted">aksi</Tag>}
+            {toggle !== null && (
+              <Flip k={String(toggle)}>
+                <Tag tone={toggle ? 'success' : 'muted'}>{toggle ? 'on' : 'off'}</Tag>
+              </Flip>
+            )}
           </span>
-          <span className="min-w-0 flex-1 truncate">{group.label}</span>
-          {group.operation === 'refresh' && <Tag tone="muted">aksi</Tag>}
-          {toggle !== null && <Tag tone={toggle ? 'success' : 'muted'}>{toggle ? 'on' : 'off'}</Tag>}
+          <AnimatePresence initial={false}>
+            {!open && summary.length > 0 && (
+              <motion.span
+                key="summary"
+                className="flex flex-wrap gap-x-3 gap-y-0.5 overflow-hidden text-[11px] tabular-nums"
+                {...gapFold(4)}
+                transition={SYNC}
+              >
+                {summary.map((leaf) => (
+                  <span key={leaf.key} className="flex min-w-0 items-baseline gap-1">
+                    <span className="max-w-40 truncate text-muted-foreground">{leaf.path.at(-1)}</span>
+                    <Flip k={formatLeaf(leaf.value)} className="font-bold">
+                      {formatLeaf(leaf.value)}
+                    </Flip>
+                  </span>
+                ))}
+                {more > 0 && <span className="text-muted-foreground">{`+ ${more} lagi`}</span>}
+              </motion.span>
+            )}
+          </AnimatePresence>
+          <span className="flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
+            <span className="min-w-0 flex-1 truncate">
+              {group.updatedAt ? `diubah ${formatDateTime(group.updatedAt)}` : 'belum pernah diubah'}
+            </span>
+            <ActorTag actor={group.updatedBy} />
+            <span className="sr-only">{`, grup ${group.id}`}</span>
+          </span>
         </span>
-        {!open && summary.length > 0 && (
-          <span className="flex flex-wrap gap-x-3 gap-y-0.5 pl-5 text-[11px] font-normal tabular-nums">
-            {summary.map((leaf) => (
-              <span key={leaf.key} className="flex min-w-0 items-baseline gap-1">
-                <span className="max-w-40 truncate text-muted-foreground">{leaf.path.at(-1)}</span>
-                <span className="font-bold">{formatLeaf(leaf.value)}</span>
-              </span>
-            ))}
-            {more > 0 && <span className="text-muted-foreground">{`+ ${more} lagi`}</span>}
-          </span>
-        )}
-        <span className="flex items-center gap-2 pl-5 text-[11px] font-normal text-muted-foreground tabular-nums">
-          <span className="min-w-0 flex-1 truncate">
-            {group.updatedAt ? `diubah ${formatDateTime(group.updatedAt)}` : 'belum pernah diubah'}
-          </span>
-          <ActorTag actor={group.updatedBy} />
-          <span className="sr-only">{`, grup ${group.id}`}</span>
-        </span>
+        <ToggleGlyph open={open} />
       </button>
-      {notice && !open && (
-        <p role="status" className="pb-2 pl-5 text-[11px] text-muted-foreground">
-          <span aria-hidden="true">{'> '}</span>
-          {notice}
-        </p>
-      )}
-      {open && (
-        <div id={bodyId} className="pb-3 pl-5">
-          <GroupEditor
-            app={app}
-            group={group}
-            onSave={onSave}
-            onCancel={onToggle}
-            onDone={(message) => {
-              setNotice(message)
-              onToggle()
-            }}
-          />
-        </div>
-      )}
+
+      <AnimatePresence initial={false}>
+        {notice && !open && (
+          <motion.p
+            key={notice.key}
+            role="status"
+            className="flex items-center gap-2 overflow-hidden px-2 text-[11px]"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={SYNC}
+          >
+            <span className="mb-2 flex items-center gap-2">
+              <Tag tone="success">ok</Tag>
+              <span className="text-muted-foreground">{notice.text}</span>
+            </span>
+          </motion.p>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key="panel"
+            id={bodyId}
+            role="region"
+            aria-label={`Ubah ${group.label}`}
+            className="overflow-hidden"
+            {...FOLD_PANEL}
+            {...reveal}
+          >
+            <motion.div
+              variants={PANEL_VARIANTS}
+              initial={reduceMotion ? false : 'hidden'}
+              animate="show"
+              className="border-t border-dashed border-border bg-secondary/30 px-3 pt-3 pb-3"
+            >
+              <GroupEditor
+                app={app}
+                group={group}
+                onSave={onSave}
+                onCancel={close}
+                onDone={(text) => {
+                  haptic([8, 50, 12])
+                  setNotice({ text, key: Date.now() })
+                  close()
+                }}
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.li>
   )
 }
@@ -144,6 +230,12 @@ export function AppSettingsPanel({
       <Tag tone="danger">err</Tag>
     )
 
+  function toggle(groupId: string) {
+    const next = open === groupId ? null : groupId
+    haptic(next ? 9 : 5)
+    setOpen(next)
+  }
+
   return (
     <Panel
       id={id}
@@ -151,7 +243,7 @@ export function AppSettingsPanel({
       action={
         <span className="flex items-center gap-2">
           <Swatch source={settings.app} />
-          {status}
+          <Flip k={settings.status}>{status}</Flip>
         </span>
       }
       className="h-full"
@@ -159,35 +251,34 @@ export function AppSettingsPanel({
       scroller
     >
       {settings.status === 'unconfigured' && (
-        <div className="flex flex-col gap-2 text-xs text-muted-foreground text-pretty">
+        <motion.div variants={LINE_VARIANTS} className="flex flex-col gap-2 text-xs text-muted-foreground text-pretty">
           <p>{`# isi ${settings.missing.join(' + ')} di Vars pantau, lalu muat ulang.`}</p>
           <p>{`# url-nya alamat lengkap endpoint layanan ${settings.app}, misal https://<domain>/api/internal/pantau/settings.`}</p>
-        </div>
+        </motion.div>
       )}
       {settings.status === 'error' && (
-        <p role="alert" className="flex items-start gap-2 text-xs">
-          <span className="shrink-0 bg-danger px-1.5 font-bold text-background">err</span>
-          <span className="text-pretty">{settings.error}</span>
-        </p>
+        <motion.div variants={LINE_VARIANTS}>
+          <ErrorLine>{settings.error}</ErrorLine>
+        </motion.div>
       )}
       {settings.status === 'ok' &&
         (settings.groups.length === 0 ? (
           <p className="text-xs text-muted-foreground"># app belum menyerahkan grup setting apa pun ke pantau.</p>
         ) : (
           <>
-          <AppStats groups={settings.groups} />
-          <ul className="flex flex-col">
-            {settings.groups.map((group) => (
-              <GroupRow
-                key={group.id}
-                app={settings.app}
-                group={group}
-                open={open === group.id}
-                onToggle={() => setOpen((current) => (current === group.id ? null : group.id))}
-                onSave={onSave}
-              />
-            ))}
-          </ul>
+            <AppStats groups={settings.groups} />
+            <ul className="-mx-2 flex flex-col">
+              {settings.groups.map((group) => (
+                <GroupRow
+                  key={group.id}
+                  app={settings.app}
+                  group={group}
+                  open={open === group.id}
+                  onToggle={() => toggle(group.id)}
+                  onSave={onSave}
+                />
+              ))}
+            </ul>
           </>
         ))}
       <p className="mt-auto text-[11px] leading-snug text-muted-foreground text-pretty">

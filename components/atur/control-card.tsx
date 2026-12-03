@@ -1,8 +1,11 @@
 'use client'
 
 import { motion, useReducedMotion } from 'motion/react'
+import { useEffect, useRef } from 'react'
+import { Flip } from '@/components/atur/motion-bits'
 import { Stat, Tag } from '@/components/dashboard/panel'
 import { AnimatedNumber } from '@/components/motion/animated-number'
+import { SYNC } from '@/components/orders/touch'
 import type { AturData, SettingGroup } from '@/lib/atur-types'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -26,6 +29,10 @@ function holderOf(group: SettingGroup): Holder {
 /** Who last touched each managed group, across both apps: the point of /atur is that this bar ends up all pantau. */
 export function ControlCard({ data }: { data: AturData }) {
   const reduceMotion = useReducedMotion()
+  const firstPaint = useRef(true)
+  useEffect(() => {
+    firstPaint.current = false
+  }, [])
   const groups = data.apps.flatMap((app) => (app.status === 'ok' ? app.groups.map((group) => ({ app: app.app, group })) : []))
   const holders = groups.map(({ app, group }) => ({ key: `${app}:${group.id}`, label: group.label, holder: holderOf(group) }))
   const count = (holder: Holder) => holders.filter((item) => item.holder === holder).length
@@ -34,14 +41,18 @@ export function ControlCard({ data }: { data: AturData }) {
   const lastOk = data.changes.find((change) => change.result === 'ok')
   const outside = count('luar')
 
-  const tag =
-    connected < data.apps.length ? (
-      <Tag tone="warning">belum lengkap</Tag>
-    ) : outside > 0 ? (
-      <Tag tone="danger">{`${outside} di luar pantau`}</Tag>
-    ) : (
-      <Tag tone="success">terkendali</Tag>
-    )
+  const state = connected < data.apps.length ? 'partial' : outside > 0 ? `outside-${outside}` : 'held'
+  const tag = (
+    <Flip k={state}>
+      {connected < data.apps.length ? (
+        <Tag tone="warning">belum lengkap</Tag>
+      ) : outside > 0 ? (
+        <Tag tone="danger">{`${outside} di luar pantau`}</Tag>
+      ) : (
+        <Tag tone="success">terkendali</Tag>
+      )}
+    </Flip>
+  )
 
   return (
     <section
@@ -72,16 +83,18 @@ export function ControlCard({ data }: { data: AturData }) {
         <div className="flex flex-col gap-2">
           <ol aria-label="Pemegang tiap grup" className="flex h-3 gap-0.5">
             {holders.map((item, index) => (
-              <motion.li
-                key={item.key}
-                title={`${item.label}: ${HOLDER[item.holder].label}`}
-                initial={reduceMotion ? false : { scaleY: 0 }}
-                animate={{ scaleY: 1 }}
-                transition={{ delay: index * 0.03, duration: 0.25, ease: 'easeOut' }}
-                className={cn('min-w-1 flex-1 origin-bottom', HOLDER[item.holder].className)}
-              >
+              <li key={item.key} className="relative min-w-1 flex-1" title={`${item.label}: ${HOLDER[item.holder].label}`}>
+                {/* Keyed by holder: when a group changes hands its cell prints in again, so the takeover is visible. */}
+                <motion.span
+                  key={item.holder}
+                  aria-hidden="true"
+                  initial={reduceMotion ? false : { scaleX: 0, opacity: 0.4 }}
+                  animate={{ scaleX: 1, opacity: 1 }}
+                  transition={{ ...SYNC, delay: firstPaint.current ? index * 0.035 : 0 }}
+                  className={cn('absolute inset-0 origin-left', HOLDER[item.holder].className)}
+                />
                 <span className="sr-only">{`${item.label}: ${HOLDER[item.holder].label}`}</span>
-              </motion.li>
+              </li>
             ))}
           </ol>
           <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">

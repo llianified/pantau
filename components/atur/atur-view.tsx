@@ -7,6 +7,7 @@ import { saveSetting } from '@/app/atur/actions'
 import { AppSettingsPanel } from '@/components/atur/app-settings-panel'
 import { ChangeHistory } from '@/components/atur/change-history'
 import { ControlCard } from '@/components/atur/control-card'
+import { Collapse } from '@/components/atur/motion-bits'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { DashboardTabs, SwipePanes, TabPane } from '@/components/dashboard/dashboard-tabs'
 import type { AturData, SaveSettingInput, SaveSettingResult } from '@/lib/atur-types'
@@ -34,6 +35,9 @@ async function fetchAtur(url: string): Promise<AturData> {
 
 /** The dev preview's save: applied to what is on screen only, never sent to an app. */
 function applyLocally(data: AturData, input: SaveSettingInput, now: string): AturData {
+  const target = data.apps.flatMap((app) => (app.app === input.app && app.status === 'ok' ? app.groups : [])).find((g) => g.id === input.group)
+  // Same audit shape the server writes: a refresh records the value it ran on, not the empty `{}` it sends.
+  const refresh = target?.operation === 'refresh'
   const apps = data.apps.map((app) =>
     app.app !== input.app || app.status !== 'ok'
       ? app
@@ -51,8 +55,8 @@ function applyLocally(data: AturData, input: SaveSettingInput, now: string): Atu
     changedAt: now,
     app: input.app,
     group: input.group,
-    before: input.expected,
-    after: input.value,
+    before: refresh ? target.value : input.expected,
+    after: refresh ? target.value : input.value,
     reason: input.reason || null,
     result: 'ok' as const,
     error: null,
@@ -115,15 +119,15 @@ export function AturView({
           title="Atur Setting"
         />
 
-        {errorMessage && (
-          <p role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">
+        <Collapse show={Boolean(errorMessage)} className="shrink-0">
+          <p role="alert" className="flex items-start gap-2 border border-danger/60 p-2 text-xs">
             <span className="shrink-0 bg-danger px-1.5 py-0.5 font-bold text-background">err</span>
             <span className="line-clamp-2 text-pretty">
               {errorMessage}
               {data && ' — menampilkan data terakhir yang berhasil.'}
             </span>
           </p>
-        )}
+        </Collapse>
 
         {data ? (
           <>
