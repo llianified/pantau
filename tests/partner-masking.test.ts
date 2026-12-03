@@ -14,7 +14,7 @@ import { createMockTopupFeed } from '@/lib/mock-topups'
 import { createMockOrderFeed } from '@/lib/mock-orders'
 import { DEFAULT_FEED_QUERY } from '@/lib/order-types'
 import { orderFeedForViewer } from '@/lib/order-viewer'
-import { isPartnerPath, PARTNER_HISTORY_DAYS, withinPartnerHistory } from '@/lib/partner-access'
+import { HIDDEN_IDENTITY, isPartnerPath, PARTNER_HISTORY_DAYS, withinPartnerHistory } from '@/lib/partner-access'
 import { payoffForViewer } from '@/lib/payoff-viewer'
 import { sharingForViewer } from '@/lib/profit-sharing'
 import { DEFAULT_TOPUP_QUERY } from '@/lib/topup-types'
@@ -80,18 +80,42 @@ describe('topupFeedForViewer', () => {
     expect(topupFeedForViewer(feed, 'owner')).toBe(feed)
   })
 
-  it('blanks the paid and credited rupiah for partners, keeping counts, bonuses and full references', () => {
+  it('blanks the paid and credited rupiah and the buyer for partners, keeping counts, bonuses and full references', () => {
     const partner = topupFeedForViewer(feed, 'partner')
     expect(partner.amountsHidden).toBe(true)
     expect(partner.topups).toHaveLength(feed.topups.length)
     for (const [index, topup] of partner.topups.entries()) {
-      expect(topup).toEqual({ ...feed.topups[index], paid: 0, credited: 0, href: null })
+      const owner = feed.topups[index]
+      expect(topup).toEqual({ ...owner, user: owner.user === null ? null : HIDDEN_IDENTITY, paid: 0, credited: 0, href: null })
     }
+    expect(feed.topups.some((topup) => topup.user !== null)).toBe(true)
     for (const source of ['ping', 'nokosly'] as const) {
       const owner = feed.summary[source]
       expect(partner.summary[source]).toEqual(owner && { ...owner, amount: 0 })
     }
     expect(topupFeedForViewer(feed, null).topups.every((topup) => topup.paid === 0 && topup.credited === 0)).toBe(true)
+  })
+})
+
+describe('orderFeedForViewer', () => {
+  const feed = createMockOrderFeed(DEFAULT_FEED_QUERY, NOW)
+
+  it('gives the owner everything', () => {
+    expect(orderFeedForViewer(feed, 'owner')).toBe(feed)
+  })
+
+  it('hides the buyer account and number from partners, keeping cost, margin and a missing number as missing', () => {
+    const partner = orderFeedForViewer(feed, 'partner')
+    expect(feed.orders.some((order) => order.user !== null && order.phone !== null)).toBe(true)
+    for (const [index, order] of partner.orders.entries()) {
+      const owner = feed.orders[index]
+      expect(order).toEqual({
+        ...owner,
+        user: owner.user === null ? null : HIDDEN_IDENTITY,
+        phone: owner.phone === null ? null : HIDDEN_IDENTITY,
+        href: null,
+      })
+    }
   })
 })
 

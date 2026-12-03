@@ -6,6 +6,17 @@ export const PARTNER_HOME = '/investasi'
  */
 export const PARTNER_HISTORY_DAYS = 7
 
+/**
+ * Stands in for a buyer's account and number on /orders and /topups for a partner. Even masked (`ab***@gmail.com`,
+ * `+6281•••1234`) they still point at a real person, and a partner needs the order, not who placed it. A value that was
+ * null stays null, so "belum dapat nomor" still reads the same.
+ */
+export const HIDDEN_IDENTITY = '—'
+
+export function hideIdentity(value: string | null) {
+  return value === null ? null : HIDDEN_IDENTITY
+}
+
 /** Whether a row created at `createdAt` falls inside the partner's window, counted back from `now`. */
 export function withinPartnerHistory(createdAt: string, now: string | Date) {
   return new Date(createdAt).getTime() >= new Date(now).getTime() - PARTNER_HISTORY_DAYS * 86_400_000
