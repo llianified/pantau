@@ -15,7 +15,7 @@ const COMPLETED: Record<OrderSource, (sql: postgres.Sql) => postgres.PendingQuer
     select user_id, completed_at as at, (price_idr - provider_cost_usd * fx_rate)::float8 as margin
     from orders where status = 'COMPLETED' and user_id is not null and completed_at is not null`,
   nokosly: (sql) => sql`
-    select user_id, coalesce(closed_at, received_at, created_at) as at, (price - coalesce(cost, 0))::float8 as margin
+    select user_id, coalesce(closed_at, received_at, created_at) as at, (case when refund is null then price - coalesce(cost, 0) else -coalesce(cost, 0) end)::float8 as margin
     from orders where status = 'done' and user_id is not null`,
 }
 

@@ -5,7 +5,7 @@ import { buyersForViewer } from '@/lib/buyers'
 import { createMockBuyers } from '@/lib/mock-buyers'
 import { financeForViewer } from '@/lib/finance'
 import { summarizeFinance } from '@/lib/finance-calc'
-import { FINANCE_PERIODS } from '@/lib/finance-types'
+import { FINANCE_PERIODS, FINANCE_VIEWS } from '@/lib/finance-types'
 import { createMockFinance } from '@/lib/mock-finance'
 import { createMockBalanceAnalytics } from '@/lib/mock-balances'
 import { createMockPayoff } from '@/lib/mock-payoff'
@@ -146,29 +146,36 @@ describe('financeForViewer', () => {
     expect(financeForViewer(finance, 'owner')).toBe(finance)
   })
 
-  it('blanks only the topup rupiah for partners, keeping counts and the conversion rate', () => {
+  it('blanks only the topup rupiah for partners in every view, keeping counts and the conversion rate', () => {
     const partner = financeForViewer(finance, 'partner')
-    for (const { id } of FINANCE_PERIODS.filter((period) => period.days <= PARTNER_HISTORY_DAYS)) {
-      const owner = finance.periods[id]!
-      const masked = partner.periods[id]!
-      expect(masked.topups).toEqual({ ...owner.topups, paidAmount: 0 })
-      expect(masked.sales).toEqual(owner.sales)
-      expect(masked.bonus).toEqual(owner.bonus)
-      expect(summarizeFinance(masked).conversion).toBe(summarizeFinance(owner).conversion)
+    for (const { id: viewId } of FINANCE_VIEWS) {
+      const ownerView = finance.views[viewId]
+      const maskedView = partner.views[viewId]
+      for (const { id } of FINANCE_PERIODS.filter((period) => period.days <= PARTNER_HISTORY_DAYS)) {
+        const owner = ownerView.periods[id]!
+        const masked = maskedView.periods[id]!
+        expect(masked.topups).toEqual({ ...owner.topups, paidAmount: 0 })
+        expect(masked.sales).toEqual(owner.sales)
+        expect(masked.bonus).toEqual(owner.bonus)
+        expect(summarizeFinance(masked).conversion).toBe(summarizeFinance(owner).conversion)
+      }
+      const ownerDays = ownerView.daily.slice(-PARTNER_HISTORY_DAYS)
+      for (const [index, day] of maskedView.daily.entries()) {
+        expect(day).toEqual({ ...ownerDays[index], topupAmount: 0 })
+      }
     }
-    const ownerDays = finance.daily.slice(-PARTNER_HISTORY_DAYS)
-    for (const [index, day] of partner.daily.entries()) {
-      expect(day).toEqual({ ...ownerDays[index], topupAmount: 0 })
-    }
-    expect(financeForViewer(finance, null).periods['7-hari']?.topups.paidAmount).toBe(0)
+    expect(financeForViewer(finance, null).views.gabungan.periods['7-hari']?.topups.paidAmount).toBe(0)
   })
 
   it('sends partners nothing older than 7 days: no 30-day period, only the last 7 daily bars', () => {
     const partner = financeForViewer(finance, 'partner')
-    expect(Object.keys(partner.periods).sort()).toEqual(['7-hari', 'hari-ini'])
-    expect(partner.periods['30-hari']).toBeUndefined()
-    expect(finance.daily.length).toBeGreaterThan(PARTNER_HISTORY_DAYS)
-    expect(partner.daily.map((day) => day.day)).toEqual(finance.daily.slice(-PARTNER_HISTORY_DAYS).map((day) => day.day))
+    for (const { id: viewId } of FINANCE_VIEWS) {
+      const view = partner.views[viewId]
+      expect(Object.keys(view.periods).sort()).toEqual(['7-hari', 'hari-ini'])
+      expect(view.periods['30-hari']).toBeUndefined()
+      expect(finance.views[viewId].daily.length).toBeGreaterThan(PARTNER_HISTORY_DAYS)
+      expect(view.daily.map((day) => day.day)).toEqual(finance.views[viewId].daily.slice(-PARTNER_HISTORY_DAYS).map((day) => day.day))
+    }
   })
 })
 

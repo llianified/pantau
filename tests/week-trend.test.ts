@@ -8,10 +8,23 @@ import type { DailyPoint } from '@/lib/types'
 const now = new Date('2026-12-02T05:00:00Z')
 const today = '2026-12-02'
 
-// Each day before today earns its age in days times 1.000 on Ping, so every week sums to a known total.
+// Each day before today earns its age in days times 1.000 on Ping, so every week sums to a known total. Ping's top-ups
+// lose 30 a day to the gateway fee (estimated), Nokosly's keep 20.
 function day(iso: string): DailyPoint {
   const age = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${iso}T00:00:00Z`)) / 86_400_000)
-  return { day: iso, ping: age * 1_000, nokosly: 500, pingOrders: 2, nokoslyOrders: 1, pingBonus: 100, nokoslyBonus: 0 }
+  return {
+    day: iso,
+    ping: age * 1_000,
+    nokosly: 500,
+    pingOrders: 2,
+    nokoslyOrders: 1,
+    pingBonus: 100,
+    nokoslyBonus: 0,
+    pingTopup: -30,
+    nokoslyTopup: 20,
+    pingTopupEstimated: 3,
+    nokoslyTopupEstimated: 0,
+  }
 }
 
 const stats = buildStats({
@@ -41,7 +54,18 @@ describe('week trend', () => {
     expect(stats.projects.ping.week.margin).toBe((1 + 2 + 3 + 4 + 5 + 6 + 7) * 1_000)
     expect(stats.projects.ping.prevWeek.margin).toBe((8 + 9 + 10 + 11 + 12 + 13 + 14) * 1_000)
     expect(stats.projects.ping.prevWeek.orders).toBe(14)
-    expect(stats.projects.ping.prevWeek.net).toBe(stats.projects.ping.prevWeek.margin - 700)
+    expect(stats.projects.ping.prevWeek.net).toBe(stats.projects.ping.prevWeek.margin - 700 - 210)
+  })
+
+  it('adds what top-ups left after the gateway fee to the net, negative or not', () => {
+    expect(stats.projects.ping.week.topup).toBe(-210)
+    expect(stats.projects.nokosly.week.topup).toBe(140)
+    expect(stats.projects.nokosly.week.net).toBe(7 * 500 + 140)
+    expect(stats.total.week.topup).toBe(-70)
+  })
+
+  it('names the sources whose top-up fee was estimated', () => {
+    expect(stats.estimatedTopupFee).toEqual(['ping'])
   })
 
   it('adds both projects into the total week before', () => {

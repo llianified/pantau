@@ -1,7 +1,9 @@
+import { config } from '@/lib/config'
 import { nokoslyDb, pingDb } from '@/lib/db'
 import { loadNokosly, loadNokoslyPayoff, loadPing, loadPingPayoff } from '@/lib/queries.mjs'
 
-export type DayRow = { day: string; value: number; orders?: number }
+/** `estimated` counts the top-ups of the day whose gateway fee was estimated at `config.cashiFeeRate`. */
+export type DayRow = { day: string; value: number; orders?: number; estimated?: number }
 
 /** One provider's orders: USD spent on completed orders over the last 7 days, and today's orders that have ended. */
 export type ProviderUsageRow = { provider: string; spent_usd: number; done: number; failed: number }
@@ -14,6 +16,7 @@ export type PingRaw = {
   providers: { provider: string; usd: number; observed_at: string | Date }[]
   dailyMargin: DayRow[]
   dailyBonus: DayRow[]
+  dailyTopup: DayRow[]
   usage: ProviderUsageRow[]
   api: ProviderApiRow[]
 }
@@ -24,6 +27,7 @@ export type NokoslyRaw = {
   fxRate: number | null
   dailyMargin: DayRow[]
   dailyBonus: DayRow[]
+  dailyTopup: DayRow[]
   usage: ProviderUsageRow[]
 }
 
@@ -38,10 +42,10 @@ export function missingDatabaseEnv(): string[] {
 /** `todayStart` is 00:00 WIB today, where the per-provider success counts start. */
 export async function loadRawData(todayStart: Date): Promise<RawData> {
   const [ping, nokosly] = await Promise.all([
-    loadPing(pingDb(), todayStart).catch((error: Error) => {
+    loadPing(pingDb(), todayStart, config.cashiFeeRate).catch((error: Error) => {
       throw new Error(`Gagal baca DB Ping: ${error.message}`)
     }),
-    loadNokosly(nokoslyDb(), todayStart).catch((error: Error) => {
+    loadNokosly(nokoslyDb(), todayStart, config.cashiFeeRate).catch((error: Error) => {
       throw new Error(`Gagal baca DB Nokosly: ${error.message}`)
     }),
   ])
@@ -51,16 +55,18 @@ export async function loadRawData(todayStart: Date): Promise<RawData> {
 export type PayoffRawSource = {
   margin: { margin: number; orders: number }
   bonus: { bonus: number }
+  topup: { topup: number; estimated: number }
   dailyMargin: DayRow[]
   dailyBonus: DayRow[]
+  dailyTopup: DayRow[]
 }
 
 export async function loadPayoffRaw(baseline: Date): Promise<Record<'ping' | 'nokosly', PayoffRawSource>> {
   const [ping, nokosly] = await Promise.all([
-    loadPingPayoff(pingDb(), baseline).catch((error: Error) => {
+    loadPingPayoff(pingDb(), baseline, config.cashiFeeRate).catch((error: Error) => {
       throw new Error(`Gagal baca DB Ping: ${error.message}`)
     }),
-    loadNokoslyPayoff(nokoslyDb(), baseline).catch((error: Error) => {
+    loadNokoslyPayoff(nokoslyDb(), baseline, config.cashiFeeRate).catch((error: Error) => {
       throw new Error(`Gagal baca DB Nokosly: ${error.message}`)
     }),
   ])

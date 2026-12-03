@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import { FinanceDailyChart } from '@/components/dashboard/finance-daily-chart'
 import { BonusPanel, SalesPanel, TopupPanel } from '@/components/dashboard/finance-panels'
 import { summarizeFinance } from '@/lib/finance-calc'
-import { FINANCE_PERIODS, type Finance, type FinancePeriodId } from '@/lib/finance-types'
+import { FINANCE_PERIODS, FINANCE_VIEWS, type Finance, type FinancePeriodId, type FinanceViewId } from '@/lib/finance-types'
 import { PARTNER_HISTORY_DAYS } from '@/lib/partner-access'
 import { cn } from '@/lib/utils'
 
@@ -29,22 +29,22 @@ async function fetchFinance(url: string): Promise<Finance> {
   return body as Finance
 }
 
-type PeriodOption = (typeof FINANCE_PERIODS)[number]
-
 // The server sends a partner no period beyond their window, so they never get a button for one.
 const PARTNER_PERIODS = FINANCE_PERIODS.filter((period) => period.days <= PARTNER_HISTORY_DAYS)
 
-function PeriodSwitch({
+function Switch<Id extends string>({
+  label,
   options,
   value,
   onChange,
 }: {
-  options: readonly PeriodOption[]
-  value: FinancePeriodId
-  onChange: (id: FinancePeriodId) => void
+  label: string
+  options: readonly { id: Id; label: string }[]
+  value: Id
+  onChange: (id: Id) => void
 }) {
   return (
-    <div role="group" aria-label="Periode keuangan" className="flex shrink-0 border border-border">
+    <div role="group" aria-label={label} className="flex min-w-0 flex-1 border border-border">
       {options.map((period) => {
         const selected = period.id === value
         return (
@@ -67,14 +67,25 @@ function PeriodSwitch({
 }
 
 export function FinanceCard({ endpoint, partner = false }: { endpoint: string; partner?: boolean }) {
+  const [viewId, setViewId] = useState<FinanceViewId>('gabungan')
   const [periodId, setPeriodId] = useState<FinancePeriodId>('7-hari')
   const { data, error } = useSWR(endpoint, fetchFinance, { refreshInterval: REFRESH_MS, keepPreviousData: true })
-  const period = data?.periods[periodId]
+  const view = data?.views[viewId]
+  const period = view?.periods[periodId]
   const summary = period ? summarizeFinance(period) : null
+  const label = FINANCE_VIEWS.find((option) => option.id === viewId)?.label ?? viewId
 
   return (
     <div className="flex flex-1 flex-col gap-2">
-      <PeriodSwitch options={partner ? PARTNER_PERIODS : FINANCE_PERIODS} value={periodId} onChange={setPeriodId} />
+      <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+        <Switch label="Sumber keuangan" options={FINANCE_VIEWS} value={viewId} onChange={setViewId} />
+        <Switch
+          label="Periode keuangan"
+          options={partner ? PARTNER_PERIODS : FINANCE_PERIODS}
+          value={periodId}
+          onChange={setPeriodId}
+        />
+      </div>
 
       {error && (
         <p role="alert" className="flex shrink-0 items-start gap-2 border border-danger/60 p-2 text-xs">
@@ -86,12 +97,12 @@ export function FinanceCard({ endpoint, partner = false }: { endpoint: string; p
         </p>
       )}
 
-      {data && period && summary ? (
+      {data && view && period && summary ? (
         <div className="grid content-start gap-2 lg:grid-cols-3">
-          <FinanceDailyChart days={data.daily.slice(-chartDays(periodId))} partner={partner} />
-          <SalesPanel period={period} summary={summary} />
-          <TopupPanel period={period} summary={summary} partner={partner} />
-          <BonusPanel period={period} summary={summary} vouchersAvailable={data.vouchersAvailable} />
+          <FinanceDailyChart days={view.daily.slice(-chartDays(periodId))} label={label} partner={partner} />
+          <SalesPanel period={period} summary={summary} label={label} />
+          <TopupPanel period={period} summary={summary} label={label} cashiFeeRate={data.cashiFeeRate} partner={partner} />
+          <BonusPanel period={period} summary={summary} label={label} vouchersAvailable={view.vouchersAvailable} />
         </div>
       ) : (
         !error && (

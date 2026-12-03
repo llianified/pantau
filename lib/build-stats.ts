@@ -82,15 +82,30 @@ export function statsDays(today: string) {
   return Array.from({ length: LOADED_DAYS }, (_, i) => addDays(today, i - LOADED_DAYS + 1))
 }
 
+/** A day's net for one source: margin, minus bonus, plus what top-ups left after the gateway fee. */
+export function dayNet(point: DailyPoint, source: OrderSource) {
+  return source === 'ping'
+    ? point.ping - point.pingBonus + point.pingTopup
+    : point.nokosly - point.nokoslyBonus + point.nokoslyTopup
+}
+
 function period(points: DailyPoint[], source: OrderSource): Period {
-  const margin = points.reduce((sum, d) => sum + d[source], 0)
-  const bonus = points.reduce((sum, d) => sum + (source === 'ping' ? d.pingBonus : d.nokoslyBonus), 0)
-  const orders = points.reduce((sum, d) => sum + (source === 'ping' ? d.pingOrders : d.nokoslyOrders), 0)
-  return { margin, bonus, net: margin - bonus, orders }
+  const sum = (pick: (d: DailyPoint) => number) => points.reduce((total, d) => total + pick(d), 0)
+  const margin = sum((d) => d[source])
+  const bonus = sum((d) => (source === 'ping' ? d.pingBonus : d.nokoslyBonus))
+  const topup = sum((d) => (source === 'ping' ? d.pingTopup : d.nokoslyTopup))
+  const orders = sum((d) => (source === 'ping' ? d.pingOrders : d.nokoslyOrders))
+  return { margin, bonus, topup, net: margin - bonus + topup, orders }
 }
 
 function addPeriods(a: Period, b: Period): Period {
-  return { margin: a.margin + b.margin, bonus: a.bonus + b.bonus, net: a.net + b.net, orders: a.orders + b.orders }
+  return {
+    margin: a.margin + b.margin,
+    bonus: a.bonus + b.bonus,
+    topup: a.topup + b.topup,
+    net: a.net + b.net,
+    orders: a.orders + b.orders,
+  }
 }
 
 export function buildStats({
@@ -101,6 +116,7 @@ export function buildStats({
   usage,
   api = [],
   fxRate,
+  cashiFeeRate = config.cashiFeeRate,
 }: {
   now: Date
   daily: DailyPoint[]
@@ -109,6 +125,7 @@ export function buildStats({
   usage: ProviderUsage[]
   api?: ProviderApiCalls[]
   fxRate: number
+  cashiFeeRate?: number
 }): Stats {
   const { today, dayProgress } = jakartaClock(now)
   const todayPoints = daily.filter((d) => d.day === today)
@@ -132,6 +149,10 @@ export function buildStats({
     today,
     dayProgress,
     fxRate,
+    cashiFeeRate,
+    estimatedTopupFee: (['ping', 'nokosly'] as const).filter((source) =>
+      daily.some((d) => (source === 'ping' ? d.pingTopupEstimated : d.nokoslyTopupEstimated) > 0),
+    ),
     projects,
     total: {
       today: addPeriods(projects.ping.today, projects.nokosly.today),

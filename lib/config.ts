@@ -23,6 +23,11 @@ export const config = {
   sharingWithdrawFee: Math.max(numberFromEnv(process.env.SHARING_WITHDRAW_FEE, 5_000), 0),
   /** Provider top-up fees as "provider:percent" pairs: smsbower takes 1%, Grizzly 0%, VAK-SMS's invoice ±1.6% (5.08 USDT for $5). */
   topupFees: process.env.TOPUP_FEES || 'vak-sms:1.6,smsbower:1,grizzly-sms:0',
+  /**
+   * Cashi's QRIS fee as a share of what the user paid, for a top-up that has no recorded fee (every Ping top-up today).
+   * 5.7% is what Nokosly's paid cashi top-ups record.
+   */
+  cashiFeeRate: Math.min(Math.max(numberFromEnv(process.env.CASHI_FEE_PERCENT, 5.7), 0), 100) / 100,
   /** Monthly running costs in USD: Orange VPS BF26-3 $5.99 + SP26-6 $8.88. */
   opsMonthlyUsd: Math.max(numberFromEnv(process.env.OPS_MONTHLY_USD, 14.87), 0),
   staleProviderHours: 72,

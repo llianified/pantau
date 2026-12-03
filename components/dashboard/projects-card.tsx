@@ -1,6 +1,6 @@
 import { Panel, Swatch } from '@/components/dashboard/panel'
 import { AnimatedNumber, type NumberFormat } from '@/components/motion/animated-number'
-import { formatIDR } from '@/lib/format'
+import { formatIDR, formatPercent } from '@/lib/format'
 import type { OrderSource } from '@/lib/order-types'
 import { relativeChange } from '@/lib/trend'
 import type { Period, ProjectStats, Stats } from '@/lib/types'
@@ -17,6 +17,8 @@ type Metric = {
   group?: 'start'
   /** Owner-only: the server blanks it for a partner, who sees it masked. */
   secret?: boolean
+  /** Approximate for a source whose top-up fee was estimated. */
+  topupFee?: boolean
 }
 
 const perOrder = (period: Period) => (period.orders > 0 ? period.margin / period.orders : 0)
@@ -28,6 +30,7 @@ const METRICS: Metric[] = [
   { label: 'order 7 hari', value: (p) => p.week.orders, previous: (p) => p.prevWeek.orders, format: 'count' },
   { label: 'margin/order', value: (p) => perOrder(p.week), previous: (p) => perOrder(p.prevWeek) },
   { label: 'bonus 7 hari', value: (p) => -p.week.bonus },
+  { label: 'topup 7 hari', value: (p) => p.week.topup, format: 'idr-signed', topupFee: true },
   { label: 'saldo user', value: (p) => p.wallets.total, group: 'start', secret: true },
   { label: 'user bersaldo', value: (p) => p.wallets.users, format: 'count' },
 ]
@@ -119,11 +122,14 @@ export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner
                 <td key={source} className="py-1.5 pl-2 text-right font-bold">
                   {/* Phones stack the change under the value; the desktop grid has no height to spare, so it sits beside it. */}
                   <span className="inline-flex flex-col items-end gap-0.5 lg:flex-row-reverse lg:items-baseline lg:gap-1.5">
-                    <AnimatedNumber
-                      value={metric.value(projects[source])}
-                      format={metric.format ?? 'idr'}
-                      masked={partner && metric.secret}
-                    />
+                    <span>
+                      {metric.topupFee && stats.estimatedTopupFee.includes(source) && '± '}
+                      <AnimatedNumber
+                        value={metric.value(projects[source])}
+                        format={metric.format ?? 'idr'}
+                        masked={partner && metric.secret}
+                      />
+                    </span>
                     {metric.previous && !partner && (
                       <TrendDelta
                         current={metric.value(projects[source])}
@@ -138,6 +144,13 @@ export function ProjectsCard({ stats, partner = false }: { stats: Stats; partner
           ))}
         </tbody>
       </table>
+
+      <p className="text-[11px] text-muted-foreground text-pretty">
+        # topup: kode unik yang dibayar user dikurangi fee gateway
+        {stats.estimatedTopupFee.length > 0 &&
+          `; fee cashi ${stats.estimatedTopupFee.join(' dan ')} tidak tercatat, diestimasi ${formatPercent(stats.cashiFeeRate * 100)}`}
+        .
+      </p>
 
       <div className="mt-auto flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between text-[11px] text-muted-foreground tabular-nums">

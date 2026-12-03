@@ -211,7 +211,7 @@ async function loadNokoslySummary(sql: Sql, start: Date): Promise<SourceSummary>
     select
       count(*) filter (where created_at >= ${start})::int as orders,
       count(*) filter (where status = 'done' and coalesce(closed_at, received_at, created_at) >= ${start})::int as done,
-      coalesce(sum(price - coalesce(cost, 0))
+      coalesce(sum(case when refund is null then price - coalesce(cost, 0) else -coalesce(cost, 0) end)
         filter (where status = 'done' and coalesce(closed_at, received_at, created_at) >= ${start}), 0)::float8 as margin,
       count(*) filter (where status in ('creating', 'waiting', 'received') and created_at >= ${start}::timestamptz - interval '1 day')::int as active,
       count(*) filter (where issue is not null)::int as issues
@@ -239,7 +239,7 @@ async function loadNokoslyServices(sql: Sql, start: Date): Promise<ServiceRow[]>
     select s.name as service,
       count(*) filter (where o.status = 'done')::int as done,
       count(*) filter (where o.status in ('cancelled', 'expired', 'failed'))::int as failed,
-      coalesce(sum(o.price - coalesce(o.cost, 0)) filter (where o.status = 'done'), 0)::float8 as margin
+      coalesce(sum(case when o.refund is null then o.price - coalesce(o.cost, 0) else -coalesce(o.cost, 0) end) filter (where o.status = 'done'), 0)::float8 as margin
     from orders o
     left join services s on s.id = o.service_id
     where o.created_at >= ${start}
@@ -266,7 +266,7 @@ async function loadNokoslyCountries(sql: Sql, start: Date): Promise<CountryRow[]
     select c.name as country, c.iso as iso,
       count(*) filter (where o.status = 'done')::int as done,
       count(*) filter (where o.status in ('cancelled', 'expired', 'failed'))::int as failed,
-      coalesce(sum(o.price - coalesce(o.cost, 0)) filter (where o.status = 'done'), 0)::float8 as margin
+      coalesce(sum(case when o.refund is null then o.price - coalesce(o.cost, 0) else -coalesce(o.cost, 0) end) filter (where o.status = 'done'), 0)::float8 as margin
     from orders o
     left join countries c on c.id = o.country_id
     where o.created_at >= ${start}

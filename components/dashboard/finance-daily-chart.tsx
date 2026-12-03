@@ -13,16 +13,24 @@ import type { FinanceDay } from '@/lib/finance-types'
 import { formatDay, formatIDR } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-/** Each bar is the day's omzet: provider cost at the bottom, then what is left after bonus, then the bonus on top. */
+const netOf = (d: FinanceDay) => d.revenue - d.cost - d.promo - d.correction + d.topupKept
+
+/** Each bar is the day's omzet: provider cost at the bottom, then the bersih (topups included), then the bonus on top. */
 function split(d: FinanceDay) {
   const margin = Math.max(0, d.revenue - d.cost)
   const bonus = Math.min(d.promo + d.correction, margin)
-  return { cost: Math.max(0, d.cost), net: margin - bonus, bonus }
+  return { cost: Math.max(0, d.cost), net: Math.max(0, netOf(d)), bonus }
 }
 
-const netOf = (d: FinanceDay) => d.revenue - d.cost - d.promo - d.correction
-
-export function FinanceDailyChart({ days, partner = false }: { days: FinanceDay[]; partner?: boolean }) {
+export function FinanceDailyChart({
+  days,
+  label,
+  partner = false,
+}: {
+  days: FinanceDay[]
+  label: string
+  partner?: boolean
+}) {
   const reduceMotion = useReducedMotion()
   const uid = useId()
   const scrub = useScrub(days.length)
@@ -36,7 +44,7 @@ export function FinanceDailyChart({ days, partner = false }: { days: FinanceDay[
   const lastIndex = days.length - 1
 
   return (
-    <Panel id="fin-daily-title" title={`harian · ${days.length} hari · ping`} className="lg:col-span-3" bodyClassName="gap-2">
+    <Panel id="fin-daily-title" title={`harian · ${days.length} hari · ${label}`} className="lg:col-span-3" bodyClassName="gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-xs text-muted-foreground tabular-nums">
           # rata-rata bersih{' '}
@@ -147,13 +155,14 @@ export function FinanceDailyChart({ days, partner = false }: { days: FinanceDay[
 
       <div className="sr-only">
         <table>
-          <caption>Keuangan harian Ping</caption>
+          <caption>{`Keuangan harian ${label}`}</caption>
           <thead>
             <tr>
               <th scope="col">Tanggal</th>
               <th scope="col">Omzet</th>
               <th scope="col">Modal</th>
               <th scope="col">Bonus</th>
+              <th scope="col">Topup</th>
               <th scope="col">Bersih</th>
               <th scope="col">Order</th>
               <th scope="col">Topup dibayar</th>
@@ -166,6 +175,7 @@ export function FinanceDailyChart({ days, partner = false }: { days: FinanceDay[
                 <td>{formatIDR(d.revenue)}</td>
                 <td>{formatIDR(-d.cost)}</td>
                 <td>{formatIDR(-(d.promo + d.correction))}</td>
+                <td>{formatIDR(d.topupKept, { sign: true })}</td>
                 <td>{formatIDR(netOf(d))}</td>
                 <td>{d.orders}</td>
                 <td>{`${d.topupPaid} · ${partner ? 'nominal disembunyikan' : formatIDR(d.topupAmount)}`}</td>

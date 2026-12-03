@@ -13,7 +13,7 @@ import { PARTNER_HISTORY_DAYS } from '@/lib/partner-access'
 import type { Role } from '@/lib/session'
 import type { DailyPoint, Period, ProjectStats, ProviderBalance, Stats } from '@/lib/types'
 
-const NO_PERIOD: Period = { margin: 0, bonus: 0, net: 0, orders: 0 }
+const NO_PERIOD: Period = { margin: 0, bonus: 0, topup: 0, net: 0, orders: 0 }
 
 /**
  * What a partner may see of one project: every margin figure within PARTNER_HISTORY_DAYS and how many users hold a
@@ -112,6 +112,8 @@ export async function getStats(): Promise<Stats> {
   const pingBonus = indexByDay(ping.dailyBonus)
   const nokoMargin = indexByDay(nokosly.dailyMargin)
   const nokoBonus = indexByDay(nokosly.dailyBonus)
+  const pingTopup = indexByDay(ping.dailyTopup)
+  const nokoTopup = indexByDay(nokosly.dailyTopup)
 
   const daily: DailyPoint[] = statsDays(jakartaClock(now).today).map((day) => ({
     day,
@@ -121,6 +123,10 @@ export async function getStats(): Promise<Stats> {
     nokoslyOrders: nokoMargin.get(day)?.orders ?? 0,
     pingBonus: pingBonus.get(day)?.value ?? 0,
     nokoslyBonus: nokoBonus.get(day)?.value ?? 0,
+    pingTopup: pingTopup.get(day)?.value ?? 0,
+    nokoslyTopup: nokoTopup.get(day)?.value ?? 0,
+    pingTopupEstimated: pingTopup.get(day)?.estimated ?? 0,
+    nokoslyTopupEstimated: nokoTopup.get(day)?.estimated ?? 0,
   }))
 
   return buildStats({

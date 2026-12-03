@@ -29,7 +29,7 @@ describe('statsForViewer', () => {
 
   it('keeps the week before, 8 to 14 days ago, away from partners', () => {
     const partner = statsForViewer(stats, 'partner')
-    const empty = { margin: 0, bonus: 0, net: 0, orders: 0 }
+    const empty = { margin: 0, bonus: 0, topup: 0, net: 0, orders: 0 }
     expect(partner.total.prevWeek).toEqual(empty)
     expect(partner.projects.ping.prevWeek).toEqual(empty)
     expect(partner.projects.nokosly.prevWeek).toEqual(empty)
