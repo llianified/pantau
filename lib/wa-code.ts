@@ -1,8 +1,8 @@
 import type { FeedOrder, WaCodeRow } from '@/lib/order-types'
 
 /**
- * WhatsApp always sends 6 digits, so a code of another length (mostly 4) is a cut or stray SMS: ping's own order page
- * warns its customers about the 4-digit ones. Other services legitimately send 4 or 5 digits, so only WhatsApp is checked.
+ * WhatsApp always sends 6 digits, so a shorter code (mostly 4 or 5) is a cut or stray SMS: ping's own order page warns
+ * its customers about the 4-digit ones. Other services legitimately send 4 or 5 digits, so only WhatsApp is checked.
  */
 export const WA_CODE_DIGITS = 6
 
@@ -10,7 +10,7 @@ export const WA_CODE_DIGITS = 6
 export const isWhatsapp = (service: string) => service.toLowerCase().includes('whatsapp')
 
 export function hasOddWaCode(order: Pick<FeedOrder, 'service' | 'codeDigits'>) {
-  return order.codeDigits !== null && order.codeDigits !== WA_CODE_DIGITS && isWhatsapp(order.service)
+  return order.codeDigits !== null && order.codeDigits < WA_CODE_DIGITS && isWhatsapp(order.service)
 }
 
 /** Merges rows of the same project and provider, then puts the most odd codes first; ties go to the busier provider. */

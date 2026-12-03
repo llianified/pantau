@@ -314,12 +314,12 @@ async function loadNokoslyHours(sql: Sql, start: Date): Promise<HourRow[]> {
 
 type WaCodeCount = { provider: string | null; codes: number; odd: number }
 
-// Per provider, today's WhatsApp orders whose code is still kept, and how many of those codes were not 6 digits.
+// Per provider, today's WhatsApp orders whose code is still kept, and how many of those codes were under 6 digits.
 async function loadPingWaCodes(sql: Sql, start: Date): Promise<WaCodeRow[]> {
   const rows = await sql<WaCodeCount[]>`
     select o.provider,
       count(*)::int as codes,
-      count(*) filter (where ${codeDigits(sql)} <> ${WA_CODE_DIGITS})::int as odd
+      count(*) filter (where ${codeDigits(sql)} < ${WA_CODE_DIGITS})::int as odd
     from orders o
     join services s on s.id = o.service_id
     where o.created_at >= ${start} and s.name ilike '%whatsapp%' and nullif(btrim(o.code), '') is not null
@@ -336,7 +336,7 @@ async function loadNokoslyWaCodes(sql: Sql, start: Date): Promise<WaCodeRow[]> {
   const rows = await sql<WaCodeCount[]>`
     select p.name as provider,
       count(*)::int as codes,
-      count(*) filter (where ${codeDigits(sql)} <> ${WA_CODE_DIGITS})::int as odd
+      count(*) filter (where ${codeDigits(sql)} < ${WA_CODE_DIGITS})::int as odd
     from orders o
     join services s on s.id = o.service_id
     left join providers p on p.id = o.provider_id

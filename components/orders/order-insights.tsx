@@ -11,7 +11,7 @@ const TABS = [
   { key: 'layanan', label: 'layanan', title: 'terlaris hari ini', note: 'top 5 · menurut margin' },
   { key: 'negara', label: 'negara', title: 'terlaris hari ini', note: 'top 5 · menurut margin' },
   { key: 'jam', label: 'per jam', title: 'terlaris hari ini', note: 'wib · garis putus = kemarin' },
-  { key: 'kode-wa', label: 'kode wa', title: 'kode wa hari ini', note: 'bukan 6 digit · top 5 provider' },
+  { key: 'kode-wa', label: 'kode wa', title: 'kode wa hari ini', note: 'kurang dari 6 digit · top 5 provider' },
 ] as const
 
 type TabKey = (typeof TABS)[number]['key']
@@ -28,7 +28,7 @@ function countryItems(feed: InsightsData): RankItem[] {
 
 /**
  * Today's leaders in one box: best earning services, best earning countries, orders per hour against yesterday, and
- * the providers whose WhatsApp codes came in with another digit count than 6.
+ * the providers whose WhatsApp codes came in shorter than 6 digits.
  */
 export function OrderInsights({ feed }: { feed: InsightsData }) {
   const [tab, setTab] = useState<TabKey>('layanan')
@@ -85,7 +85,7 @@ export function OrderInsights({ feed }: { feed: InsightsData }) {
                   {flagged && (
                     <span className="bg-warning px-1 font-bold text-background tabular-nums">
                       {oddCodes.toLocaleString('id-ID')}
-                      <span className="sr-only"> kode bukan 6 digit</span>
+                      <span className="sr-only"> kode kurang dari 6 digit</span>
                     </span>
                   )}
                 </button>

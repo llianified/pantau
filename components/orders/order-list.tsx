@@ -64,7 +64,7 @@ const filterOf = (status: OrderStatus): StatusFilter => (status === 'kode' ? 'ak
 /**
  * A new row sends its swatch into the order count. Its status tag flies into the chip it counts toward on arrival and
  * whenever it moves to another chip (aktif to kode stays put); a new issue flies its `!` into masalah; a WhatsApp
- * code that is not 6 digits flies into the kode wa tab; a finished order's margin flies into margin hari ini.
+ * code under 6 digits flies into the kode wa tab; a finished order's margin flies into margin hari ini.
  */
 function useOrderFlights(order: FeedOrder, arrived: boolean, itemRef: React.RefObject<HTMLElement | null>) {
   useRowFlights(itemRef, arrived, {
