@@ -3,9 +3,12 @@
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { useId, useMemo, useState } from 'react'
 import { ChangePreview } from '@/components/atur/change-preview'
+import { ChoicePicker } from '@/components/atur/choice-picker'
 import { Collapse, ErrorLine, Flip } from '@/components/atur/motion-bits'
 import { ENTER_EASE, haptic, LINE_VARIANTS, SNAP_SPRING } from '@/components/orders/touch'
 import {
+  type ChoiceValue,
+  choiceFields,
   diffSettings,
   flattenLeaves,
   formatLeaf,
@@ -31,6 +34,11 @@ const MODES = [
 type Mode = (typeof MODES)[number]['id']
 
 const SWAP = { duration: 0.2, ease: ENTER_EASE } as const
+
+function listAt(value: unknown, key: string): ChoiceValue[] {
+  const list = value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined
+  return Array.isArray(list) ? list.filter((item): item is ChoiceValue => typeof item === 'string' || typeof item === 'number') : []
+}
 
 const buttonBase =
   'relative isolate inline-flex h-9 items-center justify-center overflow-hidden px-3 text-xs transition-[background-color,color,opacity,transform] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:opacity-50 disabled:active:scale-100'
@@ -279,7 +287,11 @@ export function GroupEditor({
 
   const refresh = group.operation === 'refresh'
   const immutable = useMemo(() => readOnlyFields(group.schema), [group.schema])
-  const leaves = useMemo(() => flattenLeaves(base.value).filter((leaf) => !immutable.includes(String(leaf.path[0]))), [base.value, immutable])
+  const pickers = useMemo(() => (refresh ? [] : choiceFields(group.schema)), [refresh, group.schema])
+  const leaves = useMemo(() => {
+    const picked = new Set(pickers.map((field) => field.key))
+    return flattenLeaves(base.value).filter((leaf) => !immutable.includes(String(leaf.path[0])) && !picked.has(String(leaf.path[0])))
+  }, [base.value, immutable, pickers])
   const names = useMemo(() => new Map(leaves.map((leaf) => [leaf.key, leafLabel(group.schema, leaf.path)])), [leaves, group.schema])
   const draftLeaves = useMemo(() => new Map(flattenLeaves(draft).map((entry) => [entry.key, entry.value])), [draft])
   const changes = useMemo(() => diffSettings(base.value, draft), [base.value, draft])
@@ -419,7 +431,19 @@ export function GroupEditor({
                 exit={{ opacity: 0, y: -6 }}
                 transition={SWAP}
               >
-                {leaves.length === 0 && (
+                {pickers.map((field) => (
+                  <ChoicePicker
+                    key={field.key}
+                    field={field}
+                    selected={listAt(draft, field.key)}
+                    saved={listAt(base.value, field.key)}
+                    onChange={(next) => {
+                      setConfirming(false)
+                      setDraft((value: unknown) => ({ ...(value && typeof value === 'object' ? value : {}), [field.key]: next }))
+                    }}
+                  />
+                ))}
+                {leaves.length === 0 && pickers.length === 0 && (
                   <p className="text-[11px] text-muted-foreground"># grup ini kosong; pakai json untuk menambah isi.</p>
                 )}
                 {visible.map((leaf) => (

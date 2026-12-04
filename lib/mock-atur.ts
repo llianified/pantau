@@ -5,6 +5,30 @@ import type { AturData, SettingGroup } from '@/lib/atur-types'
 const schema = (shape: z.ZodType): unknown => JSON.parse(JSON.stringify(z.toJSONSchema(shape, { io: 'input' })))
 const hoursAgo = (hours: number, now: number) => new Date(now - hours * 3_600_000).toISOString()
 
+/** Adds the `x-options` annotation ping sends for pickable list fields. */
+function withOptions(json: unknown, key: string, options: unknown[]) {
+  const root = json as { properties: Record<string, Record<string, unknown>> }
+  root.properties[key] = { ...root.properties[key], 'x-options': options }
+  return root
+}
+
+function mockJapChoices() {
+  const kinds = [
+    ['Instagram', 'Followers'], ['Instagram', 'Likes'], ['Instagram', 'Views'],
+    ['TikTok', 'Followers'], ['TikTok', 'Likes'], ['TikTok', 'Views'], ['X', 'Followers'], ['Telegram', 'Followers'],
+  ] as const
+  const flavours = ['HQ', 'Real Mixed', 'No Refill', '30 Days Refill', 'Lifetime Refill', 'Fast', 'Cheapest']
+  return kinds.flatMap(([platform, kind], row) => flavours.map((flavour, column) => {
+    const rate = 0.12 + row * 0.07 + column * 0.11
+    return {
+      value: row === 0 && column === 3 ? 6012 : 4000 + row * 100 + column * 7,
+      label: `${platform} ${kind} - ${flavour}${column > 2 ? ' [Max 100K]' : ''}`,
+      group: `${platform} · ${kind}`,
+      note: `jual rp${Math.round(rate * 23_000).toLocaleString('id-ID')}/1000 · modal $${rate.toFixed(2).replace('.', ',')}/1000 · min 100`,
+    }
+  }))
+}
+
 const idr = z.number().int().min(0).max(100_000_000)
 const percent = z.number().min(0).max(100)
 
@@ -89,6 +113,19 @@ export function createMockAturData(now = Date.now()): AturData {
       value: { enabled: false, startDate: '2026-12-01', partners: [{ name: 'teman contoh', returnBps: 3_000 }] },
       updatedAt: null,
       updatedBy: null,
+    },
+    {
+      id: 'sosmed-catalog',
+      label: 'layanan sosmed (JAP)',
+      operation: 'edit',
+      schema: withOptions(
+        schema(z.strictObject({ japServiceIds: z.array(z.number().int().positive()).max(200).meta({ title: 'ID layanan JAP' }) })),
+        'japServiceIds',
+        mockJapChoices(),
+      ),
+      value: { japServiceIds: [6012, 4321] },
+      updatedAt: hoursAgo(10, now),
+      updatedBy: 'pantau',
     },
     {
       id: 'provider-automation',
