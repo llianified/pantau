@@ -117,6 +117,39 @@ export function leafShortLabel(schema: unknown, path: LeafPath) {
   return parts.slice(asIndex(path.at(-1) ?? '') === undefined ? -1 : -2).join(' · ')
 }
 
+export type ChoiceValue = string | number
+export type FieldChoice = { value: ChoiceValue; label: string; group: string; note: string }
+export type ChoiceField = { key: string; title: string; options: FieldChoice[]; max: number | null }
+
+const MAX_FIELD_CHOICES = 5_000
+const fieldChoiceSchema = z.object({
+  value: z.union([z.number(), z.string().max(200)]),
+  label: z.string().trim().min(1).max(300),
+  group: z.string().trim().max(120).catch(''),
+  note: z.string().trim().max(300).catch(''),
+})
+
+/** Top-level list fields the app annotates with `x-options`: pantau edits them by picking, not by typing IDs. */
+export function choiceFields(schema: unknown): ChoiceField[] {
+  const properties = schemaObject(schemaObject(schema)?.properties)
+  if (!properties) return []
+  return Object.entries(properties).flatMap(([key, raw]) => {
+    const node = schemaObject(raw)
+    const options = node?.type === 'array' && Array.isArray(node['x-options']) ? node['x-options'] : undefined
+    if (!node || !options) return []
+    const title = typeof node.title === 'string' && node.title.trim() ? node.title.trim() : humanizeKey(key)
+    return [{
+      key,
+      title,
+      options: options.slice(0, MAX_FIELD_CHOICES).flatMap((option) => {
+        const parsed = fieldChoiceSchema.safeParse(option)
+        return parsed.success ? [parsed.data] : []
+      }),
+      max: typeof node.maxItems === 'number' ? node.maxItems : null,
+    }]
+  })
+}
+
 /** Same as `leafLabel` for a dotted key from `diffSettings`. */
 export function keyLabel(schema: unknown, key: string) {
   return key === 'nilai' ? 'nilai' : leafLabel(schema, key.split('.'))

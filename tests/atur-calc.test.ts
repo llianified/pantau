@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
   appSettingsResponseSchema,
+  choiceFields,
   diffSettings,
   flattenLeaves,
   isNullableTextField,
@@ -189,6 +190,29 @@ describe('field labels', () => {
     expect(leafLabel(schema, ['providers', 'grizzly-sms', 'max_provider_cost_usd'])).toBe('providers · grizzly sms · Modal maksimum (USD)')
     expect(leafLabel(undefined, ['min_profit_idr'])).toBe('min profit idr')
     expect(leafLabel(schema, [])).toBe('nilai')
+  })
+
+  it('reads pickable list fields from the app\'s x-options and drops malformed options', () => {
+    const picker = {
+      type: 'object',
+      properties: {
+        japServiceIds: {
+          type: 'array', maxItems: 200, title: 'ID layanan JAP', items: { type: 'integer' },
+          'x-options': [{ value: 6012, label: 'Instagram Followers', group: 'Instagram · Followers', note: 'jual rp20.700/1000' }, { value: 7, label: '' }, { label: 'no value' }, { value: 8, label: 'Bare' }],
+        },
+        target_markup: { type: 'number', 'x-options': [{ value: 1, label: 'not a list' }] },
+      },
+    }
+    expect(choiceFields(picker)).toEqual([{
+      key: 'japServiceIds', title: 'ID layanan JAP', max: 200,
+      options: [
+        { value: 6012, label: 'Instagram Followers', group: 'Instagram · Followers', note: 'jual rp20.700/1000' },
+        { value: 8, label: 'Bare', group: '', note: '' },
+      ],
+    }])
+    expect(choiceFields(schema)).toEqual([])
+    expect(choiceFields(undefined)).toEqual([])
+    expect(z.fromJSONSchema(picker as Parameters<typeof z.fromJSONSchema>[0]).safeParse({ japServiceIds: [6012], target_markup: 1 }).success).toBe(true)
   })
 
   it('reads the dotted keys diffSettings reports', () => {
