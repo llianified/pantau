@@ -19,7 +19,7 @@ export function SetupNotice({ missing, withPantau = false }: { missing: string[]
             <p className="text-xs text-muted-foreground">
               <span aria-hidden="true">$ </span>./check-env
             </p>
-            <h1 className="text-xl font-bold tracking-tight">Tinggal sambungkan database</h1>
+            <h1 className="font-sans text-xl font-bold tracking-tight">Tinggal sambungkan database</h1>
             <p className="text-sm text-muted-foreground text-pretty">
               {`# isi URL koneksi Postgres untuk ${withPantau ? 'tiap' : 'kedua'} database di menu Vars, lalu muat ulang halaman ini.`}
             </p>

@@ -29,7 +29,7 @@ export function CashCard({ payoff, preview = false }: { payoff: Payoff; preview?
         )
       }
     >
-      <p className="text-2xl font-bold tracking-tight tabular-nums @md:text-3xl">
+      <p className="font-sans text-2xl font-bold tracking-tight tabular-nums @md:text-3xl">
         <AnimatedNumber value={cash.expected} delta="right" masked={partner} />
       </p>
 

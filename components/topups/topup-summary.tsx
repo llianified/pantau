@@ -114,7 +114,7 @@ export function TopupSummaryBar({ summary, masked = false }: { summary: TopupFee
               <dd
                 className={cn(
                   'truncate font-bold tabular-nums',
-                  metric.money ? 'text-lg sm:text-xl' : 'text-base sm:text-lg',
+                  metric.money ? 'font-sans text-lg sm:text-xl' : 'font-sans text-base sm:text-lg',
                 )}
               >
                 <RollingNumber

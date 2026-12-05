@@ -32,7 +32,7 @@ function WaCodeCell({ row }: { row: WaCodeRow }) {
       </div>
 
       <div className="flex items-baseline justify-between gap-2">
-        <span className={cn('truncate text-base font-bold tabular-nums sm:text-lg', flagged && 'text-warning')}>
+        <span className={cn('font-sans truncate text-base font-bold tabular-nums sm:text-lg', flagged && 'text-warning')}>
           <RollingNumber value={row.odd} format="count" goodWhen="down" />
           <span className="sr-only"> kode kurang dari {WA_CODE_DIGITS} digit</span>
         </span>

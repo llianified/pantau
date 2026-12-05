@@ -21,7 +21,7 @@ export default function LoginPage() {
             <p className="text-xs text-muted-foreground">
               <span aria-hidden="true">$ </span>ssh pantau@hub
             </p>
-            <h1 className="text-xl font-bold tracking-tight text-balance">
+            <h1 className="font-sans text-xl font-bold tracking-tight text-balance">
               Pantau Hub
               <span aria-hidden="true" className="terminal-cursor ml-2" />
             </h1>

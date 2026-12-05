@@ -29,12 +29,13 @@ export function Panel({
   // its border; it shrinks only in the lg grid, or when its body scrolls on its own.
   const shrink = scroller ? 'min-h-0' : 'lg:min-h-0'
   return (
-    <section aria-labelledby={id} className={cn('@container flex flex-col border border-border', shrink, className)}>
+    <section
+      aria-labelledby={id}
+      className={cn('pixel-corners @container flex flex-col border border-border', shrink, className)}
+    >
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-dashed border-border px-3 py-2 sm:px-4">
-        <h2 id={id} className="text-xs font-bold">
-          <span aria-hidden="true" className="text-muted-foreground">
-            {'> '}
-          </span>
+        <h2 id={id} className="flex items-center gap-2 font-sans text-sm">
+          <span aria-hidden="true" className="dither size-2.5 shrink-0 border border-foreground" />
           {title}
         </h2>
         {action}

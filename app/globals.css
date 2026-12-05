@@ -32,7 +32,8 @@
   --radius-md: var(--radius);
   --radius-lg: var(--radius);
   --radius-xl: var(--radius);
-  --font-sans: var(--font-geist-mono);
+  /* Big figures and titles are set in Geist Pixel; everything else stays Geist Mono. */
+  --font-sans: var(--font-geist-pixel-square), var(--font-geist-mono);
   --font-mono: var(--font-geist-mono);
 }
 
@@ -104,6 +105,39 @@
     );
   }
 
+  /* 1-bit 50% dither: a 2px checkerboard in the current colour, kept crisp at every zoom. */
+  .dither {
+    background-image: repeating-conic-gradient(currentColor 0 25%, transparent 0 50%);
+    background-size: 2px 2px;
+    image-rendering: pixelated;
+  }
+
+  /* A box with its four corner pixels knocked out, like a window on a 1-bit screen. */
+  .pixel-corners {
+    clip-path: polygon(
+      2px 0,
+      calc(100% - 2px) 0,
+      calc(100% - 2px) 1px,
+      calc(100% - 1px) 1px,
+      calc(100% - 1px) 2px,
+      100% 2px,
+      100% calc(100% - 2px),
+      calc(100% - 1px) calc(100% - 2px),
+      calc(100% - 1px) calc(100% - 1px),
+      calc(100% - 2px) calc(100% - 1px),
+      calc(100% - 2px) 100%,
+      2px 100%,
+      2px calc(100% - 1px),
+      1px calc(100% - 1px),
+      1px calc(100% - 2px),
+      0 calc(100% - 2px),
+      0 2px,
+      1px 2px,
+      1px 1px,
+      2px 1px
+    );
+  }
+
   /* Worn rubber: faint streaks knocked out of the ink so a stamp does not read as a flat badge. */
   .stamp-ink {
     mask-image: repeating-linear-gradient(-35deg, #000 0 3px, rgb(0 0 0 / 0.72) 3px 4px);
@@ -121,8 +155,8 @@
       to bottom,
       transparent 0,
       transparent 2px,
-      oklch(1 0 0 / 0.025) 2px,
-      oklch(1 0 0 / 0.025) 3px
+      oklch(1 0 0 / 0.035) 2px,
+      oklch(1 0 0 / 0.035) 3px
     );
   }
 }

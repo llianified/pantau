@@ -43,7 +43,7 @@ export function PayoffCard({ payoff }: { payoff: Payoff }) {
     >
       <div className="flex flex-col gap-1">
         <p className="text-xs text-muted-foreground">{isPlus ? 'Posisi bersih' : 'Sisa defisit'}</p>
-        <p className="text-3xl font-bold tracking-tight tabular-nums @md:text-4xl">
+        <p className="font-sans text-3xl font-bold tracking-tight tabular-nums @md:text-4xl">
           <AnimatedNumber
             key={isPlus ? 'plus' : 'deficit'}
             value={isPlus ? -remaining : remaining}

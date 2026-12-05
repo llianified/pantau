@@ -12,7 +12,7 @@ const count = (value: number) => `${value.toLocaleString('id-ID')}x`
 function Headline({ value, format = 'idr', note }: { value: number | null; format?: 'idr' | 'percent'; note: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <p className="text-2xl font-bold tracking-tight tabular-nums">
+      <p className="font-sans text-2xl font-bold tracking-tight tabular-nums">
         {value === null ? '—' : <AnimatedNumber value={value} format={format} />}
       </p>
       <p className="text-[11px] text-muted-foreground text-pretty @md:text-xs">{note}</p>

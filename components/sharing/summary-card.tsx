@@ -232,7 +232,7 @@ export function SummaryCard({ sharing }: { sharing: ProfitSharing }) {
           <p className="text-xs font-bold opacity-70">
             {totals.unpaid > 0 ? `transfer ${transferDay}` : totals.unpaid < 0 ? 'lebih ditransfer' : 'semua sudah ditransfer'}
           </p>
-          <p className="text-4xl font-bold tracking-tight tabular-nums @md:text-5xl">
+          <p className="font-sans text-4xl font-bold tracking-tight tabular-nums @md:text-5xl">
             {totals.unpaid > 0 ? (
               <SketchUnderline>
                 <RollingNumber value={totals.unpaid} delta />

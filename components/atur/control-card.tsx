@@ -68,7 +68,7 @@ export function ControlCard({ data }: { data: AturData }) {
 
       <div className="flex flex-col gap-1.5">
         <p className="flex items-baseline gap-2 font-bold tracking-tight tabular-nums">
-          <span className="text-4xl @md:text-5xl">
+          <span className="font-sans text-4xl @md:text-5xl">
             <AnimatedNumber value={count('pantau')} format="count" />
           </span>
           <span className="text-xl opacity-60 @md:text-2xl">{`/ ${holders.length}`}</span>

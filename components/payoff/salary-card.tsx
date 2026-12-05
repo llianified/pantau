@@ -43,7 +43,7 @@ export function SalaryCard({ payoff }: { payoff: Payoff }) {
       </div>
 
       <div className="flex flex-1 flex-col justify-center gap-1.5">
-        <p className="text-4xl font-bold tracking-tight tabular-nums @md:text-5xl">
+        <p className="font-sans text-4xl font-bold tracking-tight tabular-nums @md:text-5xl">
           <AnimatedNumber value={allowed} delta="right" deltaTone={false} masked={partner} />
         </p>
         <p className="text-xs opacity-70 text-pretty @md:text-sm">
