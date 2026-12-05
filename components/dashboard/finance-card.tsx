@@ -9,7 +9,7 @@ import { FINANCE_PERIODS, FINANCE_VIEWS, type Finance, type FinancePeriodId, typ
 import { PARTNER_HISTORY_DAYS } from '@/lib/partner-access'
 import { cn } from '@/lib/utils'
 
-// These sums span up to 30 days, so they refresh slower than the hub's live 5-second figures.
+// These sums span up to all time, so they refresh slower than the hub's live 5-second figures.
 const REFRESH_MS = 30_000
 
 /** A single day has nothing to compare against, so "hari ini" still charts the week it ends. */

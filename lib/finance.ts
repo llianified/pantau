@@ -47,7 +47,7 @@ type SourceRows = {
   dailyBonus: DailyBonusRow[]
 }
 
-type Since = { hariIni: Date; tujuh: Date; tigaPuluh: Date }
+type Since = { hariIni: Date; tujuh: Date; tigaPuluh: Date; semua: Date }
 
 function jakartaDay(now: Date) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(now)
@@ -55,7 +55,8 @@ function jakartaDay(now: Date) {
 
 function periodsCte(sql: postgres.Sql, since: Since) {
   return sql`with p(id, since) as (values
-    ('hari-ini', ${since.hariIni}::timestamptz), ('7-hari', ${since.tujuh}::timestamptz), ('30-hari', ${since.tigaPuluh}::timestamptz))`
+    ('hari-ini', ${since.hariIni}::timestamptz), ('7-hari', ${since.tujuh}::timestamptz), ('30-hari', ${since.tigaPuluh}::timestamptz),
+    ('semua', ${since.semua}::timestamptz))`
 }
 
 // Ping orders without a recorded provider cost or rate have no known margin, so they stay out of the sales, as on the hub.
@@ -204,11 +205,11 @@ function toSource(rows: SourceRows, todayIso: string): FinanceSource {
   return { periods, daily, vouchersAvailable: rows.vouchersAvailable }
 }
 
-/** Sales, topup outcomes and bonus spend for today and the last 7 and 30 days (WIB days, today included), per app and both. */
+/** Sales, topup outcomes and bonus spend for today, the last 7 and 30 days (WIB days, today included) and all time, per app and both. */
 export async function getFinance(now = new Date()): Promise<Finance> {
   const today = startOfTodayInJakarta(now)
-  const [hariIni, tujuh, tigaPuluh] = FINANCE_PERIODS.map((p) => new Date(today.getTime() - (p.days - 1) * DAY_MS))
-  const since = { hariIni, tujuh, tigaPuluh }
+  const daysAgo = (days: number) => new Date(today.getTime() - (days - 1) * DAY_MS)
+  const since = { hariIni: daysAgo(1), tujuh: daysAgo(7), tigaPuluh: daysAgo(30), semua: new Date(0) }
   const [pingRows, nokoslyRows] = await Promise.all([
     loadPingRows(pingDb(), since).catch((error: Error) => {
       throw new Error(`Gagal baca DB Ping: ${error.message}`)

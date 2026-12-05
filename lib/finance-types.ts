@@ -2,6 +2,8 @@ export const FINANCE_PERIODS = [
   { id: 'hari-ini', label: 'hari ini', days: 1 },
   { id: '7-hari', label: '7 hari', days: 7 },
   { id: '30-hari', label: '30 hari', days: 30 },
+  // Since each app's first record; beyond PARTNER_HISTORY_DAYS, so only the owner gets it.
+  { id: 'semua', label: 'semua', days: Number.POSITIVE_INFINITY },
 ] as const
 
 export type FinancePeriodId = (typeof FINANCE_PERIODS)[number]['id']
