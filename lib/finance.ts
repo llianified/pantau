@@ -14,7 +14,7 @@ import {
 import { addDays } from '@/lib/format'
 import { startOfTodayInJakarta } from '@/lib/order-types'
 import { PARTNER_HISTORY_DAYS } from '@/lib/partner-access'
-import { NOKOSLY_NOT_BONUS, nokoslyTopupKept, pingTopupKept } from '@/lib/queries.mjs'
+import { NOKOSLY_NOT_BONUS, nokoslyTopupKept, pingBonusEntries, pingTopupKept } from '@/lib/queries.mjs'
 import type { Role } from '@/lib/session'
 
 const DAY_MS = 86_400_000
@@ -84,7 +84,7 @@ async function loadPingRows(sql: postgres.Sql, since: Since): Promise<SourceRows
       group by p.id`,
     sql<BonusRow[]>`${periods}
       select p.id, l.type::text as type, l.reference_type as ref, count(*)::int as count, coalesce(sum(l.amount), 0)::float8 as amount
-      from p join wallet_ledger l on l.type in ('ADJUSTMENT', 'REFUND') and l.created_at >= p.since
+      from p join wallet_ledger l on ${pingBonusEntries(sql, 'l')} and l.created_at >= p.since
       group by p.id, l.type, l.reference_type`,
     sql<{ available: number }[]>`
       select count(*)::int as available from mission_vouchers
@@ -105,7 +105,7 @@ async function loadPingRows(sql: postgres.Sql, since: Since): Promise<SourceRows
     sql<DailyBonusRow[]>`
       select to_char((created_at at time zone 'Asia/Jakarta')::date, 'YYYY-MM-DD') as day,
         type::text as type, reference_type as ref, count(*)::int as count, coalesce(sum(amount), 0)::float8 as amount
-      from wallet_ledger where type in ('ADJUSTMENT', 'REFUND') and created_at >= ${since.tigaPuluh}
+      from wallet_ledger where ${pingBonusEntries(sql)} and created_at >= ${since.tigaPuluh}
       group by 1, 2, 3`,
   ])
   return { sales, topups, bonus, vouchersAvailable: vouchers[0]?.available ?? 0, dailySales, dailyTopups, dailyBonus }
