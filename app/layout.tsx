@@ -44,7 +44,7 @@ export default async function RootLayout({
 }>) {
   const role = await readSessionRole((await cookies()).get(SESSION_COOKIE)?.value)
   return (
-    <html lang="id" className={geistMono.variable}>
+    <html lang="id" className={`${geistMono.variable} bg-background`}>
       <body className="scanlines font-mono lowercase antialiased">
         <ViewerProvider role={role}>{children}</ViewerProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
