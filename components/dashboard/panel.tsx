@@ -34,7 +34,7 @@ export function Panel({
       className={cn('pixel-corners @container flex flex-col border border-border', shrink, className)}
     >
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-dashed border-border px-3 py-2 sm:px-4">
-        <h2 id={id} className="flex items-center gap-2 font-sans text-sm">
+        <h2 id={id} className="flex items-center gap-2 text-xs font-bold">
           <span aria-hidden="true" className="dither size-2.5 shrink-0 border border-foreground" />
           {title}
         </h2>

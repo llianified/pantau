@@ -1,6 +1,5 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { GeistPixelSquare } from 'geist/font/pixel'
 import { Geist_Mono } from 'next/font/google'
 import { cookies } from 'next/headers'
 import { ViewerProvider } from '@/components/viewer-context'
@@ -45,7 +44,7 @@ export default async function RootLayout({
 }>) {
   const role = await readSessionRole((await cookies()).get(SESSION_COOKIE)?.value)
   return (
-    <html lang="id" className={`${geistMono.variable} ${GeistPixelSquare.variable} bg-background`}>
+    <html lang="id" className={`${geistMono.variable} bg-background`}>
       <body className="scanlines font-mono lowercase antialiased">
         <ViewerProvider role={role}>{children}</ViewerProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}

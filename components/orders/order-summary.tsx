@@ -93,7 +93,7 @@ export function OrderSummary({ summary }: { summary: OrderFeed['summary'] }) {
               <dd
                 className={cn(
                   'truncate font-bold tabular-nums',
-                  metric.money ? 'font-sans text-lg sm:text-xl' : 'font-sans text-base sm:text-lg',
+                  metric.money ? 'text-lg sm:text-xl' : 'text-base sm:text-lg',
                 )}
               >
                 <RollingNumber value={total} format={metric.money ? 'idr' : 'count'} goodWhen={metric.goodWhen} />

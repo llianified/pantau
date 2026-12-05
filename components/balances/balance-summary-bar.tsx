@@ -72,7 +72,7 @@ export function BalanceSummaryBar({ summary }: { summary: BalanceSummary }) {
               )}
               {metric.label}
             </dt>
-            <dd className="font-sans truncate text-lg font-bold tabular-nums sm:text-xl">
+            <dd className="truncate text-lg font-bold tabular-nums sm:text-xl">
               <RollingNumber value={metric.tally(summary).total} masked={partner} />
             </dd>
             <dd className={cn('truncate text-[11px] tabular-nums', metric.tone ? toneText[metric.tone] : 'text-muted-foreground')}>

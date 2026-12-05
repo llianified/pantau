@@ -59,7 +59,7 @@ function RankCell({ item, rank, topMargin }: { item: RankItem; rank: number; top
       </div>
 
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-sans truncate text-base font-bold tabular-nums sm:text-lg">
+        <span className="truncate text-base font-bold tabular-nums sm:text-lg">
           <span className="sr-only">margin </span>
           <RollingNumber value={item.margin} format="idr" goodWhen="up" />
         </span>
