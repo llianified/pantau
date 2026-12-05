@@ -18,7 +18,7 @@ import {
   useRevealOnOpen,
 } from '@/components/touch/row-parts'
 import { formatIDR, formatTime } from '@/lib/format'
-import type { FeedOrder, OrderStatus, StatusFilter } from '@/lib/order-types'
+import { type FeedOrder, type OrderStatus, orderStatusLabel, type StatusFilter } from '@/lib/order-types'
 import { ISSUE_TONE, ORDER_STATUS_TONE } from '@/lib/status-tones'
 import { cn } from '@/lib/utils'
 import { hasOddWaCode } from '@/lib/wa-code'
@@ -58,12 +58,12 @@ function SourceMark({ order }: { order: FeedOrder }) {
   )
 }
 
-/** The status chip an order counts toward: a code that arrived still waits under aktif. */
-const filterOf = (status: OrderStatus): StatusFilter => (status === 'kode' ? 'aktif' : status)
+/** The status chip an order counts toward; each status has its own. */
+const filterOf = (status: OrderStatus): StatusFilter => status
 
 /**
  * A new row sends its swatch into the order count. Its status tag flies into the chip it counts toward on arrival and
- * whenever it moves to another chip (aktif to kode stays put); a new issue flies its `!` into masalah; a WhatsApp
+ * whenever it moves to another chip; a new issue flies its `!` into masalah; a WhatsApp
  * code under 6 digits flies into the kode wa tab; a finished order's margin flies into margin hari ini.
  */
 function useOrderFlights(order: FeedOrder, arrived: boolean, itemRef: React.RefObject<HTMLElement | null>) {
@@ -104,7 +104,7 @@ function StatusCell({ order, open }: { order: FeedOrder; open: boolean }) {
         className="flex"
       >
         <Tag tone={ORDER_STATUS_TONE[order.status]} pulse={order.status === 'aktif'}>
-          {order.status}
+          {orderStatusLabel(order.status)}
         </Tag>
       </span>
       <ToggleGlyph open={open} />

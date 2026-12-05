@@ -10,6 +10,7 @@ import {
   type FeedQuery,
   type OrderFeed,
   type OrderSource,
+  isDoneStatus,
   type OrderStatus,
   type SourceSummary,
   startOfTodayInJakarta,
@@ -36,7 +37,8 @@ const PING_STATUS: Record<string, OrderStatus> = {
 }
 
 const PING_RAW: Record<FilteredStatus, string[]> = {
-  aktif: ['CREATED', 'PURCHASING', 'ACTIVE', 'CODE_RECEIVED'],
+  aktif: ['CREATED', 'PURCHASING', 'ACTIVE'],
+  kode: ['CODE_RECEIVED'],
   selesai: ['COMPLETED'],
   batal: ['CANCELLED', 'EXPIRED'],
   gagal: ['FAILED_UPSTREAM'],
@@ -53,11 +55,24 @@ const NOKOSLY_STATUS: Record<string, OrderStatus> = {
 }
 
 const NOKOSLY_RAW: Record<FilteredStatus, string[]> = {
-  aktif: ['creating', 'waiting', 'received'],
+  aktif: ['creating', 'waiting'],
+  kode: ['received'],
   selesai: ['done'],
   batal: ['cancelled', 'expired'],
   gagal: ['failed'],
 }
+
+// A received code counts as done (see isDoneStatus), on the feed and in every count and margin of this page.
+const PING_DONE = ['COMPLETED', 'CODE_RECEIVED']
+const NOKOSLY_DONE = ['done', 'received']
+
+// Ping's completed orders count on the day they completed, code-received ones on the day the code arrived.
+const pingDoneSince = (sql: Sql, start: Date) => sql`(
+  (status = 'COMPLETED' and completed_at >= ${start})
+  or (status = 'CODE_RECEIVED' and coalesce(
+    (to_jsonb(orders) ->> 'code_received_at')::timestamptz, (to_jsonb(orders) ->> 'received_at')::timestamptz, created_at
+  ) >= ${start})
+)`
 
 const NOKOSLY_ISSUE_LABEL: Record<string, string> = {
   provider_error: 'provider error',
@@ -104,7 +119,7 @@ function adminHref(source: OrderSource, id: string) {
 
 function toFeedOrder(source: OrderSource, row: OrderRow, statusMap: Record<string, OrderStatus>): FeedOrder {
   const status = statusMap[row.status] ?? 'aktif'
-  const margin = status === 'selesai' && row.cost !== null ? row.price - row.cost : null
+  const margin = isDoneStatus(status) && row.cost !== null ? row.price - row.cost : null
   return {
     id: row.id,
     source,
@@ -205,10 +220,9 @@ async function loadPingSummary(sql: Sql, start: Date): Promise<SourceSummary> {
   const [row] = await sql<SourceSummary[]>`
     select
       count(*) filter (where created_at >= ${start})::int as orders,
-      count(*) filter (where status = 'COMPLETED' and completed_at >= ${start})::int as done,
-      coalesce(sum(price_idr - provider_cost_usd * fx_rate)
-        filter (where status = 'COMPLETED' and completed_at >= ${start}), 0)::float8 as margin,
-      count(*) filter (where status in ('CREATED', 'PURCHASING', 'ACTIVE', 'CODE_RECEIVED'))::int as active,
+      count(*) filter (where ${pingDoneSince(sql, start)})::int as done,
+      coalesce(sum(price_idr - provider_cost_usd * fx_rate) filter (where ${pingDoneSince(sql, start)}), 0)::float8 as margin,
+      count(*) filter (where status in ('CREATED', 'PURCHASING', 'ACTIVE'))::int as active,
       count(*) filter (where needs_reconcile)::int as issues
     from orders
     where created_at >= ${start}::timestamptz - interval '1 day' or needs_reconcile`
@@ -219,10 +233,10 @@ async function loadNokoslySummary(sql: Sql, start: Date): Promise<SourceSummary>
   const [row] = await sql<SourceSummary[]>`
     select
       count(*) filter (where created_at >= ${start})::int as orders,
-      count(*) filter (where status = 'done' and coalesce(closed_at, received_at, created_at) >= ${start})::int as done,
+      count(*) filter (where status in ${sql(NOKOSLY_DONE)} and coalesce(closed_at, received_at, created_at) >= ${start})::int as done,
       coalesce(sum(case when refund is null then price - coalesce(cost, 0) else -coalesce(cost, 0) end)
-        filter (where status = 'done' and coalesce(closed_at, received_at, created_at) >= ${start}), 0)::float8 as margin,
-      count(*) filter (where status in ('creating', 'waiting', 'received') and created_at >= ${start}::timestamptz - interval '1 day')::int as active,
+        filter (where status in ${sql(NOKOSLY_DONE)} and coalesce(closed_at, received_at, created_at) >= ${start}), 0)::float8 as margin,
+      count(*) filter (where status in ('creating', 'waiting') and created_at >= ${start}::timestamptz - interval '1 day')::int as active,
       count(*) filter (where issue is not null)::int as issues
     from orders
     where created_at >= least(${start}::timestamptz - interval '1 day', now() - make_interval(days => ${NOKOSLY_ISSUE_DAYS}))`
@@ -233,9 +247,9 @@ async function loadNokoslySummary(sql: Sql, start: Date): Promise<SourceSummary>
 async function loadPingServices(sql: Sql, start: Date): Promise<ServiceRow[]> {
   const rows = await sql<ServiceRow[]>`
     select s.name as service,
-      count(*) filter (where o.status = 'COMPLETED')::int as done,
+      count(*) filter (where o.status in ${sql(PING_DONE)})::int as done,
       count(*) filter (where o.status in ('CANCELLED', 'EXPIRED', 'FAILED_UPSTREAM'))::int as failed,
-      coalesce(sum(o.price_idr - o.provider_cost_usd * o.fx_rate) filter (where o.status = 'COMPLETED'), 0)::float8 as margin
+      coalesce(sum(o.price_idr - o.provider_cost_usd * o.fx_rate) filter (where o.status in ${sql(PING_DONE)}), 0)::float8 as margin
     from orders o
     left join services s on s.id = o.service_id
     where o.created_at >= ${start}
@@ -246,9 +260,9 @@ async function loadPingServices(sql: Sql, start: Date): Promise<ServiceRow[]> {
 async function loadNokoslyServices(sql: Sql, start: Date): Promise<ServiceRow[]> {
   const rows = await sql<ServiceRow[]>`
     select s.name as service,
-      count(*) filter (where o.status = 'done')::int as done,
+      count(*) filter (where o.status in ${sql(NOKOSLY_DONE)})::int as done,
       count(*) filter (where o.status in ('cancelled', 'expired', 'failed'))::int as failed,
-      coalesce(sum(case when o.refund is null then o.price - coalesce(o.cost, 0) else -coalesce(o.cost, 0) end) filter (where o.status = 'done'), 0)::float8 as margin
+      coalesce(sum(case when o.refund is null then o.price - coalesce(o.cost, 0) else -coalesce(o.cost, 0) end) filter (where o.status in ${sql(NOKOSLY_DONE)}), 0)::float8 as margin
     from orders o
     left join services s on s.id = o.service_id
     where o.created_at >= ${start}
@@ -260,9 +274,9 @@ async function loadNokoslyServices(sql: Sql, start: Date): Promise<ServiceRow[]>
 async function loadPingCountries(sql: Sql, start: Date): Promise<CountryRow[]> {
   const rows = await sql<CountryRow[]>`
     select c.name as country, c.iso2 as iso,
-      count(*) filter (where o.status = 'COMPLETED')::int as done,
+      count(*) filter (where o.status in ${sql(PING_DONE)})::int as done,
       count(*) filter (where o.status in ('CANCELLED', 'EXPIRED', 'FAILED_UPSTREAM'))::int as failed,
-      coalesce(sum(o.price_idr - o.provider_cost_usd * o.fx_rate) filter (where o.status = 'COMPLETED'), 0)::float8 as margin
+      coalesce(sum(o.price_idr - o.provider_cost_usd * o.fx_rate) filter (where o.status in ${sql(PING_DONE)}), 0)::float8 as margin
     from orders o
     left join countries c on c.id = o.country_id
     where o.created_at >= ${start}
@@ -273,9 +287,9 @@ async function loadPingCountries(sql: Sql, start: Date): Promise<CountryRow[]> {
 async function loadNokoslyCountries(sql: Sql, start: Date): Promise<CountryRow[]> {
   const rows = await sql<CountryRow[]>`
     select c.name as country, c.iso as iso,
-      count(*) filter (where o.status = 'done')::int as done,
+      count(*) filter (where o.status in ${sql(NOKOSLY_DONE)})::int as done,
       count(*) filter (where o.status in ('cancelled', 'expired', 'failed'))::int as failed,
-      coalesce(sum(case when o.refund is null then o.price - coalesce(o.cost, 0) else -coalesce(o.cost, 0) end) filter (where o.status = 'done'), 0)::float8 as margin
+      coalesce(sum(case when o.refund is null then o.price - coalesce(o.cost, 0) else -coalesce(o.cost, 0) end) filter (where o.status in ${sql(NOKOSLY_DONE)}), 0)::float8 as margin
     from orders o
     left join countries c on c.id = o.country_id
     where o.created_at >= ${start}
@@ -288,7 +302,7 @@ async function loadPingHours(sql: Sql, start: Date): Promise<HourRow[]> {
   const rows = await sql<HourRow[]>`
     select extract(hour from o.created_at::timestamptz at time zone ${config.timeZone})::int as hour,
       count(*) filter (where o.created_at >= ${start})::int as orders,
-      count(*) filter (where o.created_at >= ${start} and o.status = 'COMPLETED')::int as done,
+      count(*) filter (where o.created_at >= ${start} and o.status in ${sql(PING_DONE)})::int as done,
       count(*) filter (where o.created_at >= ${start} and o.status in ('CANCELLED', 'EXPIRED', 'FAILED_UPSTREAM'))::int as failed,
       count(*) filter (where o.created_at < ${start})::int as yesterday,
       count(*) filter (where o.created_at < now() - interval '1 day')::int as "yesterdaySoFar"
@@ -302,7 +316,7 @@ async function loadNokoslyHours(sql: Sql, start: Date): Promise<HourRow[]> {
   const rows = await sql<HourRow[]>`
     select extract(hour from o.created_at::timestamptz at time zone ${config.timeZone})::int as hour,
       count(*) filter (where o.created_at >= ${start})::int as orders,
-      count(*) filter (where o.created_at >= ${start} and o.status = 'done')::int as done,
+      count(*) filter (where o.created_at >= ${start} and o.status in ${sql(NOKOSLY_DONE)})::int as done,
       count(*) filter (where o.created_at >= ${start} and o.status in ('cancelled', 'expired', 'failed'))::int as failed,
       count(*) filter (where o.created_at < ${start})::int as yesterday,
       count(*) filter (where o.created_at < now() - interval '1 day')::int as "yesterdaySoFar"
