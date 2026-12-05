@@ -5,6 +5,7 @@ import {
   FEED_LIMIT,
   type FeedOrder,
   type FeedQuery,
+  isDoneStatus,
   type OrderFeed,
   type OrderSource,
   type OrderStatus,
@@ -140,7 +141,7 @@ function mockOrder(slot: number, now: number): FeedOrder | null {
     user: maskEmail(email),
     phone: status === 'gagal' ? null : maskPhone(phone),
     price,
-    margin: status === 'selesai' ? Math.round(price - cost) : null,
+    margin: isDoneStatus(status) ? Math.round(price - cost) : null,
     status,
     rawStatus,
     issue,
@@ -163,8 +164,6 @@ function matches(order: FeedOrder, query: FeedQuery) {
       return true
     case 'masalah':
       return order.issue !== null
-    case 'aktif':
-      return order.status === 'aktif' || order.status === 'kode'
     default:
       return order.status === query.status
   }
@@ -173,12 +172,12 @@ function matches(order: FeedOrder, query: FeedQuery) {
 function summarize(orders: FeedOrder[], source: OrderSource, start: number): SourceSummary {
   const own = orders.filter((o) => o.source === source)
   const today = own.filter((o) => Date.parse(o.createdAt) >= start)
-  const done = today.filter((o) => o.status === 'selesai')
+  const done = today.filter((o) => isDoneStatus(o.status))
   return {
     orders: today.length,
     done: done.length,
     margin: done.reduce((sum, o) => sum + (o.margin ?? 0), 0),
-    active: own.filter((o) => o.status === 'aktif' || o.status === 'kode').length,
+    active: own.filter((o) => o.status === 'aktif').length,
     issues: own.filter((o) => o.issue !== null).length,
   }
 }
@@ -200,7 +199,7 @@ function mockHours(nowMs: number, start: number) {
     rows.push({
       hour: hourInJakarta(created),
       orders: today ? 1 : 0,
-      done: today && order.status === 'selesai' ? 1 : 0,
+      done: today && isDoneStatus(order.status) ? 1 : 0,
       failed: today && isEnded(order) ? 1 : 0,
       yesterday: today ? 0 : 1,
       yesterdaySoFar: !today && created < nowMs - DAY_MS ? 1 : 0,
@@ -221,7 +220,7 @@ export function createMockOrderFeed(query: FeedQuery, now = new Date()): OrderFe
   const start = startOfTodayInJakarta(now).getTime()
   const today = all.filter((o) => Date.parse(o.createdAt) >= start)
   const tally = (o: FeedOrder) => ({
-    done: o.status === 'selesai' ? 1 : 0,
+    done: isDoneStatus(o.status) ? 1 : 0,
     failed: isEnded(o) ? 1 : 0,
     margin: o.margin ?? 0,
   })

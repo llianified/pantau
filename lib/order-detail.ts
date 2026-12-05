@@ -15,7 +15,7 @@ export function statusLabel(order: Pick<FeedOrder, 'status' | 'rawStatus'>) {
     case 'aktif':
       return 'menunggu kode'
     case 'kode':
-      return 'kode diterima'
+      return 'otp diterima'
     case 'selesai':
       return 'selesai'
     case 'gagal':

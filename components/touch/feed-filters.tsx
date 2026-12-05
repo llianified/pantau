@@ -39,6 +39,7 @@ export function StatusChips<T extends string>({
   tones,
   badges,
   alertKey,
+  labels,
   label = 'Filter status',
 }: {
   options: readonly T[]
@@ -47,6 +48,8 @@ export function StatusChips<T extends string>({
   tones: Partial<Record<T, Tone>>
   badges: Partial<Record<T, number>>
   alertKey?: T
+  /** Chip text for options that should not read as their key. */
+  labels?: Partial<Record<T, string>>
   label?: string
 }) {
   const uid = useId()
@@ -96,7 +99,7 @@ export function StatusChips<T extends string>({
                     className={cn('size-2 shrink-0', toneDotClass[tone], selected && 'ring-1 ring-background')}
                   />
                 )}
-                {option}
+                {labels?.[option] ?? option}
                 {badge !== undefined && badge > 0 && <span className="tabular-nums opacity-80">{badge}</span>}
               </motion.button>
             )

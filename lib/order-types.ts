@@ -2,8 +2,16 @@ export type OrderSource = 'ping' | 'nokosly'
 
 export type OrderStatus = 'aktif' | 'kode' | 'selesai' | 'batal' | 'gagal'
 
-export const STATUS_FILTERS = ['semua', 'aktif', 'selesai', 'batal', 'gagal', 'masalah'] as const
+export const STATUS_FILTERS = ['semua', 'aktif', 'kode', 'selesai', 'batal', 'gagal', 'masalah'] as const
 export type StatusFilter = (typeof STATUS_FILTERS)[number]
+
+/** How a status reads on its tag and filter chip; the rest read as their key. */
+export const ORDER_STATUS_LABEL: Partial<Record<StatusFilter, string>> = { kode: 'otp diterima' }
+
+export const orderStatusLabel = (status: StatusFilter) => ORDER_STATUS_LABEL[status] ?? status
+
+/** A received code already counts as done: it goes into the selesai count and the margin, and stays there once completed. */
+export const isDoneStatus = (status: OrderStatus) => status === 'selesai' || status === 'kode'
 
 export const SOURCE_FILTERS = ['semua', 'ping', 'nokosly'] as const
 export type SourceFilter = (typeof SOURCE_FILTERS)[number]
