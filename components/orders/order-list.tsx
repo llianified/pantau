@@ -145,8 +145,9 @@ function OrderRow({
         'relative isolate border-b border-dashed border-border last:border-b-0',
         arrived && !open && 'overflow-hidden',
       )}
-      initial={arrived && !reduceMotion ? { height: 0 } : false}
-      animate={{ height: 'auto' }}
+      style={arrived && !reduceMotion ? { transformOrigin: 'top', transformPerspective: 800 } : undefined}
+      initial={arrived && !reduceMotion ? { height: 0, rotateX: -35, opacity: 0 } : false}
+      animate={{ height: 'auto', rotateX: 0, opacity: 1 }}
       transition={SYNC}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
