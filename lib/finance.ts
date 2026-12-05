@@ -14,7 +14,7 @@ import {
 import { addDays } from '@/lib/format'
 import { startOfTodayInJakarta } from '@/lib/order-types'
 import { PARTNER_HISTORY_DAYS } from '@/lib/partner-access'
-import { NOKOSLY_NOT_BONUS, nokoslyTopupKept, pingTopupKept } from '@/lib/queries.mjs'
+import { NOKOSLY_NOT_BONUS, nokoslyTopupKept, pingBonusEntries, pingTopupKept } from '@/lib/queries.mjs'
 import type { Role } from '@/lib/session'
 
 const DAY_MS = 86_400_000
@@ -47,7 +47,7 @@ type SourceRows = {
   dailyBonus: DailyBonusRow[]
 }
 
-type Since = { hariIni: Date; tujuh: Date; tigaPuluh: Date }
+type Since = { hariIni: Date; tujuh: Date; tigaPuluh: Date; semua: Date }
 
 function jakartaDay(now: Date) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(now)
@@ -55,7 +55,8 @@ function jakartaDay(now: Date) {
 
 function periodsCte(sql: postgres.Sql, since: Since) {
   return sql`with p(id, since) as (values
-    ('hari-ini', ${since.hariIni}::timestamptz), ('7-hari', ${since.tujuh}::timestamptz), ('30-hari', ${since.tigaPuluh}::timestamptz))`
+    ('hari-ini', ${since.hariIni}::timestamptz), ('7-hari', ${since.tujuh}::timestamptz), ('30-hari', ${since.tigaPuluh}::timestamptz),
+    ('semua', ${since.semua}::timestamptz))`
 }
 
 // Ping orders without a recorded provider cost or rate have no known margin, so they stay out of the sales, as on the hub.
@@ -84,7 +85,7 @@ async function loadPingRows(sql: postgres.Sql, since: Since): Promise<SourceRows
       group by p.id`,
     sql<BonusRow[]>`${periods}
       select p.id, l.type::text as type, l.reference_type as ref, count(*)::int as count, coalesce(sum(l.amount), 0)::float8 as amount
-      from p join wallet_ledger l on l.type in ('ADJUSTMENT', 'REFUND') and l.created_at >= p.since
+      from p join wallet_ledger l on ${pingBonusEntries(sql, 'l')} and l.created_at >= p.since
       group by p.id, l.type, l.reference_type`,
     sql<{ available: number }[]>`
       select count(*)::int as available from mission_vouchers
@@ -105,7 +106,7 @@ async function loadPingRows(sql: postgres.Sql, since: Since): Promise<SourceRows
     sql<DailyBonusRow[]>`
       select to_char((created_at at time zone 'Asia/Jakarta')::date, 'YYYY-MM-DD') as day,
         type::text as type, reference_type as ref, count(*)::int as count, coalesce(sum(amount), 0)::float8 as amount
-      from wallet_ledger where type in ('ADJUSTMENT', 'REFUND') and created_at >= ${since.tigaPuluh}
+      from wallet_ledger where ${pingBonusEntries(sql)} and created_at >= ${since.tigaPuluh}
       group by 1, 2, 3`,
   ])
   return { sales, topups, bonus, vouchersAvailable: vouchers[0]?.available ?? 0, dailySales, dailyTopups, dailyBonus }
@@ -204,11 +205,11 @@ function toSource(rows: SourceRows, todayIso: string): FinanceSource {
   return { periods, daily, vouchersAvailable: rows.vouchersAvailable }
 }
 
-/** Sales, topup outcomes and bonus spend for today and the last 7 and 30 days (WIB days, today included), per app and both. */
+/** Sales, topup outcomes and bonus spend for today, the last 7 and 30 days (WIB days, today included) and all time, per app and both. */
 export async function getFinance(now = new Date()): Promise<Finance> {
   const today = startOfTodayInJakarta(now)
-  const [hariIni, tujuh, tigaPuluh] = FINANCE_PERIODS.map((p) => new Date(today.getTime() - (p.days - 1) * DAY_MS))
-  const since = { hariIni, tujuh, tigaPuluh }
+  const daysAgo = (days: number) => new Date(today.getTime() - (days - 1) * DAY_MS)
+  const since = { hariIni: daysAgo(1), tujuh: daysAgo(7), tigaPuluh: daysAgo(30), semua: new Date(0) }
   const [pingRows, nokoslyRows] = await Promise.all([
     loadPingRows(pingDb(), since).catch((error: Error) => {
       throw new Error(`Gagal baca DB Ping: ${error.message}`)

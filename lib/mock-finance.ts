@@ -73,12 +73,12 @@ function mockDaily(now: Date, size: number, topupKept: number): FinanceDay[] {
 
 export function createMockFinance(now = new Date()): Finance {
   const ping: FinanceSource = {
-    periods: { 'hari-ini': pingPeriod(0.15, true), '7-hari': pingPeriod(1), '30-hari': pingPeriod(4.6) },
+    periods: { 'hari-ini': pingPeriod(0.15, true), '7-hari': pingPeriod(1), '30-hari': pingPeriod(4.6), semua: pingPeriod(10) },
     daily: mockDaily(now, 1, -2_100),
     vouchersAvailable: 1_284,
   }
   const nokosly: FinanceSource = {
-    periods: { 'hari-ini': nokoslyPeriod(0.15, true), '7-hari': nokoslyPeriod(1), '30-hari': nokoslyPeriod(4.6) },
+    periods: { 'hari-ini': nokoslyPeriod(0.15, true), '7-hari': nokoslyPeriod(1), '30-hari': nokoslyPeriod(4.6), semua: nokoslyPeriod(2) },
     daily: mockDaily(now, 0.3, 110),
     vouchersAvailable: null,
   }
