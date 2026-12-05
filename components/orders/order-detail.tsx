@@ -5,7 +5,6 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { useEffect, useId, useRef, useState } from 'react'
 import { Swatch, Tag } from '@/components/dashboard/panel'
 import { Scrambled, useScramble } from '@/components/motion/scramble'
-import { TiltPanel } from '@/components/motion/tilt-panel'
 import { OrderTimeline } from '@/components/orders/order-timeline'
 import {
   haptic,
@@ -146,9 +145,6 @@ export function SwipeSides({ panels, label = 'sisi order' }: { panels: [React.Re
 
   const width = () => viewport.current?.offsetWidth || 1
   const indicatorX = useTransform(x, (value) => `${Math.min(100, Math.max(0, (-value / width()) * 100))}%`)
-  const leftRotateY = useTransform(x, (value) => (reduceMotion ? 0 : Math.max(-18, Math.min(0, (value / width()) * 18))))
-  const rightRotateY = useTransform(x, (value) => (reduceMotion ? 0 : Math.min(18, Math.max(0, (1 + value / width()) * 18))))
-  const panelRotateY = [leftRotateY, rightRotateY] as const
 
   function go(next: number, focus = false) {
     const target = Math.min(1, Math.max(0, next))
@@ -209,10 +205,10 @@ export function SwipeSides({ panels, label = 'sisi order' }: { panels: [React.Re
         ))}
       </div>
 
-      <div ref={viewport} className="overflow-hidden [perspective:1000px]">
+      <div ref={viewport} className="overflow-hidden">
         <motion.div
           className="flex w-[200%]"
-          style={{ x, touchAction: 'pan-y', transformStyle: 'preserve-3d' }}
+          style={{ x, touchAction: 'pan-y' }}
           drag="x"
           dragDirectionLock
           dragConstraints={viewport}
@@ -224,23 +220,16 @@ export function SwipeSides({ panels, label = 'sisi order' }: { panels: [React.Re
           }}
         >
           {panels.map((panel, index) => (
-            <motion.div
+            <div
               key={SIDES[index]}
               role="tabpanel"
               id={`${uid}-panel-${index}`}
               aria-labelledby={`${uid}-tab-${index}`}
               inert={side !== index}
-              style={{
-                rotateY: panelRotateY[index],
-                transformOrigin: index === 0 ? 'right center' : 'left center',
-              }}
-              className={cn(
-                'w-1/2 shrink-0 will-change-transform transition-opacity duration-300',
-                side !== index && 'opacity-40',
-              )}
+              className={cn('w-1/2 shrink-0 transition-opacity duration-300', side !== index && 'opacity-40')}
             >
               {panel}
-            </motion.div>
+            </div>
           ))}
         </motion.div>
       </div>
@@ -373,13 +362,9 @@ export function OrderDetail({ order }: { order: FeedOrder }) {
       <OrderTimeline order={order} nowMs={nowMs} />
 
       {wide ? (
-        <div className="grid grid-cols-2 gap-6">
-          <TiltPanel maxTilt={4}>
-            <div className="flex flex-1 flex-col border border-dashed border-border px-3 py-2.5">{userPanel}</div>
-          </TiltPanel>
-          <TiltPanel maxTilt={4}>
-            <div className="flex flex-1 flex-col border border-dashed border-border px-3 py-2.5">{adminPanel}</div>
-          </TiltPanel>
+        <div className="grid grid-cols-2 gap-8">
+          {userPanel}
+          {adminPanel}
         </div>
       ) : (
         <SwipeSides panels={[userPanel, adminPanel]} />
