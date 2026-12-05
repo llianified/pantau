@@ -2,6 +2,7 @@
 
 import { Swatch } from '@/components/dashboard/panel'
 import { RollingNumber } from '@/components/motion/rolling-number'
+import { TiltPanel } from '@/components/motion/tilt-panel'
 import { formatIDR } from '@/lib/format'
 import type { OrderFeed, OrderSource, SourceSummary } from '@/lib/order-types'
 import { cn } from '@/lib/utils'
@@ -70,44 +71,40 @@ export function OrderSummary({ summary }: { summary: OrderFeed['summary'] }) {
       <h2 id="summary-title" className="sr-only">
         Ringkasan order hari ini
       </h2>
-      {/* Mobile merges the metrics into one divided block; from sm up each metric gets its own box. */}
-      <dl className="grid grid-cols-4 border border-dashed border-border sm:gap-2 sm:border-0 lg:grid-cols-5">
-        {METRICS.map((metric, index) => {
+      <dl className="grid grid-cols-4 gap-1.5 sm:gap-2 lg:grid-cols-5">
+        {METRICS.map((metric) => {
           const total = SOURCES.reduce((sum, s) => sum + (summary[s]?.[metric.key] ?? 0), 0)
           const flagged = metric.alert && total > 0
-          const isLast = index === METRICS.length - 1
           return (
-            <div
-              key={metric.key}
-              data-flight-target={`sum:${metric.key}`}
-              className={cn(
-                'flex min-w-0 gap-0.5 border-dashed px-2.5 py-1.5 sm:flex-col sm:gap-1 sm:border sm:py-2',
-                metric.money
-                  ? 'items-baseline justify-between border-b sm:items-stretch sm:justify-start'
-                  : cn('flex-col', !isLast && 'border-r'),
-                flagged ? 'border-danger bg-danger/10 text-danger sm:bg-transparent' : 'border-border',
-                metric.className,
-              )}
-            >
-              <dt className="truncate text-[11px] text-muted-foreground sm:text-xs">{metric.label}</dt>
-              <dd
+            <TiltPanel key={metric.key} maxTilt={6} touch className={metric.className}>
+              <div
+                data-flight-target={`sum:${metric.key}`}
                 className={cn(
-                  'truncate font-bold tabular-nums',
-                  metric.money ? 'text-lg sm:text-xl' : 'text-base sm:text-lg',
+                  'flex min-w-0 flex-1 gap-0.5 border border-dashed px-2.5 py-1.5 sm:flex-col sm:gap-1 sm:py-2',
+                  metric.money ? 'items-baseline justify-between sm:items-stretch sm:justify-start' : 'flex-col',
+                  flagged ? 'border-danger bg-danger/10 text-danger sm:bg-transparent' : 'border-border',
                 )}
               >
-                <RollingNumber value={total} format={metric.money ? 'idr' : 'count'} goodWhen={metric.goodWhen} />
-              </dd>
-              <dd className="hidden flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums sm:flex">
-                {SOURCES.map((source) => (
-                  <span key={source} className="flex items-center gap-1">
-                    <Swatch source={source} className="size-2" />
-                    <span className="sr-only">{source}:</span>
-                    {summary[source] ? format(summary[source][metric.key], metric.money) : '—'}
-                  </span>
-                ))}
-              </dd>
-            </div>
+                <dt className="truncate text-[11px] text-muted-foreground sm:text-xs">{metric.label}</dt>
+                <dd
+                  className={cn(
+                    'truncate font-bold tabular-nums',
+                    metric.money ? 'text-lg sm:text-xl' : 'text-base sm:text-lg',
+                  )}
+                >
+                  <RollingNumber value={total} format={metric.money ? 'idr' : 'count'} goodWhen={metric.goodWhen} />
+                </dd>
+                <dd className="hidden flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums sm:flex">
+                  {SOURCES.map((source) => (
+                    <span key={source} className="flex items-center gap-1">
+                      <Swatch source={source} className="size-2" />
+                      <span className="sr-only">{source}:</span>
+                      {summary[source] ? format(summary[source][metric.key], metric.money) : '—'}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            </TiltPanel>
           )
         })}
       </dl>
